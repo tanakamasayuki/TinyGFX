@@ -17,11 +17,11 @@
 static const TinyGFXFontRef clockFont = {&tgfxClock, &tinygfxFontCellOps};
 
 // Change these to match your wiring
-static const int8_t PIN_SCK = 5;
-static const int8_t PIN_MOSI = 6;
-static const int8_t PIN_DC = 3;
-static const int8_t PIN_CS = 4;
-static const int8_t PIN_RST = 2;  // -1 if the module has no reset pin
+static const int16_t PIN_SCK = 5;
+static const int16_t PIN_MOSI = 6;
+static const int16_t PIN_DC = 3;
+static const int16_t PIN_CS = 4;
+static const int16_t PIN_RST = 2;  // -1 if the module has no reset pin
 
 TinyGFXBusSoftSPI bus(PIN_SCK, PIN_MOSI, PIN_DC, PIN_CS);
 TinyGFXPanelST7789_240x240 panel(bus, PIN_RST);

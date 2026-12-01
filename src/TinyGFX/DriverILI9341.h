@@ -34,7 +34,7 @@
 
 class TinyGFXDriverILI9341 : public TinyGFXDriverDcs {
  public:
-  TinyGFXDriverILI9341(TinyGFXBus& bus, int16_t w = 240, int16_t h = 320, int8_t rst = -1)
+  TinyGFXDriverILI9341(TinyGFXBus& bus, int16_t w = 240, int16_t h = 320, int16_t rst = -1)
       : TinyGFXDriverDcs(bus, w, h, rst, /*bgr*/ true, /*invert*/ false) {
     setMirror(true, false);
   }

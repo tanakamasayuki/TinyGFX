@@ -26,7 +26,7 @@
 #include "tgfx_clock.h"
 
 // The built-in LCD
-static const int8_t PIN_DC = 27, PIN_CS = 14, PIN_RST = 33, PIN_BL = 32, PIN_SD_CS = 4;
+static const int16_t PIN_DC = 27, PIN_CS = 14, PIN_RST = 33, PIN_BL = 32, PIN_SD_CS = 4;
 // Buttons A / B / C (active LOW, externally pulled up)
 static const int8_t BTN_A = 39, BTN_C = 37;
 

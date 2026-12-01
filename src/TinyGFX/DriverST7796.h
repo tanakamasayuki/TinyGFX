@@ -22,6 +22,6 @@
 
 class TinyGFXDriverST7796 : public TinyGFXDriverDcs {
  public:
-  TinyGFXDriverST7796(TinyGFXBus& bus, int16_t w = 320, int16_t h = 480, int8_t rst = -1)
+  TinyGFXDriverST7796(TinyGFXBus& bus, int16_t w = 320, int16_t h = 480, int16_t rst = -1)
       : TinyGFXDriverDcs(bus, w, h, rst, /*bgr*/ true, /*invert*/ false) {}
 };

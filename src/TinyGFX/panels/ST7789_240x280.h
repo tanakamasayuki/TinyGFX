@@ -16,7 +16,7 @@ class TinyGFXPanelST7789_240x280 : public TinyGFXDriverST7789 {
   static const int16_t kWidth = 240;
   static const int16_t kHeight = 280;
 
-  explicit TinyGFXPanelST7789_240x280(TinyGFXBus& bus, int8_t rst = -1)
+  explicit TinyGFXPanelST7789_240x280(TinyGFXBus& bus, int16_t rst = -1)
       : TinyGFXDriverST7789(bus, kWidth, kHeight, rst) {
     setGramSize(240, 320);
     setOffset(0, 20);

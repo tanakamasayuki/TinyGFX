@@ -17,7 +17,7 @@ class TinyGFXPanelILI9342_320x240 : public TinyGFXDriverILI9342 {
   static const int16_t kWidth = 320;
   static const int16_t kHeight = 240;
 
-  explicit TinyGFXPanelILI9342_320x240(TinyGFXBus& bus, int8_t rst = -1)
+  explicit TinyGFXPanelILI9342_320x240(TinyGFXBus& bus, int16_t rst = -1)
       : TinyGFXDriverILI9342(bus, kWidth, kHeight, rst) {}
 };
 

@@ -16,7 +16,7 @@ class TinyGFXPanelST7735_80x160_Offset24 : public TinyGFXDriverST7735 {
   static const int16_t kWidth = 80;
   static const int16_t kHeight = 160;
 
-  explicit TinyGFXPanelST7735_80x160_Offset24(TinyGFXBus& bus, int8_t rst = -1)
+  explicit TinyGFXPanelST7735_80x160_Offset24(TinyGFXBus& bus, int16_t rst = -1)
       : TinyGFXDriverST7735(bus, kWidth, kHeight, rst) {
     setGramSize(132, 162);
     setOffset(24, 0);

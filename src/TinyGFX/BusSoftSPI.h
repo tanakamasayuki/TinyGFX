@@ -21,7 +21,7 @@
 
 class TinyGFXBusSoftSPI : public TinyGFXBus {
  public:
-  TinyGFXBusSoftSPI(int8_t sck, int8_t mosi, int8_t dc, int8_t cs = -1)
+  TinyGFXBusSoftSPI(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1)
       : _sck(sck), _mosi(mosi), _dc(dc), _cs(cs) {}
 
   void init() override {
@@ -90,8 +90,8 @@ class TinyGFXBusSoftSPI : public TinyGFXBus {
     }
   }
 
-  int8_t _sck;
-  int8_t _mosi;
-  int8_t _dc;
-  int8_t _cs;
+  int16_t _sck;
+  int16_t _mosi;
+  int16_t _dc;
+  int16_t _cs;
 };

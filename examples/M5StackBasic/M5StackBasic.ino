@@ -29,11 +29,11 @@
 static const TinyGFXFontRef clockFont = {&tgfxClock, &tinygfxFontCellOps};
 
 // The built-in LCD of an M5Stack Core / BASIC
-static const int8_t PIN_DC = 27;
-static const int8_t PIN_CS = 14;
-static const int8_t PIN_RST = 33;
-static const int8_t PIN_BL = 32;   // backlight; nothing is visible until this is high
-static const int8_t PIN_SD_CS = 4; // the SD card shares this SPI bus; keep it deselected
+static const int16_t PIN_DC = 27;
+static const int16_t PIN_CS = 14;
+static const int16_t PIN_RST = 33;
+static const int16_t PIN_BL = 32;   // backlight; nothing is visible until this is high
+static const int16_t PIN_SD_CS = 4; // the SD card shares this SPI bus; keep it deselected
 
 // SCK and MOSI are not given here: the core's SPI library uses the M5Stack
 // defaults (18 and 23). 40 MHz works, but start slower.

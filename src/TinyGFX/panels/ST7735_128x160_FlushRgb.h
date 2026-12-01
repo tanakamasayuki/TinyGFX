@@ -17,7 +17,7 @@ class TinyGFXPanelST7735_128x160_FlushRgb : public TinyGFXDriverST7735 {
   static const int16_t kWidth = 128;
   static const int16_t kHeight = 160;
 
-  explicit TinyGFXPanelST7735_128x160_FlushRgb(TinyGFXBus& bus, int8_t rst = -1)
+  explicit TinyGFXPanelST7735_128x160_FlushRgb(TinyGFXBus& bus, int16_t rst = -1)
       : TinyGFXDriverST7735(bus, kWidth, kHeight, rst) {
     setGramSize(132, 162);
     setRgbOrder(false);   // this glass is wired RGB

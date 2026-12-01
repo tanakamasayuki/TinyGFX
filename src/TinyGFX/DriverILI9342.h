@@ -28,6 +28,6 @@
 
 class TinyGFXDriverILI9342 : public TinyGFXDriverDcs {
  public:
-  TinyGFXDriverILI9342(TinyGFXBus& bus, int16_t w = 320, int16_t h = 240, int8_t rst = -1)
+  TinyGFXDriverILI9342(TinyGFXBus& bus, int16_t w = 320, int16_t h = 240, int16_t rst = -1)
       : TinyGFXDriverDcs(bus, w, h, rst, /*bgr*/ true, /*invert*/ true) {}
 };

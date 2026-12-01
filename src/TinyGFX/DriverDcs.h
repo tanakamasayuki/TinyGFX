@@ -131,7 +131,7 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
   /// constructor arguments rather than setters - a controller states them once
   /// and a sketch overrides with setRgbOrder() / invertDisplay() if its
   /// particular module disagrees.
-  TinyGFXDriverDcs(TinyGFXBus& bus, int16_t w, int16_t h, int8_t rst, bool bgr, bool invert)
+  TinyGFXDriverDcs(TinyGFXBus& bus, int16_t w, int16_t h, int16_t rst, bool bgr, bool invert)
       : _bus(&bus), _natW(w), _natH(h), _rst(rst), _bgr(bgr), _invert(invert) {
     _width = w;
     _height = h;
@@ -162,7 +162,7 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
   int16_t _offY = 0;
   void deriveOffsets();
 
-  int8_t _rst;
+  int16_t _rst;
   uint8_t _rot = 0;
   uint8_t _flip = 0;
   bool _bgr;

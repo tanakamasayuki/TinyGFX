@@ -52,11 +52,11 @@
 // The numbers below are for an ESP32 dev board. **A module with no reset pin
 // takes PIN_RST = -1**, and TinyGFX then leaves reset alone.
 // ===========================================================================
-static const int8_t PIN_DC = 2;
-static const int8_t PIN_CS = 15;
-static const int8_t PIN_RST = 4;                   // -1 if the module has none
-static const int8_t PIN_SCK = 18;                  // USE_SOFT_SPI only
-static const int8_t PIN_MOSI = 23;                 // USE_SOFT_SPI only
+static const int16_t PIN_DC = 2;
+static const int16_t PIN_CS = 15;
+static const int16_t PIN_RST = 4;                   // -1 if the module has none
+static const int16_t PIN_SCK = 18;                  // USE_SOFT_SPI only
+static const int16_t PIN_MOSI = 23;                 // USE_SOFT_SPI only
 static const uint8_t I2C_ADDR = 0x3C;              // 0x3D on some modules
 
 // ===========================================================================

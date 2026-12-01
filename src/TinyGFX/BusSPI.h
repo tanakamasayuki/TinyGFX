@@ -38,7 +38,7 @@ class TinyGFXBusSPI : public TinyGFXBus {
  public:
   /// `spi` must already be begun. Call SPI.begin() - with whatever pins your
   /// board needs - before lcd.begin().
-  TinyGFXBusSPI(SPIClass& spi, int8_t dc, int8_t cs = -1, uint32_t freq = 24000000UL)
+  TinyGFXBusSPI(SPIClass& spi, int16_t dc, int16_t cs = -1, uint32_t freq = 24000000UL)
       : _spi(&spi), _freq(freq), _dc(dc), _cs(cs) {}
 
   /// Only DC and CS are set up here. The SPI bus is yours.
@@ -76,7 +76,7 @@ class TinyGFXBusSPI : public TinyGFXBus {
   ///
   /// Read outside startWrite() / endWrite(): it takes the line independently
   /// of the drawing transaction.
-  void setReadPins(int8_t sck, int8_t sda) {
+  void setReadPins(int16_t sck, int16_t sda) {
     _rdSck = sck;
     _rdSda = sda;
   }
@@ -233,9 +233,9 @@ class TinyGFXBusSPI : public TinyGFXBus {
 
   SPIClass* _spi;
   uint32_t _freq;
-  int8_t _rdSck = -1;
-  int8_t _rdSda = -1;
+  int16_t _rdSck = -1;
+  int16_t _rdSda = -1;
   bool _rdActive = false;
-  int8_t _dc;
-  int8_t _cs;
+  int16_t _dc;
+  int16_t _cs;
 };

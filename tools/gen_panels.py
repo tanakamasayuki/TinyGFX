@@ -202,7 +202,7 @@ class {cls} : public TinyGFXDriver{driver} {{
   static const int16_t kWidth = {w};
   static const int16_t kHeight = {h};
 
-  explicit {cls}(TinyGFXBus& bus, int8_t rst = -1)
+  explicit {cls}(TinyGFXBus& bus, int16_t rst = -1)
       : TinyGFXDriver{driver}(bus, kWidth, kHeight, rst) {{{body}}}
 }};
 '''

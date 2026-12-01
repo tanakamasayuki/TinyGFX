@@ -33,7 +33,7 @@
 #include <tgfx_scene.h>
 #include <tgfx_digits.h>
 
-static const int8_t PIN_DC = 27, PIN_CS = 14, PIN_RST = 33, PIN_BL = 32, PIN_SD_CS = 4;
+static const int16_t PIN_DC = 27, PIN_CS = 14, PIN_RST = 33, PIN_BL = 32, PIN_SD_CS = 4;
 
 TinyGFXBusSPI bus(SPI, PIN_DC, PIN_CS, /*freq*/ 24000000UL);
 TinyGFXDriverILI9342 panel(bus, 320, 240, PIN_RST);

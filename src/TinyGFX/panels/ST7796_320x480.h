@@ -16,7 +16,7 @@ class TinyGFXPanelST7796_320x480 : public TinyGFXDriverST7796 {
   static const int16_t kWidth = 320;
   static const int16_t kHeight = 480;
 
-  explicit TinyGFXPanelST7796_320x480(TinyGFXBus& bus, int8_t rst = -1)
+  explicit TinyGFXPanelST7796_320x480(TinyGFXBus& bus, int16_t rst = -1)
       : TinyGFXDriverST7796(bus, kWidth, kHeight, rst) {}
 };
 

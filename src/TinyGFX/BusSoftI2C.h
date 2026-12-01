@@ -41,7 +41,7 @@
 class TinyGFXBusSoftI2C : public TinyGFXBus {
  public:
   /// Any two GPIOs. **Both need a pull-up to VCC** (4.7k is the usual value).
-  TinyGFXBusSoftI2C(int8_t sda, int8_t scl, uint8_t address = 0x3C)
+  TinyGFXBusSoftI2C(int16_t sda, int16_t scl, uint8_t address = 0x3C)
       : _sda(sda), _scl(scl), _addr(address) {}
 
   /// Control bytes. Defaults are the SSD1306 family (command 0x00, data 0x40).
@@ -78,8 +78,8 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
 
  private:
   // Open drain: pull low by driving, release by letting the pull-up do it.
-  void drive(int8_t pin) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
-  void release(int8_t pin) { pinMode(pin, INPUT); }
+  void drive(int16_t pin) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
+  void release(int16_t pin) { pinMode(pin, INPUT); }
 
   /// Let SCL rise, then wait for it to actually be high. A device may be
   /// holding it down (clock stretching); give up rather than hang.
@@ -121,8 +121,8 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
     drive(_scl);
   }
 
-  int8_t _sda;
-  int8_t _scl;
+  int16_t _sda;
+  int16_t _scl;
   uint8_t _addr;
   uint8_t _cmdCtrl = 0x00;
   uint8_t _dataCtrl = 0x40;
