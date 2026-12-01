@@ -7,7 +7,7 @@
 // Anything the sketch declares as constant graphics data - fonts, 1bpp
 // bitmaps, images - belongs in PROGMEM and is read through here. Leaving the
 // attribute off produces garbage on AVR, because pgm_read_* would be reading a
-// RAM address out of program space (docs/DECISIONS.ja.md D19).
+// RAM address out of program space.
 //
 // This is its own header because both fonts and panels need it, and a panel
 // has no business including the font machinery to get at three inline

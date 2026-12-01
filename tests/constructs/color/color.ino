@@ -1,4 +1,4 @@
-// The two spellings of the colour constants (DECISIONS.ja.md D30).
+// The two spellings of the colour constants (docs/API.md).
 //
 // **Every check here happens at compile time.** Nothing runs.
 // It also builds with `TFT_RED` already defined, to show that

@@ -2,7 +2,7 @@
 
 > English: [README.md](README.md)
 
-TinyGFX のテスト一式。方針とケース一覧は [../docs/TEST_PLAN.ja.md](../docs/TEST_PLAN.ja.md)。
+TinyGFX のテスト一式。方針と、何を守っているかは [../docs/DEVELOPMENT.ja.md](../docs/DEVELOPMENT.ja.md#3-テスト)。
 
 - [pytest-embedded](https://docs.espressif.com/projects/pytest-embedded/en/latest/) + Arduino CLI バックエンド、`uv` で依存管理
 - **Tier 0（`footprint/` / `linkprune/`）はスケッチを実行しない。** ビルドしてサイズと
@@ -18,7 +18,7 @@ uv run pytest -v -s          # 全部（-s でフットプリントの表が出�
 uv run pytest linkprune -v   # 1 つだけ
 ```
 
-初回は arduino-cli がコアを取りにいくので時間がかかる。
+初回は arduino-cli がプラットフォームを取りにいくので時間がかかる。
 
 **同じスケッチを並列にビルドしない。** arduino-cli はビルドディレクトリを
 **スケッチのパスで決める**（`~/.cache/arduino/sketches/<hash>`）ので、
@@ -26,16 +26,14 @@ uv run pytest linkprune -v   # 1 つだけ
 `Image does not have a valid ELF header` や `partitions.csv が無い` はこれ。
 pytest を走らせている間に手で `arduino-cli compile` しないこと。
 
-**Tier 0 には CH32 のコアが要る。**入っていなければ skip される。
+**コアはインストールしない。** ビルドだけのテスト（Tier 0 / 2）は、`tinygfx_build.py` の
+`PLATFORMS` で版を固定した `sketch.yaml` を `output/profiled/` に作り、`--profile` で組む。
+arduino-cli がそのプラットフォームを自分で取ってくる。
+
+別の FQBN で測るときは環境変数で切り替える（そのプラットフォームが `PLATFORMS` に要る）:
 
 ```sh
-arduino-cli core install ch32-riscv-arduino:ch32riscv
-```
-
-開発中の新コアで測るときは環境変数で切り替える:
-
-```sh
-TINYGFX_FQBN='ch32-riscv-ug:ch32v:CH32V003:pnum=CH32V003F4P6' uv run pytest footprint -s
+TINYGFX_FQBN='<package>:<arch>:<board>' uv run pytest footprint -s
 ```
 
 ## 構成
@@ -43,7 +41,7 @@ TINYGFX_FQBN='ch32-riscv-ug:ch32v:CH32V003:pnum=CH32V003F4P6' uv run pytest foot
 ```text
 tests/
   tinygfx_build.py    arduino-cli を叩いてサイズとシンボルを取る共通ヘルパ
-  constructs/         測定用スケッチ。base / a..e / t / p1 / p2（docs/FOOTPRINT.ja.md §4）
+  constructs/         測定用スケッチ。base / a..e / t / p1 / p2（docs/DEVELOPMENT.ja.md §3）
   tgfx_check.py       output/ に残ったものを読む小道具（report / image / lit / 色変換）
   common_libs/
     tgfx_test/        PPM 出力と report.txt への値の記録
@@ -100,7 +98,7 @@ tests/
 
 たとえば構成 A（`fillScreen` しか呼ばないスケッチ）のバイナリに `drawCircle` や
 フォントデータや `Print` が 1 つでも出たら fail する。落ちた場合は
-[../docs/CORE_DESIGN.ja.md](../docs/CORE_DESIGN.ja.md) §7.4 の R1〜R9 のどれかを破っている。
+[../docs/DEVELOPMENT.ja.md](../docs/DEVELOPMENT.ja.md#2-決まりごと) の R1〜R9 のどれかを破っている。
 
 判定は **base（空スケッチ）との差**で行う。`_malloc_r` のようにコアが最初から
 持ち込んでいるものを TinyGFX のせいにしないため。
@@ -108,8 +106,8 @@ tests/
 ## `footprint/` が見ているもの
 
 構成ごとの Flash / RAM が、base からの増分で予算内か。**予算内でも数値は必ず出す**ので、
-`-s` を付けて増分を眺めるのが正しい使い方。実測は
-[../docs/FOOTPRINT.ja.md](../docs/FOOTPRINT.ja.md) §5 に記録する。
+`-s` を付けて増分を眺めるのが正しい使い方。予算は
+[../docs/DEVELOPMENT.ja.md](../docs/DEVELOPMENT.ja.md#サイズの予算) にある。
 
 `test_float_does_not_fit_on_the_reference_board` は「`println(float)` が CH32V003 に
 **載らない**こと」を記録するテスト。載るようになったら skip して、値を採り直せと言う。

@@ -79,7 +79,7 @@
 struct CellBits {
   // A constructor rather than aggregate initialisation: the default member
   // initialisers below make this a non-aggregate in C++11, which is the
-  // standard this library is held to (docs/REQUIREMENTS.ja.md 6.1).
+  // standard this library is held to.
   explicit CellBits(const uint8_t* p) : src(p) {}
 
   const uint8_t* src;

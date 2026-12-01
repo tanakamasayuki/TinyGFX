@@ -1,8 +1,8 @@
 """Footprint regression (Tier 0).
 
 Builds constructs base..t for a CH32V003 and checks the increment over base
-against the budget. The budgets and the measurements are in
-docs/FOOTPRINT.ja.md 5. **The numbers are always printed**, so the increments
+against the budget. The budgets are in
+docs/DEVELOPMENT.md. **The numbers are always printed**, so the increments
 stay visible even when everything is within budget.
 
 p1 and p2 are reference constructs, there to produce a price tag. They are
@@ -20,7 +20,7 @@ pytestmark = [
     pytest.mark.skipif(not tb.can_build(tb.CH32V003), reason="no pinned platform for the CH32 FQBN"),
 ]
 
-# The ceiling on the increment over base. docs/FOOTPRINT.ja.md 5
+# The ceiling on the increment over base (docs/DEVELOPMENT.md).
 # The budget must hold **on every core** - the default one and the
 # in-development one alike.
 BUDGET = {
@@ -92,10 +92,10 @@ def test_float_does_not_fit_on_the_reference_board(builds):
     """A construct that prints a float does not fit on the reference board.
 
     That is **the specification**, not a failure. This test exists to record
-    the price tag (docs/DECISIONS.ja.md D6). If it ever starts fitting, take the
+    the price tag. If it ever starts fitting, take the
     numbers again.
     """
     b = builds["p2"]
     if not isinstance(b, tb.BuildError):
-        pytest.skip(f"p2 fits now: flash={b['flash']}. Update FOOTPRINT.ja.md")
+        pytest.skip(f"p2 fits now: flash={b['flash']}. Update docs/API.md")
     assert "FLASH" in str(b) or "will not fit" in str(b), f"failed for an unexpected reason: {b}"

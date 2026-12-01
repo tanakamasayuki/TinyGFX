@@ -93,7 +93,7 @@ def test_i2c(dut):
 
     # --- every geometry on the bring-up list ---------------------------------
     #
-    # **Panels on order, checked before they arrive** (docs/MANUAL_TEST.ja.md).
+    # **Panels on order, checked before they arrive.**
     # 88 rows is 11 pages and 128 is 16, so an unfamiliar height is where a page
     # walk goes wrong. The controllers are all SSD1306-family (SSD1315, CH1115,
     # SSD1312); which one is on the other end does not change the geometry.

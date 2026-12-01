@@ -139,7 +139,7 @@ void setup() {
   Serial.print(F("  bus    "));
 #if defined(USE_SPI)
   Serial.println(F("hardware SPI"));
-  SPI.begin();                 // **the sketch owns the bus** (DECISIONS D24)
+  SPI.begin();                 // **the sketch owns the bus** (docs/DESIGN.md)
 #elif defined(USE_SOFT_SPI)
   Serial.println(F("software SPI"));
 #else

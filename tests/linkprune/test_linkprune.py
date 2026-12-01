@@ -2,8 +2,8 @@
 
 Dropping unused code is the linker's job (--gc-sections). What is checked here
 is **whether something that should have dropped is being held alive by a
-reference.** The rules are docs/CORE_DESIGN.ja.md 7.4 (R1-R9); the table is
-docs/FOOTPRINT.ja.md 8.
+reference.** The rules are R1-R9 in
+docs/DEVELOPMENT.md.
 
 Everything is judged as a difference from base, so that things the core brings
 in by itself - `_malloc_r` and friends - are not blamed on TinyGFX.
@@ -80,7 +80,7 @@ def test_unused_features_are_not_linked(syms, construct):
     ]
     assert not leaked, (
         f"construct {construct} links unused features: {leaked}. "
-        "One of R1-R9 in docs/CORE_DESIGN.ja.md 7.4 is being broken"
+        "One of R1-R9 in docs/DEVELOPMENT.md is being broken"
     )
 
 
@@ -100,7 +100,7 @@ def test_unused_font_formats_are_not_linked(syms, construct):
     """**A font format you do not use must not be linked.**
 
     The core knows nothing about font formats; a font points at its own decoder
-    (docs/CORE_DESIGN.ja.md 9). A format that is not included is referenced by
+    (docs/DESIGN.md). A format that is not included is referenced by
     nothing and therefore drops. This is what actually holds up the claim that
     adding formats does not grow the footprint.
     """
@@ -160,7 +160,7 @@ def test_a_runtime_index_keeps_the_whole_bundle(bundle):
 
     Index the bundle with a value the compiler cannot fold and every image has
     to stay. Measured at +6,420 B on this board, 39% of its 16,384
-    (docs/IMAGE_FORMAT.ja.md). Not a defect - it is what indexing means - but it
+    (docs/IMAGES.md). Not a defect - it is what indexing means - but it
     is the difference between free and a third of the flash.
     """
     names, idx_flash = bundle["img_index"]

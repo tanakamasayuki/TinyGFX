@@ -128,7 +128,7 @@ TEST_CASE(test_readback_solid) {
 ///
 /// **What this locks is rotations 1-3 against rotation 0.** Rotation 0 being
 /// the right way up is not something read-back can see - that was checked by
-/// eye once (docs/MANUAL_TEST.ja.md M0).
+/// eye once.
 TEST_CASE(test_rotation_maps) {
   static const uint16_t MARK[4] = {TFT_RED, TFT_GREEN, TFT_BLUE, TFT_WHITE};
   static const int16_t LX = 5, LY = 2;

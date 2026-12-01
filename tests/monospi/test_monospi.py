@@ -10,8 +10,6 @@ On SPI it is fatal, and wrong twice over.
 - without `SPI.beginTransaction()` neither the clock nor the mode is set
 - CS never drops, so the panel is not listening in the first place
 - an SD card on the same wires gets its transfer cut into
-
-`docs/DEVELOPMENT_PLAN.ja.md` 1.1, P0.
 """
 
 from pathlib import Path

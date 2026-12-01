@@ -1,150 +1,126 @@
-# When a panel does not look right, what to change
+# When the panel doesn't look right
 
 > 日本語: [PANEL_TUNING.ja.md](PANEL_TUNING.ja.md)
 
-**A panel is a preset.** Include one from the catalogue and it usually just
-works ([GLOSSARY.md](GLOSSARY.md)).
-
-This is for when it does not. **Look up the symptom, find what to change.**
+A panel header holds the dimensions, offsets and init settings. Usually including it is enough
+to get a correct picture. This document is for when it isn't: **look up the symptom, find the fix.**
 
 There are three kinds of fix.
 
-| | What it takes | Examples |
+| | Effort | Examples |
 | --- | --- | --- |
-| **A runtime call** | one line, anywhere | inversion, mirroring, colour order, offset |
-| **A different include** | pick another panel | COM pin layout (`_SeqCom`) |
-| **A `#define`** | one or two lines before the include | COM pin layout, pre-charge, VCOMH |
+| **Runtime method** | 1 line | Inversion, mirroring, color order, offset |
+| **Switch header** | Change 1 include line | Another variant with the same dimensions (`_SeqCom`, etc.) |
+| **`#define`** | 1–2 lines before the panel header | COM pin configuration, precharge, VCOMH |
 
-**The COM pin layout, the pre-charge and VCOMH cannot be changed at runtime.**
-Those need a rebuild.
+COM pin configuration, precharge and VCOMH can't be changed at runtime. You rebuild.
 
-## How to use it
+## 1. Nothing shows up
 
-1. **Get something on the screen first.** If anything at all is showing, look
-   the symptom up below
-2. **Change one thing at a time.** Once it is right, find the catalogue entry
-   that carries that value, or add your own (§4)
-3. **Tell us what worked.** In the catalogue, nobody has to look it up again
-
-## 1. When nothing appears at all
-
-Before the table. **Usually this is not a settings problem.**
+Check these first. More often than not, the problem is here rather than in the settings.
 
 | Check | How |
 | --- | --- |
-| **Did you begin the bus?** | TinyGFX calls neither `SPI.begin()` nor `Wire.begin()` ([DECISIONS.ja.md](DECISIONS.ja.md) D24). **That one is yours** |
-| **Did `begin()` return true?** | `false` means "this configuration is unusable": a null buffer, a height that is not a multiple of 8, or a zero dimension |
-| **The buffer size** | Write `static uint8_t fb[TINYGFX_PANEL::kBufferBytes];` and it cannot be wrong (`TINYGFX_PANEL` is the panel you included). Work it out by hand and a buffer that is too small still passes `begin()`, then overruns |
-| **Did you call `display()`?** | A page-addressed panel **sends nothing until you do**. Drawing alone puts nothing on the glass |
-| **The I2C address** | 0x3C or 0x3D, often selected by a resistor on the back of the module |
-| **The wiring** | Pin numbers for software SPI; pull-ups for I2C |
+| Did you `begin()` the bus? | With `TinyGFXBusSPI` / `TinyGFXBusI2C`, the sketch must call `SPI.begin()` / `Wire.begin()` |
+| Did `lcd.begin()` return `true`? | `false` means a configuration mistake (`nullptr` buffer, height not a multiple of 8, a zero dimension) |
+| Buffer size | Writing `static uint8_t fb[TINYGFX_PANEL::kBufferBytes];` can't go wrong. If you compute it by hand and it is too small, `begin()` still succeeds and RAM gets corrupted |
+| Did you call `display()` (monochrome)? | Monochrome panels send nothing until you call `panel.display()` |
+| I2C address | `0x3C` or `0x3D`, set by a jumper on the back of the module |
+| Wiring | For SPI, the DC, CS and RST pin numbers; for I2C, the pull-ups |
+| Backlight | Is the TFT backlight (BL / LED) connected to power or a pin? TinyGFX doesn't control the backlight |
 
-## 2. The symptom table
+The return value of `lcd.begin()` tells you "is the configuration usable". It can't tell whether
+a panel is connected (SPI panels don't respond).
 
-**Ordered by how easy it is to judge by eye.**
+## 2. Look up by symptom
 
-| What you see | What to change | How |
+Ordered from easiest to judge by eye.
+
+| What you see | What to fix | How |
 | --- | --- | --- |
-| **Black and white are swapped** | inversion | `panel.invertDisplay(false);` **after** `begin()` |
-| **Red and blue are swapped** (colour) | colour order | `panel.setRgbOrder(false);` |
-| **Mirrored left to right** (colour) | mirror X | `panel.setMirror(false, false);` |
-| **Upside down** | mirror Y / scan direction | colour: `panel.setMirror(mx, !my);` |
-| **Shifted a few pixels sideways, with a stripe of rubbish down an edge** | column offset | `panel.setColumnOffset(2);` (mono) or `panel.setOffset(x, y);` (colour) |
-| **Every other row is a stripe, or the halves are swapped** | **COM pin layout** | try the `_SeqCom` entry in the catalogue (§3) |
-| **Squashed into the top half of the glass** | height | pick a different panel; the multiplex ratio follows the height |
-| **Rotation 0 is fine but 2 and 3 are offset** | GRAM size | `panel.setGramSize(240, 320);` (colour) |
-| **Dim, or flickering** | pre-charge, VCOMH | §4. **Hard to judge by eye**, so leave it for last |
+| Black and white (light/dark) are inverted | Inversion | `panel.invertDisplay(true);` or `false` (try the opposite of now), **after** `lcd.begin()` |
+| Red and blue are swapped (color) | Color order | `panel.setRgbOrder(false);` or `true` |
+| Mirrored left to right (color) | Mirror X | `panel.setMirror(true, false);` |
+| Upside down (color) | Mirror Y | `panel.setMirror(false, true);` |
+| Rotation 0 is right, but 1–3 are shifted (color) | Memory size | `panel.setGramSize(w, h);` |
+| Off by a few pixels, garbage vertical stripes at an edge | Origin offset | Color: `panel.setOffset(x, y);` Monochrome: `panel.setColumnOffset(n);` |
+| Garbage vertical stripes at the right edge of a 1.3" OLED | Different controller | Switch `SSD1306_128x64` → `SH1106_128x64` |
+| Stripes on every other line, or top and bottom halves swapped (monochrome) | COM pin configuration | Try the header with `_SeqCom` (§3) |
+| Picture squashed into the top half (monochrome) | Height | Wrong panel dimensions picked. Check `128x32` vs `128x64` |
+| 0.96" 80x160 off by a few pixels | Different variant | Switch `ST7735_80x160` → `ST7735_80x160_Offset24` |
+| Dim or flickering (monochrome) | Precharge, VCOMH | §4. Hard to judge by eye, so do this last |
 
-### Inversion and mirroring go after `begin()`
+### When to call what
 
-`invertDisplay`, `setSleep` and `displayOn` **put a command straight on the
-bus**. Called before `begin()`, either the bus is not up yet or `begin()`'s own
-init sequence overwrites them.
+- `invertDisplay` / `setSleep` / `displayOn` / `setContrast` **send a command immediately**.
+  Call them after `lcd.begin()`. If you call them before, `begin()`'s initialization overwrites them.
+- `setOffset` / `setGramSize` / `setColumnOffset` don't touch the bus, so they can go before or
+  after `begin()`, in any order.
+- `setMirror` / `setRgbOrder` can also be called before `begin()`. If you change them after
+  `begin()`, call `lcd.setRotation()` again to apply them.
 
-`setOffset`, `setGramSize`, `setMirror`, `setRgbOrder` and `setColumnOffset` can
-be called **whenever you like**, in any order - they touch no bus.
+## 3. COM pin configuration (monochrome OLED)
 
-## 3. The COM pin layout is the one thing that cannot be guessed
+SSD1306 glass can have its COM lines wired in two ways. You can't tell from the outside, and the
+dimensions don't decide it either (128x32 is Sequential; 64x32, also 32 rows, is Alternative).
 
-**It is effectively the only value a catalogue preset really carries.**
-
-How the glass's COM lines are wired. There are two.
-
-| Value | Meaning | Symptom |
+| Value | Meaning | Symptom when wrong |
 | --- | --- | --- |
-| `0x12` | alternative. **The datasheet reset value** | — |
-| `0x02` | sequential | wrong one gives every other row as a stripe, or swapped halves |
+| `0x12` | Alternative. The datasheet reset value, used by most variants | — |
+| `0x02` | Sequential | Stripes on every other line, or top and bottom halves swapped |
 
-**The height does not decide it.** A 128x32 is sequential, and a 64x32 - the
-same 32 rows - is alternative. **This is why TinyGFX does not guess it from the
-height**: it used to, and it was wrong for both of those.
+Both kinds of 128x64 are on the market, so there are two headers.
 
-Both are in circulation at 128x64, so the catalogue has two.
-
-| | |
+| Header | Configuration |
 | --- | --- |
-| `panels/SSD1306_128x64.h` | alternative (the common one) |
-| `panels/SSD1306_128x64_SeqCom.h` | sequential |
+| `panels/SSD1306_128x64.h` | Alternative (the majority) |
+| `panels/SSD1306_128x64_SeqCom.h` | Sequential |
 
-**If you see stripes, try the other one.** With two choices it either fixes it
-or it does not.
+If you see stripes, try the other one. For other dimensions that don't match, write
+`#define TINYGFX_SSD1306_COM_PINS 0x02` (`TINYGFX_SH1106_COM_PINS` for SH1106) before the panel header.
 
-## 4. Adding your own panel
+## 4. Brightness and flicker (monochrome OLED)
 
-When the catalogue has nothing for yours, or to freeze a value you found above.
+Change brightness with `panel.setContrast(0–255)` first.
 
-Copy an entry into the catalogue in `tools/gen_panels.py`. **A header written by
-hand is undone by the next generator run**, and a test says so.
-
-```python
-dict(driver="SSD1306", w=128, h=64, suffix="MyModule", com_pins=SEQUENTIAL,
-     note="where it came from, and how to recognise it"),
-```
-
-There are only four fields, because **everything else is derived or is the
-controller's reset value** ([GLOSSARY.md](GLOSSARY.md) §4).
-
-| Field | If you leave it out |
-| --- | --- |
-| `com_pins` | `0x12`, the datasheet reset value |
-| `col0` | computed as "the glass sits centred in memory" |
-| `gram` / `offset` (colour) | same as the panel size / `(0, 0)` |
-| `suffix` | none |
-
-### Changing pre-charge and VCOMH
-
-**Only if the brightness or the flicker bothers you.** There is no way to judge
-the right value by eye, which is why no preset carries one. Define it in the
-sketch:
+If it is still dim or flickers, change precharge and VCOMH. Put these before the panel header.
 
 ```cpp
-#define TINYGFX_SSD1306_PRECHARGE 0xF1   // default is the reset value, 0x22
-#define TINYGFX_SSD1306_VCOMH     0x40   // default is the reset value, 0x20
+#define TINYGFX_SSD1306_PRECHARGE 0xF1   // default 0x22 (datasheet reset value)
+#define TINYGFX_SSD1306_VCOMH     0x40   // default 0x20 (datasheet reset value)
 #include <TinyGFX/panels/SSD1306_128x64.h>
 ```
 
-> **The `0xF1` and `0x40` that other libraries send appear in no datasheet
-> table.** `0x40` is not among the VCOMH values (`00h` / `20h` / `30h`) at all.
-> One library's tuning has been copied across the field, so TinyGFX defaults to
-> **the reset values**. If it comes out too dim, the two lines above get you
-> back to what everyone else sends.
+TinyGFX defaults to the datasheet reset values. Many other libraries send `0xF1` / `0x40`, which
+can look brighter (`0x40` is not in the datasheet's VCOMH table).
 
-## 5. Reading back what is connected
+## 5. Panels not in the catalogue
 
-**Colour panels only, and only where MISO is actually wired.** You can read the
-controller's ID.
+Use the driver class directly and pass the dimensions and offsets
+([GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#10-panels-not-in-the-catalogue)).
+
+Of all the settings, only the following have to be decided per panel. The rest are computed from
+the dimensions or use the controller's reset values.
+
+| Panel | What to decide |
+| --- | --- |
+| Color (DCS family) | Controller memory size (`setGramSize`), glass position (`setOffset`). Color order, inversion and mirroring if needed |
+| Monochrome | COM pin configuration. Column offset (`setColumnOffset`) for variants whose glass isn't centered in memory |
+
+How to add working values to the catalogue is in [DEVELOPMENT.md](DEVELOPMENT.md#4-adding-a-panel).
+If you tell us the values that worked, we'll add them to the catalogue.
+
+## 6. Identifying the connected controller
+
+On a color panel with MISO (SDO) connected, you can read the controller ID.
 
 ```cpp
 uint8_t id[3];
-panel.readId(id);   // an ILI9341-family part answers something like 00 93 41
+panel.readId(id);   // e.g. 00 93 41 for the ILI9341 family
 ```
 
-All `00` or all `FF` means **the data line never comes back**. On a board like
-the M5Stack Core, where SDO does not reach the SPI MISO pin, it cannot be read
-([MANUAL_TEST.ja.md](MANUAL_TEST.ja.md)).
+All `00` or all `FF` means the data line isn't connected. Monochrome I2C OLEDs are write-only,
+so they can't be read.
 
-**A monochrome I2C OLED cannot be read at all.** It is write-only.
-
-**TinyGFX does not use this to detect your panel.** Too few combinations of bus
-and panel can be read, and a library compiled for a known board has no need of
-runtime detection. **It is a diagnostic for when you do not know what you have.**
+TinyGFX doesn't use this value to detect the panel automatically. It's only for finding out
+what you've connected when you aren't sure.

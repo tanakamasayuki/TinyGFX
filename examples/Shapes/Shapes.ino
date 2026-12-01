@@ -4,7 +4,7 @@
 //
 // Shapes you never call are not in the flash image, so call only what you
 // need. Calling every one of them, as this example does, adds about 4.9 KB on
-// a CH32V003 (construct C in docs/FOOTPRINT.ja.md).
+// a CH32V003 (construct C in docs/DEVELOPMENT.md).
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftSPI.h>
 #include <TinyGFX/panels/ST7789_240x240.h>

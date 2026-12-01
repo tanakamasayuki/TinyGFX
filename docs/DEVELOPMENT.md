@@ -1,0 +1,230 @@
+# Development guide
+
+> 日本語: [DEVELOPMENT.ja.md](DEVELOPMENT.ja.md)
+
+For people working on TinyGFX itself: running the tests, adding panels, regenerating generated
+files, checking on real hardware, and the release procedure.
+
+## 1. Repository layout
+
+```
+src/
+  TinyGFX.h               Entry point. Pulls in drawing, types and colors
+  TinyGFX/                Buses, drivers, font and image decoders, extensions
+  TinyGFX/panels/         Panel headers (generated; don't edit by hand)
+examples/                 Examples. Each folder has a sketch.yaml
+tests/                    pytest test suite
+tools/
+  gen_panels.py           Panel catalogue → panels/*.h, README tables, keywords.txt
+  gen_u8g2_ref.mjs        Builds reference images for the u8g2 decoder tests
+  bump_version.py         Version bump at release (shared toolkit)
+docs/                     User documentation (Japanese and English)
+docs/emu/                 Design of the embedded verification platform (internal notes, Japanese only)
+```
+
+## 2. Ground rules
+
+- **Size decisions are based on measurements.** When you add a feature or switch, measure the
+  increase on CH32V003 and put the number in the price tags of [API.md](API.md) or in
+  [DESIGN.md](DESIGN.md). Unmeasured switches don't go in.
+- **Don't break "unused code isn't linked".** The linker (`--gc-sections`) removes unused
+  functions, but once a reference chain links them up, they can no longer be removed. Follow the
+  rules below. `tests/linkprune/` checks the final binary of each configuration for "symbols that must not be there".
+
+| # | Rule | What happens if you break it |
+| --- | --- | --- |
+| R1 | Don't make drawing methods virtual | The vtable references every method; use one and you get them all |
+| R2 | Don't keep tables of function pointers | Same as a vtable: everything in the table gets linked |
+| R3 | Don't reference extension headers from the core (references go one way: extension → core) | Everyone pays for `Print` and font decoders |
+| R4 | Don't reference `Serial` in the core (including debug output and asserts) | One line pulls in all of `Print`, and depending on the format, floating point too |
+| R5 | Don't initialize every feature in constructors or `begin()` | Merely setting a default font links the font data |
+| R6 | Don't auto-detect panels (the panel is specified by type) | Every panel's init table gets linked |
+| R7 | Don't give shared helpers heavy dependencies | Light features pull in heavy ones through the helper |
+| R8 | Don't create entry points that list every feature in a `switch` or table | Everything is reachable from one entry point |
+| R9 | Don't use function-local `static` | Guard variables and initialization code get linked and can't be removed |
+
+- **Don't install Arduino cores.** Every build goes through a `sketch.yaml` profile, and
+  arduino-cli fetches platforms at pinned versions.
+- **Work on `main`.**
+- The Japanese documents are canonical, and the English ones follow them (user documents exist in
+  both). Comments in code are in English.
+
+## 3. Tests
+
+You need [uv](https://docs.astral.sh/uv/) and arduino-cli. No hardware is required.
+
+```sh
+cd tests
+uv sync
+uv run pytest -v -s          # everything (-s prints the size tables)
+uv run pytest linkprune -v   # just one
+```
+
+The first run takes a while because arduino-cli fetches the platforms.
+Don't build the same sketch in parallel (arduino-cli's build folders collide).
+
+### Stages
+
+| Stage | What it checks | Examples |
+| --- | --- | --- |
+| **Size** | Builds and inspects sizes and the symbol table. Doesn't run anything | `footprint/`, `linkprune/` |
+| **Drawing** | Runs Arduino sketches on the PC (`lang-ship:host`) and inspects the drawn pixels and the bytes sent over the bus | `primitive/`, `clip/`, `tile/`, `text/`, `i2c/`, `hostbus/`, etc. |
+| **Portability** | Whether examples, panels and headers build on CH32V003 / Uno / ESP32 | `build_matrix/` |
+| **Hardware** | Whether the picture drawn on an M5Stack matches the host-generated reference pixel for pixel | `hw/m5stack/` (only when you pass `.env`) |
+
+Build-only tests automatically generate profiles with pinned versions from `PLATFORMS` in
+`tests/tinygfx_build.py` (`tests/output/profiled/`). To add a platform, add one line there.
+
+### Size budget
+
+`footprint/` checks that the increase over an empty sketch on CH32V003 stays within budget.
+If a budget is exceeded, first find out why it grew. Raise the budget only when you can explain
+the reason and it brought a feature worth the cost.
+
+| Config | Contents | Flash budget | RAM budget |
+| --- | --- | ---: | ---: |
+| A | Bus + panel + `fillScreen` | 1,900 | 96 |
+| B | + rectangles, pixels, lines | 2,200 | 96 |
+| C | + all shapes | 5,200 | 96 |
+| D | + text | 6,400 | 96 |
+| E | + `pushImage` | 7,200 | 96 |
+| T | + tiled drawing | 8,400 | 700 |
+
+The configuration sketches are in `tests/constructs/`.
+
+### Main tests
+
+| Test | What it protects |
+| --- | --- |
+| `linkprune/` | Unused features, font formats and images don't remain in the final binary |
+| `footprint/` | Each configuration's increase is within budget. Also records that `print(float)` doesn't fit on CH32V003 |
+| `clip/` | Inside the clip, the picture is the same as without clipping; outside is untouched |
+| `tile/` | Changing the band height gives a picture identical, pixel for pixel, to drawing directly |
+| `text/`, `fontchain/`, `utf8/` | Text drawing, chaining, U+FFFD, UTF-8 decoding |
+| `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
+| `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
+| `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
+| `window/`, `ili9341/`, `ili9342/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
+
+## 4. Adding a panel
+
+Panel headers are generated from the catalogue in `tools/gen_panels.py`. **Hand edits to a header
+are lost on the next generation** (the tests detect the mismatch).
+
+Add one line to the catalogue.
+
+```python
+dict(driver="SSD1306", w=128, h=64, suffix="MyModule", com_pins=SEQUENTIAL,
+     note="Where to buy it and how to tell it apart"),
+```
+
+| Field | If omitted |
+| --- | --- |
+| `driver` / `w` / `h` | Required |
+| `suffix` | None (add one when the same driver and dimensions differ inside, e.g. `SeqCom`, `Offset24`) |
+| `com_pins` (monochrome) | `0x12` |
+| `col0` (monochrome) | Computed assuming the glass is centered in memory |
+| `gram` / `offset` (color) | Same as the panel dimensions / `(0, 0)` |
+| `note` | Description in the header |
+
+```sh
+python3 tools/gen_panels.py          # rewrite headers, README tables and keywords.txt
+python3 tools/gen_panels.py --check  # only check they're up to date
+```
+
+The name is `<driver>_<width>x<height>[_<suffix>]`. Dimensions are those in portrait orientation (rotation 0).
+
+To add a new controller (driver), write a class in `src/TinyGFX/Driver*.h` that inherits the shared
+DCS or page part, and have its init sequence send only what differs from the datasheet reset values.
+
+## 5. Regenerating generated files
+
+All fonts and images in the tests and examples are output from the real tools.
+
+### Fonts
+
+The `Rebuild with:` line at the top of each header is the exact command to regenerate it. CI
+checks they're up to date by running it with `--check` in `.github/workflows/tests.yml`.
+
+### Images
+
+```sh
+cd tests
+python3 regen_images.py           # everything
+python3 regen_images.py --check   # only check they're up to date
+```
+
+The gfx-image-tool version is pinned by `TOOL_VERSION` in `regen_images.py`. To upgrade, change
+it, regenerate, and commit once the tests pass.
+
+### u8g2 reference images
+
+`tools/gen_u8g2_ref.mjs` builds the reference images (`tests/u8g2/*.ref.txt`) drawn with LGFXFontToolJs.
+
+## 6. Checking on real hardware
+
+Host tests can't tell you three things: whether the init sequence and delays, the SPI mode and
+clock, and the MADCTL and offset tables match the real device.
+
+### Bringing up a new panel — `tests/manual/bringup/`
+
+Edit only three places at the top of the sketch.
+
+1. **Panel**: the header to include and its class name
+2. **Bus**: exactly one of `USE_SPI` / `USE_SOFT_SPI` / `USE_I2C`
+3. **Pins**: only those for the bus you use
+
+The screen shows a frame, corner blocks, diagonals and RGB bars, rotating every 3 seconds.
+It prints the dimensions, the bus and the result of `begin()` over serial, so even if the screen
+stays black you can tell whether the sketch is running.
+
+| Pattern | What it tells you |
+| --- | --- |
+| 1-pixel frame | Whether the whole glass is used (garbage vertical stripes at an edge = offset) |
+| Corner block | Which corner the origin is in (mirroring, rotation) |
+| Diagonals | Orientation, and whether both axes reach the edges |
+| RGB bars (red on top) | Color order |
+| White frame on black | Inversion |
+
+Confirm the corrected values using the methods in [PANEL_TUNING.md](PANEL_TUNING.md), then add them to the catalogue.
+
+### Automated tests on M5Stack — `tests/hw/m5stack/`
+
+Flashes an M5Stack Core / BASIC, reads back the drawn picture and compares it with the
+host-generated reference (`tests/scene/golden/scene.ppm`).
+
+```sh
+cp .env.example .env    # set the serial port
+uv run --env-file .env pytest hw
+```
+
+Skipped unless you pass `.env`.
+
+### Verified setups
+
+| Setup | Status |
+| --- | --- |
+| M5Stack BASIC (ESP32, ILI9342C, hardware SPI) | Display, rotation, text and readback confirmed |
+| WeAct CH32X035 (SH1106 128x64, I2C) | Display confirmed |
+| Everything else | Host tests and builds only |
+
+When you verify a setup, update this table and the one in the README.
+
+## 7. Releasing
+
+Run the **Release** workflow in GitHub Actions manually (`workflow_dispatch`).
+Choose which part to bump (`patch` / `minor` / `major`), and it will:
+
+1. Bump the version in `library.properties` and `src/tinygfx_version.h` with `tools/bump_version.py`
+2. Commit that, together with `CHANGELOG.md`, to `main`
+3. Create a `release` branch without `tests/`, tag it, and create the GitHub Release
+
+Before releasing:
+
+- Write the changes under `Unreleased` in `CHANGELOG.md` (in English and Japanese)
+- Make all tests pass (`uv run pytest`)
+- If you verified any setups on hardware, update the table in §6
+
+`release.yml` and `bump_version.py` are managed by a shared toolkit
+([arduino-library-release-toolkit](https://github.com/tanakamasayuki/arduino-library-release-toolkit)).
+Don't fix them in this repository; fix them in the toolkit and sync.

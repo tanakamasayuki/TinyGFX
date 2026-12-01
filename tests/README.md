@@ -3,7 +3,7 @@
 > 日本語: [README.ja.md](README.ja.md)
 
 The TinyGFX test suite. Strategy and case list live in
-[../docs/TEST_PLAN.ja.md](../docs/TEST_PLAN.ja.md) (Japanese).
+[../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md#3-tests).
 
 - [pytest-embedded](https://docs.espressif.com/projects/pytest-embedded/en/latest/) with the Arduino CLI backend, dependencies managed by `uv`
 - **Tier 0 (`footprint/`, `linkprune/`) never runs a sketch.** It builds and inspects
@@ -26,11 +26,9 @@ under different profiles - overwrite each other's files. `Image does not have a 
 header` and a missing `partitions.csv` are both this. Do not run `arduino-cli compile` by
 hand while pytest is running.
 
-Tier 0 needs a CH32 core; the tests skip without it:
-
-```sh
-arduino-cli core install ch32-riscv-arduino:ch32riscv
-```
+**No core is installed globally.** Build-only tests (Tier 0 / 2) write a `sketch.yaml` that pins
+the platform from `PLATFORMS` in `tinygfx_build.py` into `output/profiled/` and build with
+`--profile`; arduino-cli fetches that platform itself.
 
 ## Layout
 
@@ -83,7 +81,7 @@ of references.
 
 For example, a sketch that only calls `fillScreen` must not contain `drawCircle`,
 font data, or `Print`. A failure means one of the rules R1-R9 in
-[../docs/CORE_DESIGN.ja.md](../docs/CORE_DESIGN.ja.md) §7.4 was broken.
+[../docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md#2-ground-rules) was broken.
 
 Verdicts are computed as a **diff against base** (an empty sketch), so symbols the
 core pulls in on its own (such as `_malloc_r`) are not blamed on TinyGFX.

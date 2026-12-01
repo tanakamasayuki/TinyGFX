@@ -2,7 +2,7 @@
 //
 // This wears two hats:
 //   1) the target for host tests, where the result is inspected pixel by pixel
-//   2) the band buffer behind TileCanvas (docs/DECISIONS.ja.md D16)
+//   2) the band buffer behind TileCanvas (docs/DESIGN.md)
 // The buffer is supplied by the caller. Nothing here allocates.
 #pragma once
 #include <stdint.h>

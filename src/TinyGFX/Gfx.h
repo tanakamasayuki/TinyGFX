@@ -1,10 +1,10 @@
 // TinyGFX - drawing core
 //
-// Not one virtual method in this class (docs/DECISIONS.ja.md D1). Everything
+// Not one virtual method in this class (docs/DESIGN.md). Everything
 // is inline in the header, so a method nobody calls is never emitted at all.
-// The core references neither <Arduino.h> nor Serial (docs/CORE_DESIGN.ja.md
-// 7.4, rule R4), and never divides or takes a remainder - the CH32V003 is
-// rv32ec and has no divide instruction.
+// The core references neither <Arduino.h> nor Serial (rule R4 in
+// docs/DEVELOPMENT.md), and never divides or takes a remainder - the CH32V003
+// is rv32ec and has no divide instruction.
 #pragma once
 #include <stdint.h>
 
@@ -28,7 +28,7 @@
 ///
 /// Set to 0 to get the byte-per-glyph reading back (each byte is the code
 /// point, i.e. Latin-1). That is right for a font whose codes were chosen to
-/// match a byte-oriented encoding, and it is smaller. See docs/FOOTPRINT.ja.md
+/// match a byte-oriented encoding, and it is smaller. See docs/API.md
 /// for the price of each.
 #ifndef TINYGFX_FONT_UTF8
 #define TINYGFX_FONT_UTF8 1
@@ -44,7 +44,7 @@ class TinyGFX {
   /// It does not, and cannot, mean "a panel answered". Every panel TinyGFX
   /// drives is write-only in normal use - there is no acknowledgement on a
   /// 4-wire SPI display at all, and the one panel that can be read back
-  /// (docs/MANUAL_TEST.ja.md) needs the line turned around at 150us a pixel,
+  /// (docs/DEVELOPMENT.md) needs the line turned around at 150us a pixel,
   /// which is not something begin() is going to do. A sketch that treats
   /// `true` as "the screen is alive" is fooling itself, whatever this returned.
   ///
@@ -356,7 +356,7 @@ class TinyGFX {
   ///
   /// **The data is read the way font data is** (`tinygfx_rd8`), so on AVR it
   /// must be in PROGMEM. Everywhere else that is a plain dereference and costs
-  /// nothing (docs/DECISIONS.ja.md D19).
+  /// nothing.
   ///
   /// ```cpp
   /// static const uint8_t icon[] TINYGFX_FONT_PROGMEM = {

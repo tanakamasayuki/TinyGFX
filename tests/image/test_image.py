@@ -82,7 +82,7 @@ def test_image(dut):
 
     # --- byte swapping ------------------------------------------------------
     #
-    # TinyGFX has no setSwapBytes() (DECISIONS.ja.md D29). A runtime mode cost
+    # TinyGFX has no setSwapBytes(). A runtime mode cost
     # "+44 B and +4 B of RAM even to sketches that never swap", so it is a free
     # function you pay for when you call it. **0 B unless called** (measured).
     assert r["swapped_diff"] > 0, (

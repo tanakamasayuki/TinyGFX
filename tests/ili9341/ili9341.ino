@@ -17,7 +17,8 @@
 //      ILI9342 run on the same bus, pinning that only one byte differs
 //
 // **Whether that MADCTL is right on real glass cannot be known here**
-// (MANUAL_TEST M5). What this holds is that the implementation follows the table.
+// (docs/DEVELOPMENT.md lists what has been checked on hardware).
+// What this holds is that the implementation follows the table.
 #include <TinyGFX.h>
 #include <TinyGFX/BusCapture.h>
 #include <TinyGFX/DriverILI9341.h>

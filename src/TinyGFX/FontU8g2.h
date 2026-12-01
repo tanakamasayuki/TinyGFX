@@ -2,7 +2,7 @@
 //
 // Smaller than CellFont once a font is both taller than 16 pixels and carries
 // many glyphs - that is where RLE and per-glyph bounding boxes start to pay
-// (docs/FONT_FORMAT.ja.md 0). At or below 16 pixels, and above it whenever the
+// (docs/FONTS.md). At or below 16 pixels, and above it whenever the
 // glyph count is small, CellFont (FontCell.h) wins.
 //
 // The two decoders are almost exactly the same size: 693 bytes against 684,

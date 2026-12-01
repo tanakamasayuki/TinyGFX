@@ -5,9 +5,9 @@ native size. The table itself is the ST7789's; the only differences are the BGR
 bit and the XOR from setMirror.
 
 **Whether that table is right on real glass cannot be known here**
-(docs/MANUAL_TEST.ja.md M0). What this holds is that the implementation follows
-the table. If the hardware disagrees, fix the table and these expectations
-together.
+(docs/DEVELOPMENT.md lists what has been checked on hardware).
+What this holds is that the implementation follows the table. If the
+hardware disagrees, fix the table and these expectations together.
 """
 
 from pathlib import Path

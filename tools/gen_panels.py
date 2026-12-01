@@ -11,7 +11,7 @@ the first addition**, so it is generated from the same table as the headers.
 **A panel is a preset - the product someone bought.** The library ships the
 catalogue because, unlike a font, there is a right answer for "the 0.96 inch
 128x64 OLED everyone has", and without it nobody gets a first picture
-(docs/DECISIONS.ja.md D34).
+(docs/DESIGN.md).
 
 ## What an entry carries
 

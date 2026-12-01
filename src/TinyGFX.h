@@ -7,7 +7,7 @@
 //   #include <TinyGFX/BusSPI.h>
 //   #include <TinyGFX/DriverST7789.h>
 //
-// Whatever you do not include is not linked in either (docs/CORE_DESIGN.ja.md 7.4).
+// Whatever you do not include is not linked in either (docs/DESIGN.md).
 //
 // The CellFont *types* are the one exception: they come in by default. A
 // generated font header does not include the renderer's header, and stops with

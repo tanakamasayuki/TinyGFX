@@ -1,81 +1,87 @@
 // TinyGFX - images
 //
-// **形式は 1 つではない。** 画像は絵によって最小の符号化が変わるので、
-// 変換ツールが総当たりして選び、ここはその描画器になる。
-// docs/IMAGE_FORMAT.ja.md に実測と判断の経緯がある。
+// **There is more than one format.** Which encoding is smallest depends on the
+// picture, so the converter tries them all and picks one; this header holds
+// the decoders. docs/IMAGES.md has the measurements, and docs/DESIGN.md the
+// reasoning.
 //
-// **どの形式を使うかを利用者が宣言する必要はない。** 生成された .h が
-// 自分の ops を指すので、**使う形式のデコーダだけがリンクされる**
-// （このヘッダが全部 include していても、未使用は 0 バイト。実測済み）。
-// フォントの TinyGFXFontOps と同じ機構。
+// **The sketch never declares which format it uses.** A generated .h points
+// at its own ops, so **only the decoders of the formats in use are linked**
+// (this header defines all of them, and the unused ones cost 0 bytes -
+// measured). The same mechanism as TinyGFXFontOps for fonts.
 //
 //   #include <TinyGFX/Image.h>
-//   #include "my_icon.h"          // 生成物。自分で ops を指す
+//   #include "my_icon.h"          // generated; points at its own ops
 //   lcd.drawImage(&myIconRef, 10, 10);
 //
-// 形式の選び方は変換ツールの仕事で、利用者は考えなくていい。ただし
-// **画像を何枚も使うならまとめて変換すること** - デコーダ代は形式ごとに
-// 1 回なので、1 枚ずつ最小を選ぶと形式が散らばって損をする。
+// Choosing a format is the converter's job, not the user's. But **if you use
+// several images, convert them together** - a decoder is paid for once per
+// format, so picking the smallest for each image on its own scatters them
+// across formats and costs more.
 #pragma once
 #include <stdint.h>
 
 #include "Font.h"   // tinygfx_rd8 / tinygfx_rd16 / TINYGFX_FONT_PROGMEM
 #include "Gfx.h"
 
-/// 生成ヘッダはこれを見て、描画器が先に include されているか確かめる。
+/// A generated header checks this to see that the decoders were included first.
 ///
-/// **互換番号ではない。値は誰も比べない**（D35）。比べる必要が無いのは、
-/// 生成ヘッダが型と記号を名前で書いているので、**食い違いは C++ 側が先に
-/// 落とすから**（実測、CH32V003）:
+/// **It is not a compatibility number, and nothing compares its value.** There
+/// is no need to: a generated header names its types and symbols, so **a
+/// mismatch is caught by C++ first** (measured, CH32V003):
 ///
-///   | 生成ヘッダ側の変化      | コンパイラが言うこと                          |
-///   | 知らない形式を使う      | 'tinygfxImageRlepal9Ops' was not declared     |
-///   | CellImage に項目が増えた | too many initializers for 'const CellImage'   |
-///   | この include を忘れた   | 'CellImage' does not name a type              |
+///   | Change on the generated side | What the compiler says                      |
+///   | uses an unknown format       | 'tinygfxImageRlepal9Ops' was not declared   |
+///   | CellImage gained a field     | too many initializers for 'const CellImage' |
+///   | this include was forgotten   | 'CellImage' does not name a type            |
 ///
-/// **番号は「上げ忘れる」が、名前は忘れようがない。** 唯一 C++ に見えないのは
-/// 同じ型の項目を入れ替えた場合なので、**そのときは型を改名する**
-/// （`CellImage` → `CellImage2`）。上の 3 行目と同じ形の失敗になる。
+/// **A number can be forgotten when it should be bumped; a name cannot.** The
+/// one change C++ cannot see is swapping two fields of the same type, so
+/// **when that happens, rename the type** (`CellImage` -> `CellImage2`). It
+/// then fails the same way as the third row above.
 #define TINYGFX_IMAGE_SPEC_VERSION 1
 #define TINYGFX_IMAGE_PROGMEM TINYGFX_FONT_PROGMEM
 
-/// 1 枚の画像。**形式はここに書かない** - ops ポインタが表す。
+/// One image. **The format is not recorded here** - the ops pointer says it.
 ///
-/// CellFont が「連続／疎」「固定／可変」をポインタが null かどうかで表して
-/// いるのと同じ考え方。形式タグを持って実行時に分岐すると、使わない分岐まで
-/// リンクされてしまう。
+/// The same idea as CellFont expressing "contiguous / sparse" and "fixed /
+/// proportional" by whether a pointer is null. Carrying a format tag and
+/// branching on it at run time would link the branches nobody takes.
 struct CellImage {
-  const void* data;         ///< 画素データ
-  const uint16_t* palette;  ///< NULL なら直接色
+  const void* data;         ///< pixel data
+  const uint16_t* palette;  ///< NULL means direct colour
   uint16_t width;
   uint16_t height;
-  uint16_t dataLen;         ///< data のバイト数。RLE の終端判定に要る
-  /// 透過。直接色なら色、パレットなら索引。`hasTransparent` が 0 なら無視。
+  uint16_t dataLen;         ///< size of data in bytes; the RLE decoders stop on it
+  /// The transparent value: a colour for direct colour, an index for a
+  /// palette. Ignored when `hasTransparent` is 0.
   ///
-  /// **形式と違って、これは実行時に見る。** 形式は ops ポインタで表して
-  /// 使わないデコーダを落としているのに透過だけ実行時なのは、実測すると
-  /// 差が付かなかったから（CH32V003、rlepal4）:
+  /// **Unlike the format, this is checked at run time.** The format is carried
+  /// by the ops pointer so unused decoders drop, yet transparency is a run-time
+  /// check, because measuring made no real difference (CH32V003, rlepal4):
   ///
-  ///   |                | 透過なしのみ | 透過ありのみ | 両方 |
-  ///   | 実行時に見る    |      576 |      576 |  784 |
-  ///   | ops で分ける    |      544 |      560 |  796 |
+  ///   |                     | opaque only | transparent only | both |
+  ///   | checked at run time |         576 |              576 |  784 |
+  ///   | split by ops        |         544 |              560 |  796 |
   ///
-  /// **どの使い方でも 32 バイト以内。** 均一なら分割が僅かに得、混在なら
-  /// 実行時が僅かに得。差が小さいので、デコーダが 1 本で済むほうを採った。
+  /// **Within 32 bytes whichever way it is used.** Splitting wins slightly when
+  /// all images are alike, the run-time check when they are mixed. The gap is
+  /// small, so the side that needs only one decoder was taken.
   ///
-  /// 判定そのものの実費は形式と MCU による: 直接色 +32〜66、RLE +24〜54。
-  /// **1bpp は 0 が元から透過**なので、この値を見ない。
+  /// The check itself costs, depending on format and MCU: direct colour
+  /// +32 to 66, RLE +24 to 54. **In 1bpp a 0 bit is already transparent**, so
+  /// this value is not looked at.
   uint16_t transparent;
   uint8_t paletteCount;
   uint8_t hasTransparent;
 };
 
-/// 1 形式ぶんの入口。フォントの TinyGFXFontOps と同じ形。
+/// The entry point for one format. The same shape as TinyGFXFontOps for fonts.
 struct TinyGFXImageOps {
   void (*draw)(TinyGFX& gfx, const CellImage* img, int16_t x, int16_t y);
 };
 
-/// スケッチが drawImage() に渡すもの。
+/// What a sketch passes to drawImage().
 struct TinyGFXImageRef {
   const CellImage* image;
   const TinyGFXImageOps* ops;
@@ -83,7 +89,8 @@ struct TinyGFXImageRef {
 
 namespace tinygfx_image {
 
-/// 画像のヘッダを読む。PROGMEM 越しなので毎回読み直さずまとめて取る。
+/// Reads an image's header. It sits behind PROGMEM, so it is fetched once
+/// rather than re-read on every access.
 struct Head {
   const uint8_t* data;
   const uint16_t* palette;
@@ -106,18 +113,20 @@ inline Head head(const CellImage* im) {
   return d;
 }
 
-/// RLE の走査位置。**行と列を持ち回る。**
+/// Where an RLE walk is. **Row and column are carried along.**
 ///
-/// 通し位置から `pos / w` で行を出すほうが素直だが、**除算が高い。**
-/// CH32V003 は rv32ec で除算命令が無く、AVR は 8 ビットなので 32 ビットの
-/// 除算がソフトウェアルーチンになる。行をまたぐたびに 1 つ足すだけで
-/// 済むので、除算は要らない。
+/// Deriving the row from a running position as `pos / w` would be simpler,
+/// but **division is expensive.** The CH32V003 is rv32ec with no divide
+/// instruction, and AVR is 8-bit, so a 32-bit divide becomes a software
+/// routine. Adding one each time a row is crossed is all it takes, so no
+/// division is needed.
 struct Cursor {
   int16_t row;
   int16_t col;
 };
 
-/// 行をまたがない範囲で塗り、カーソルを進める。RLE 系が共有する。
+/// Fills without crossing a row boundary, advancing the cursor. Shared by the
+/// RLE decoders.
 inline void emitRun(TinyGFX& g, int16_t x, int16_t y, int16_t w, int16_t h,
                     Cursor& c, int16_t len, uint16_t color, bool skip) {
   while (len > 0 && c.row < h) {
@@ -134,10 +143,11 @@ inline void emitRun(TinyGFX& g, int16_t x, int16_t y, int16_t w, int16_t h,
 
 // ---- 1bpp ---------------------------------------------------------------
 //
-// 横詰めと縦詰てはビットの取り出し方が 1 行違うだけなので 1 本にまとめる。
-// **向きは呼び出し側で定数**（生成ヘッダが形式を知っている）なので、
-// コンパイラが特殊化して使わない側を消す。実測: 片方だけ使えば片方ぶんの
-// 代金しか出ず、別関数 2 本にするより 156 バイト小さい。
+// Horizontal and vertical packing differ only in the one line that extracts
+// a bit, so they share one function. **The direction is a constant at the
+// call site** (the generated header knows its format), so the compiler
+// specialises it and drops the unused side. Measured: using only one costs
+// only that one, and it is 156 bytes smaller than two separate functions.
 inline void drawBitmap1(TinyGFX& g, const CellImage* im, int16_t x, int16_t y, bool vert) {
   const Head d = head(im);
   if (d.data == nullptr || d.w <= 0 || d.h <= 0) return;
@@ -179,7 +189,8 @@ inline void drawBitmap1V(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) 
 
 // ---- RLE ----------------------------------------------------------------
 
-/// 長さ 1 バイト + 色 2 バイト。色数が多くて面がフラットな絵向け。
+/// One length byte plus two colour bytes. For pictures with many colours and
+/// flat areas.
 inline void drawRle565(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) {
   const Head d = head(im);
   if (d.data == nullptr || d.w <= 0 || d.h <= 0) return;
@@ -194,8 +205,8 @@ inline void drawRle565(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) {
   g.endWrite();
 }
 
-/// 1 バイトに 長さ(上位 4bit、1..16) + パレット索引(下位 4bit)。
-/// **UI アートではこれが最小になることが多い。**
+/// One byte holds a length (upper 4 bits, 1..16) and a palette index (lower
+/// 4 bits). **For UI art this is often the smallest.**
 inline void drawRlePal4(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) {
   const Head d = head(im);
   if (d.data == nullptr || d.palette == nullptr || d.w <= 0 || d.h <= 0) return;
@@ -204,9 +215,9 @@ inline void drawRlePal4(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) {
   g.startWrite();
   for (uint16_t i = 0; i < d.len && c.row < d.h; ++i) {
     const uint8_t b = tinygfx_rd8(&d.data[i]);
-    // **索引はパレットの外へ出さない。** 壊れたヘッダや手で書いた
-    // データでも、配列の外を読まないようにする。ここを外すと
-    // `pal[15]` のような読みがそのまま通ってしまう（実際に踏んだ）。
+    // **The index never leaves the palette.** Even with a broken header or
+    // hand-written data, nothing outside the array is read. Without this a
+    // read such as `pal[15]` goes straight through (this actually happened).
     uint8_t idx = (uint8_t)(b & 0x0F);
     if (idx >= palCount) idx = 0;
     const bool skip = d.hasTransparent && idx == (uint8_t)d.transparent;
@@ -216,7 +227,7 @@ inline void drawRlePal4(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) {
   g.endWrite();
 }
 
-// ---- 生 RGB565 -----------------------------------------------------------
+// ---- raw RGB565 --------------------------------------------------------
 
 /// Pixel `c` of a raw565 row. Big endian, read through tinygfx_rd8 so the
 /// data may sit in PROGMEM.
@@ -225,8 +236,9 @@ inline uint16_t px(const uint8_t* row, int16_t c) {
 }
 
 
-/// 写真など、圧縮が効かない絵向け。**基準機では 64x64 で 8KB なので現実的
-/// ではない** - ESP32 のような余裕のある環境用。
+/// For pictures that do not compress, such as photographs. **On the reference
+/// board a 64x64 is 8 KB, which is not realistic** - this is for roomier
+/// targets such as the ESP32.
 ///
 /// This one does not go through fillRect, and that is the whole point.
 ///
@@ -300,7 +312,7 @@ inline void drawRaw565(TinyGFX& g, const CellImage* im, int16_t x, int16_t y) {
 
 }  // namespace tinygfx_image
 
-// 生成ヘッダはこのどれかを指す。**指されたものだけがリンクされる。**
+// A generated header points at one of these. **Only the ones pointed at are linked.**
 static const TinyGFXImageOps tinygfxImageBitmap1hOps = {&tinygfx_image::drawBitmap1H};
 static const TinyGFXImageOps tinygfxImageBitmap1vOps = {&tinygfx_image::drawBitmap1V};
 static const TinyGFXImageOps tinygfxImageRle565Ops = {&tinygfx_image::drawRle565};

@@ -4,8 +4,9 @@
 // 320x240. No module has an origin offset, so the window should pass through.
 //
 // **Whether that MADCTL is right on real glass cannot be known here**
-// (MANUAL_TEST M0). What this holds is that the implementation follows the
-// table, and that setRgbOrder / setMirror act on it correctly.
+// (docs/DEVELOPMENT.md lists what has been checked on hardware).
+// What this holds is that the implementation follows the table, and that
+// setRgbOrder / setMirror act on it correctly.
 #include <TinyGFX.h>
 #include <TinyGFX/BusCapture.h>
 #include <TinyGFX/DriverILI9342.h>

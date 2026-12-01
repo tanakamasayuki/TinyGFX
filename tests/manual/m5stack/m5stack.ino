@@ -1,7 +1,7 @@
 // TinyGFX - checking on real hardware (M5Stack Core / BASIC)
 //
 // One sketch holding **only what the automated tests cannot hold.** No wiring
-// needed. The procedure and the checklist are M0b in docs/MANUAL_TEST.ja.md.
+// needed. Hardware checks are described in docs/DEVELOPMENT.md.
 //
 // Pages advance every 4 seconds. Btn A (left) goes forward, Btn C (right) back.
 // What to look at is also printed on serial (115200).
@@ -335,7 +335,7 @@ void setup() {
   canvas.begin();  // the tiled side. The panel init runs twice, which is harmless
 
   // On an older BASIC where the colours come out inverted, take this out
-  // (same as M0). It has to come **after canvas.begin()**, or re-initialising
+  // (same as examples/M5StackBasic). It has to come **after canvas.begin()**, or re-initialising
   // the panel puts INVON back.
   // panel.invertDisplay(false);
 

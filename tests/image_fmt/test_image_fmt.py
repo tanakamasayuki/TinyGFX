@@ -12,7 +12,7 @@ The same idea as pinning "three encodings draw the same pixels" for CellFont
 (`tests/text/`). Encoding is the tool's business, not the user's.
 
 How formats are chosen, with the measurements, is in
-[docs/IMAGE_FORMAT.ja.md](../../docs/IMAGE_FORMAT.ja.md).
+[docs/IMAGES.md](../../docs/IMAGES.md).
 """
 
 from pathlib import Path
@@ -52,7 +52,7 @@ def test_image_fmt(dut):
     # A photograph has runs of one, so a fillRect per run means **a window per
     # pixel**. That is what it used to do: 1,024 pixels of 32x32 noise cost
     # **3,072 commands**, 13 bytes a pixel. One window a row brought it to 96
-    # (docs/IMAGE_FORMAT.ja.md).
+    # (docs/IMAGES.md).
     #
     # A window is three commands: CASET, RASET, RAMWR.
     assert r["photo_pixels"] == W * H, (
@@ -89,7 +89,7 @@ def test_image_fmt(dut):
     # **How big an image may be depends on which decoders read
     # CellImage::dataLen.** It is uint16_t (65,535 bytes) and a 240x240 raw565
     # is 115,200, so the answer decides whether a full screen of the reference
-    # panel can be an image at all (docs/EXTERNAL_REQUESTS.ja.md E18).
+    # panel can be an image at all.
     #
     # Same bytes, same picture, dataLen zeroed. raw565 and the 1bpp packings
     # walk by dimensions; only the RLE decoders terminate on it.
@@ -112,7 +112,7 @@ def test_image_fmt(dut):
     # Whether transparency is honoured is decided by the ops, not the format
     # (the generated header points at one), so a sketch that only uses opaque
     # images does not link the test for it. It costs 24-66 B depending on the
-    # format and the MCU (docs/IMAGE_FORMAT.ja.md).
+    # format and the MCU (docs/IMAGES.md).
     assert r["opaque_bg_left"] == 0, (
         f"opaque, yet {r['opaque_bg_left']} pixels of background remain")
     assert r["trans_bg_left"] > 0, "transparent, yet no background shows at all"

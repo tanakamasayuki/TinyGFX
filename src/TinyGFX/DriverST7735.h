@@ -9,7 +9,7 @@
 // **Nothing but the power-on defaults is sent**, as for every other DCS
 // controller here. Other libraries send frame-rate, power and gamma blocks;
 // those are tuning, not the datasheet's reset values, and the same reasoning
-// that put the SSD1306 on its reset values applies (docs/DECISIONS.ja.md D34).
+// that put the SSD1306 on its reset values applies (docs/DESIGN.md).
 //
 // If a module turns out to need them, DriverDcs would want a hook to send a
 // sequence between SLPOUT and COLMOD. That was prototyped and measured at

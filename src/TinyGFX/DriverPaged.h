@@ -7,7 +7,7 @@
 // That layout, not the fact that they are monochrome, is what they share. A
 // Sharp Memory LCD is monochrome too but packs eight *horizontal* pixels per
 // byte, which makes it as different from an SSD1306 as an RGB565 TFT is - it
-// would want its own base, not this one (docs/OPTIMIZE.ja.md H).
+// would want its own base, not this one.
 //
 // Two things follow from the layout, and both live here.
 //
@@ -21,7 +21,7 @@
 //
 // The drawing API stays RGB565; this is where it collapses to 1bpp, with
 // "non-zero lights up". Colour depth is deliberately not abstracted in the
-// core (docs/DECISIONS.ja.md D4).
+// core (docs/DESIGN.md).
 //
 // Rotation is done by indexing the buffer rather than in the controller: none
 // of these parts has a 90-degree rotation, so there is no MADCTL to lean on.
@@ -169,7 +169,7 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   ///
   /// ```cpp
   /// if (!panel.pushVBitmap(0, 0, 128, 64, splashData)) {
-  ///   lcd.drawImage(&splashRef, 0, 0);   // どこにでも貼れる汎用経路
+  ///   lcd.drawImage(&splashRef, 0, 0);   // the general path: any position, any rotation
   /// }
   /// panel.display();
   /// ```
@@ -192,7 +192,7 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
       int16_t slot = (int16_t)(page0 + p);
       if (_bandPages != 0) {
         slot = (int16_t)(slot - _pageFirst);
-        if (slot < 0 || slot >= _bandPages) continue;  // この帯には出ない
+        if (slot < 0 || slot >= _bandPages) continue;  // not in this band
       }
       uint8_t* dst = &_buf[(int32_t)slot * _natW + x];
       const uint8_t* src = data + (int32_t)p * w;
@@ -223,7 +223,7 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   ///
   /// The trade is on the wire, not in RAM. Both ways push the same bytes for a
   /// full redraw, but a whole-screen buffer can push just the pages that
-  /// changed, and a band cannot. docs/FOOTPRINT.ja.md has the numbers.
+  /// changed, and a band cannot. docs/DESIGN.md has the numbers.
   void setBandPage(int16_t first) {
     _pageFirst = first;
     _dirtyLo = 32767;

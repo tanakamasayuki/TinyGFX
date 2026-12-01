@@ -26,7 +26,7 @@ import tinygfx_build as tb
 SRC = tb.REPO / "src" / "TinyGFX"
 
 # A header that pulls in an Arduino bus needs that library on the core.
-# The CH32V003 core has no SPI (docs/EXTERNAL_REQUESTS.ja.md E2).
+# The CH32V003 core has no SPI library.
 NEEDS_SPI = {"BusSPI.h"}
 
 # The target cores. **Not settling for the host alone** is the whole point.

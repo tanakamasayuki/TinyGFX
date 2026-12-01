@@ -75,8 +75,7 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
   void beginTransaction() override { _bus->beginTransaction(); }
   void endTransaction() override { _bus->endTransaction(); }
 
-  // Deliberately not virtual - not worth charging everyone for
-  // (docs/DECISIONS.ja.md Q7).
+  // Deliberately not virtual - not worth charging everyone for.
   //
   // Call all of these after init() (that is, after lcd.begin()). Earlier and
   // the bus is not up yet, and even if the bytes got out, init()'s own

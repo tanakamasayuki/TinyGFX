@@ -18,16 +18,16 @@ CONSTRUCTS = REPO / "tests" / "constructs"
 FONTS = [REPO / "tests" / "common_libs" / "tgfx_font" / "src",
          REPO / "tests" / "u8g2"]
 
-# The reference board. docs/FOOTPRINT.ja.md 2
+# The reference board (docs/DESIGN.md).
 #
 # TINYGFX_FQBN points this at another core, which is how the in-development one
 # gets measured:
-#   TINYGFX_FQBN=ch32-riscv-ug:ch32v:CH32V003:pnum=CH32V003F4P6 uv run pytest footprint -s
-# CI stays on the default (the new core is not in Boards Manager everywhere).
+#   TINYGFX_FQBN='<package>:<arch>:<board>' uv run pytest footprint -s
+# The FQBN's platform must be pinned in PLATFORMS below.
 DEFAULT_FQBN = "ch32-riscv-arduino:ch32riscv:CH32V003_EVT"
 CH32V003 = os.environ.get("TINYGFX_FQBN", DEFAULT_FQBN)
 
-# The constructs. docs/FOOTPRINT.ja.md 4
+# The constructs (docs/DEVELOPMENT.md).
 CONSTRUCT_ORDER = ["base", "a", "b", "c", "d", "e", "t", "p1", "p2"]
 
 

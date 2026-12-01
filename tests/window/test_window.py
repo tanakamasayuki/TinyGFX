@@ -1,11 +1,11 @@
 """How rotation and offset come out in MADCTL and CASET / RASET.
 
-Rotation is done by the controller's MADCTL by design (docs/DECISIONS.ja.md
-D7), so what can be checked in software is three things: that width and height
+Rotation is done by the controller's MADCTL by design (docs/DESIGN.md),
+so what can be checked in software is three things: that width and height
 swap, that MADCTL takes the right value, and that the offset reaches the window.
 
-**Whether that MADCTL value is right on real glass cannot be known here**
-(MANUAL_TEST M2). What this holds is that the implementation follows the table
+**Whether that MADCTL value is right on real glass cannot be known here**.
+What this holds is that the implementation follows the table
 below. If the table is wrong, the hardware will say so - and then this table
 gets fixed too.
 """

@@ -19,9 +19,10 @@
 // It also uses a different charge pump command (0xAD 0x8B, against the
 // SSD1306's 0x8D 0x14) and wants its pump voltage set.
 //
-// **Not yet confirmed on real glass** (docs/MANUAL_TEST.ja.md M6). The shared
-// half is exercised by the SSD1306 tests; what is untested is this file. If
-// the picture is shifted, setColumnOffset() is the one line to try.
+// **Not yet confirmed on real hardware** (docs/DEVELOPMENT.md lists what has
+// been). The shared half is exercised by the SSD1306 tests; what is untested
+// is this file. If the picture is shifted, setColumnOffset() is the one line
+// to try.
 #pragma once
 #include <stdint.h>
 

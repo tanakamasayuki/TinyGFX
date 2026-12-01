@@ -3,7 +3,7 @@
 **Does a picture drawn on real hardware match the host's golden, pixel for
 pixel?** This is what the host tests cannot hold: the real compiler, the real
 `int` width, the real PROGMEM. The bug where the font struct was not in PROGMEM
-on AVR (DECISIONS D19) is exactly the kind the host cannot produce even in
+on AVR is exactly the kind the host cannot produce even in
 principle.
 
     cp .env.example .env     # write in your own port
@@ -24,9 +24,7 @@ between MOSI and MISO), and nothing reaches the SPI peripheral's MISO on
 GPIO19. Reading means turning the line around and bit-banging it
 (`TinyGFXBusSPI::setReadPins`). It **started working on 2026-08-28.**
 
-All four conditions were pinned down by measurement. The details are under
-"read-back" in
-[docs/MANUAL_TEST.ja.md](../../../docs/MANUAL_TEST.ja.md).
+All four conditions were pinned down by measurement.
 
 - **No waiting.** One `delayMicroseconds` on any edge and the panel lets go
 - **Re-open the window every pixel.** Reading continuously does not advance the
@@ -131,7 +129,7 @@ ROT_NAMES = ["rotation 0", "rotation 1", "rotation 2", "rotation 3"]
 
 def test_rotation_maps(arduino_test):
     """**Rotations 1-3 must be right relative to rotation 0.** The automated
-    form of MANUAL_TEST M2.
+    form of the by-eye rotation check.
 
     One pixel is drawn at rotation N, then rotation 0 is restored and the frame
     is read. MADCTL only changes how access is mapped - it does not move what is
@@ -140,7 +138,7 @@ def test_rotation_maps(arduino_test):
     self-consistent even with a wrong MADCTL, and would pass regardless.
 
     **This says nothing about whether rotation 0 itself is the right way up.**
-    Only eyes can answer that, and M0 did once. What is held here is that 1-3
+    Only eyes can answer that, and they did once. What is held here is that 1-3
     do not drift relative to rotation 0.
     """
     probe = arduino_test.run("test_panel_readable")[0]

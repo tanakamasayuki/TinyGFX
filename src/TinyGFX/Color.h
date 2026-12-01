@@ -23,7 +23,7 @@ constexpr uint16_t tinygfx_color565(uint8_t r, uint8_t g, uint8_t b) {
 /// A runtime mode was measured instead and cost **44 bytes and 4 bytes of RAM
 /// on a CH32V003 to every sketch, including every sketch that never swaps
 /// anything** - a branch per pixel in the one loop that must not have one.
-/// This costs nothing until it is called (docs/DECISIONS.ja.md D29).
+/// This costs nothing until it is called.
 inline void tinygfx_swapBytes565(uint16_t* data, uint32_t count) {
   while (count--) {
     const uint16_t c = *data;

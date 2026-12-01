@@ -8,7 +8,7 @@ CH32V003) - the same reason setTextDatum is not here either.
 
 It appears only when `TINYGFX_TEXT_WRAP` is 1, and this test exercises that
 side. The 0 side is measured to be byte-for-byte what it was before wrapping
-existed (docs/DECISIONS.ja.md D33).
+existed.
 
 The font is `tgfx_utf8`. **Digits advance by 4 and '℃' by 8** - a wrap decision
 made against a fixed width fails here.

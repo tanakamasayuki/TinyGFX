@@ -12,7 +12,8 @@ Everything shared (`DriverPaged`) is the same code the SSD1306 uses, so drawing
 **the same picture on both, decoding it, and requiring not one bit of
 difference** isolates the transfer layer on its own.
 
-**Unconfirmed on real glass** (docs/MANUAL_TEST.ja.md M6). What this holds is
+**Unconfirmed on real hardware** (docs/DEVELOPMENT.md lists what has been).
+What this holds is
 that the bytes TinyGFX emits as an SH1106, read the way the SH1106 datasheet
 says to read them, make the right picture. Whether a real SH1106 agrees with
 that reading can only be found out on hardware.

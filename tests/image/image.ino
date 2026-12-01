@@ -101,7 +101,7 @@ void setup() {
 
   // --- byte swapping --------------------------------------------------------
   //
-  // TinyGFX has no setSwapBytes() (DECISIONS.ja.md D29); `tinygfx_swapBytes565`
+  // TinyGFX has no setSwapBytes(); `tinygfx_swapBytes565`
   // takes its place. Two things are checked: that **applying it twice restores
   // the original**, and that drawing a swapped array differs from the original
   // (i.e. that it does anything at all).

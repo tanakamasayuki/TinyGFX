@@ -6,7 +6,7 @@
 // in here.
 //
 // The core was not touched to make this work. It is just MemoryTarget, which
-// implements TinyGFXTarget, slotted in front (docs/DECISIONS.ja.md D16).
+// implements TinyGFXTarget, slotted in front (docs/DESIGN.md).
 // Not including this header links not one byte of it.
 //
 // RAM needed = screen width * band rows * 2 bytes, supplied by the caller.

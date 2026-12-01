@@ -53,7 +53,7 @@ def test_tile(dut):
     # The function pointer + void* form and the template that takes any
     # callable go through different code (the latter via a trampoline).
     # **Same picture, same pixel count.** Measured, the size is the same or
-    # smaller too (DECISIONS.ja.md D28).
+    # smaller too.
     assert r["lambda_diff"] == 0, (
         f"passing a lambda changed {r['lambda_diff']} pixels")
     assert r["lambda_pixels"] == r["fnptr_pixels"], (

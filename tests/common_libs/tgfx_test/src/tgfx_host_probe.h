@@ -4,7 +4,7 @@
 // this side's job, so the pins and bytes are picked up here and fed into
 // TinyGFXBusCapture. That makes the whole run checkable end to end:
 // sketch -> drawing core -> Panel -> **the real Bus** -> the wire -> the model
-// -> pixels (the acceptance criterion of docs/EXTERNAL_REQUESTS.ja.md E1).
+// -> pixels.
 //
 // On an older host core with no probe, all of this compiles away.
 #pragma once

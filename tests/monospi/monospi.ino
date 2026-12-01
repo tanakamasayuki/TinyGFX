@@ -7,7 +7,7 @@
 // mode, CS dropped, and both put back afterwards, nothing appears on the screen
 // and an SD card on the same wires gets corrupted.
 //
-// The 2026-08-29 review found that TinyGFXDriverPaged was not doing this (P0).
+// The 2026-08-29 review found that TinyGFXDriverPaged was not doing this.
 // There was only an I2C test, so nobody noticed.
 // **This test stops it coming back.**
 //

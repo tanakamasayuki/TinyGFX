@@ -4,7 +4,7 @@
 // built-in LCD of an M5Stack Core / BASIC (ILI9342C, 320x240) in one screen.
 //
 // No wiring, fixed pins and solid power make this the surest first thing to
-// try on real hardware (docs/MANUAL_TEST.ja.md, M0).
+// try on real hardware (docs/DEVELOPMENT.md).
 //
 // What you should see:
 //   1. A one-pixel white border, complete on all four sides

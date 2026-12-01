@@ -2,89 +2,55 @@
 
 > English: [README.md](README.md)
 
-| 例 | 内容 | CH32V003 でのフラッシュ増分 |
+| 例 | 内容 | CH32V003 での増分（フラッシュ / RAM） |
 | --- | --- | --- |
-| [HelloWorld](HelloWorld) | 矩形と文字。**最初に見るのはこれ** | 約 6.0 KB（文字まで） |
-| [Shapes](Shapes) | 使えるプリミティブを一通り | 約 4.9 KB |
-| [FlickerFree](FlickerFree) | 帯レンダリングでちらつきを消す | 約 7.6 KB / RAM 約 2.0 KB |
-| [HardwareSPI](HardwareSPI) | ハードウェア SPI を使う版 | Shapes とほぼ同じ |
-| [OledI2C](OledI2C) | **I2C のモノクロ OLED**（SSD1306） | 約 5.6 KB / **RAM 約 1.1 KB** |
-| [M5StackBasic](M5StackBasic) | **実機の立ち上げ用**。M5Stack Core / BASIC 専用 | —（ESP32 なので測っていない） |
+| [HelloWorld](HelloWorld) | 矩形と文字。最初に見るならこれ | +3.3 KB / +76 B |
+| [Shapes](Shapes) | 図形を一通りとクリップ | +5.0 KB / +76 B |
+| [FlickerFree](FlickerFree) | 帯描画でちらつきを消す | +3.3 KB / +612 B |
+| [HardwareSPI](HardwareSPI) | ハードウェア SPI を使う版 | （SPI ライブラリの無いコアでは使えない） |
+| [OledI2C](OledI2C) | I2C のモノクロ OLED（SSD1306） | +4.0 KB / +1.1 KB |
+| [M5StackBasic](M5StackBasic) | M5Stack Core / BASIC 専用。配線なしで試せる | — |
 
-増分の根拠は [../docs/FOOTPRINT.ja.md](../docs/FOOTPRINT.ja.md)。
-**使わない機能はフラッシュに載らない**ので、必要なものだけ呼べばよい。
-
-## 実機で最初に試すなら M5StackBasic
-
-[M5StackBasic](M5StackBasic) だけは**配線が要らない**。ピンが決まっていて電源も
-安定しているので、「ライブラリが動くのか、配線が悪いのか」で悩まずに済む。
-枠・色順・文字の向き・図形を 1 画面に出し、違っていたときの直し方も画面と
-シリアルに書いてある。手順は [../docs/MANUAL_TEST.ja.md](../docs/MANUAL_TEST.ja.md) の M0。
-
-```
-arduino-cli compile --profile m5stack -u -p /dev/ttyUSB0 examples/M5StackBasic
-```
-
-## モノクロ OLED は勝手が違う
-
-[OledI2C](OledI2C) だけ 2 点ちがう。
-
-1. **フレームバッファが要る。** 128x64 で 1,024 バイト。利用者が用意する
-   （128x32 のパネルなら 512 バイト）
-2. **`panel.display()` を呼ぶまで画面は変わらない。** 変更のあったページだけ流すので、
-   1 ページ（縦 8 画素）に収まる変更なら 128 バイトで済む
-
-描画 API はカラーパネルと同じ。色は「0 でなければ点灯」で 1bpp に落ちる。
+使っていない機能はフラッシュに載らないので、増分は例によって違います。
 
 ## 配線
 
-どの例も先頭でピンを宣言している。手元の配線に合わせて変えること。
+どの例も先頭でピンを決めています。手元の配線に合わせて変えてください。
 
 | 信号 | 役割 |
 | --- | --- |
-| SCK / MOSI | SPI。ハードウェア SPI 版では宣言しない（Core に任せる） |
+| SCK / MOSI | SPI。ハードウェア SPI の例では書かない（ボードの既定のピン） |
 | DC | コマンドとデータの切り替え |
-| CS | チップセレクト。専有しているなら -1 でもよい |
-| RST | リセット。モジュール側で処理していれば -1 |
+| CS | チップセレクト。端子が無ければ `-1` |
+| RST | リセット。端子が無ければ `-1` |
 
-## フォントはスケッチ側に置く
+配線の詳しい説明は [GUIDE_BEGINNER.ja.md](../docs/GUIDE_BEGINNER.ja.md#4-配線) にあります。
 
-**TinyGFX はフォントデータを 1 バイトも同梱していない。**
-各例が同梱している `tgfx_clock.h` は
-[LGFXFontToolJs](https://www.npmjs.com/package/lgfx-font-tool) の CLI が出したもの。
-`lgfxJapanGothic_8` から数字と `:` `.` 空白だけを取り出した 13 字で、**1,743 バイト**。
+## 配線なしで試すなら M5StackBasic
+
+[M5StackBasic](M5StackBasic) は M5Stack Core / BASIC 専用で、配線が要りません。
+画面の枠・色の並び・文字の向き・図形を 1 画面に出し、違っていたときの直し方を
+画面とシリアルに出します。
 
 ```sh
-npx -p lgfx-font-tool lgfx-font build --font lgfxJapanGothic_8 --sets digits --chars ":. " \
-    --format cellfont --name tgfxClock --out tgfx_clock.h
+arduino-cli compile --profile m5stack -u -p /dev/ttyUSB0 examples/M5StackBasic
 ```
 
-形式は **CellFont**（外部仕様 v1）と **u8g2**。使わなかった形式のデコーダはリンクされない。
+## フォント
 
-生成されたヘッダは**純粋な CellFont** なので、`setFont()` に渡すには 1 行包む:
+TinyGFX にはフォントが入っていないので、文字を描く例は `tgfx_clock.h` を同梱しています。
+数字と `:` `.` 空白の 13 文字だけのフォント（データ 71 バイト）で、次のコマンドで作ったものです。
 
-```cpp
-#include <TinyGFX.h>
-#include <TinyGFX/FontCell.h>   // デコーダ
-#include "font.h"               // CLI が出したもの
-
-static const TinyGFXFontRef myFont = {&Name, &tinygfxFontCellOps, nullptr};
+```sh
+npx lgfx-font-tool build --font lgfxJapanGothic_8 --chars ':. ' --sets digits --format cellfont --out tgfx_clock.h --name tgfxClock
 ```
 
-**AVR では PROGMEM に置くこと。** 置かないと RAM を食い、絵も化ける。
+ほかの文字を出したいときは、[FONTS.ja.md](../docs/FONTS.ja.md) の方法でフォントを作って差し替えます。
 
-## パネルの原点オフセット
+## sketch.yaml
 
-240x240 や 135x240 の ST7789 は、コントローラのメモリより小さいので原点がずれる。
-間違えると回転 2 と 3 の位置がおかしくなる。
+各例の `sketch.yaml` には、CH32V003・Uno・ESP32 などのビルド用プロファイルが入っています。
 
-**パネルヘッダが持っている**ので、設定するものは無い。
-
-```cpp
-#include <TinyGFX/panels/ST7789_135x240.h>
-TinyGFXPanelST7789_135x240 panel(bus, /*rst*/2);
+```sh
+arduino-cli compile --profile uno examples/Shapes
 ```
-
-それでもずれるときは `panel.setOffset(x, y)` と `panel.setGramSize(w, h)` で
-上書きできる。順序は自由で、`begin()` の前後どちらでもよい。回転 1〜3 は
-そこから導出される。[../docs/PANEL_TUNING.ja.md](../docs/PANEL_TUNING.ja.md) を参照。

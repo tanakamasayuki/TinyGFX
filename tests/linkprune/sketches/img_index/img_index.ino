@@ -4,7 +4,7 @@
 // is the linker doing its job, not the check looking at nothing. Here the
 // index is a runtime value, so **every image in the bundle has to stay**.
 //
-// It is also the sharp edge worth knowing about. docs/IMAGE_FORMAT.ja.md
+// It is also the sharp edge worth knowing about (docs/IMAGES.md).
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftSPI.h>
 #include <TinyGFX/DriverST7789.h>

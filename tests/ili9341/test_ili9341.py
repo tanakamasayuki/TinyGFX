@@ -19,8 +19,9 @@ So this test holds two things:
   same bus, pinning that only one byte - the inversion - differs
 
 **Whether that MADCTL is right on real glass cannot be known here**
-(docs/MANUAL_TEST.ja.md M5). What is held is that the implementation follows the
-table. If the hardware disagrees, fix the table and these expectations together.
+(docs/DEVELOPMENT.md lists what has been checked on hardware).
+What is held is that the implementation follows the table. If the hardware
+disagrees, fix the table and these expectations together.
 """
 
 from pathlib import Path

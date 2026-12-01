@@ -15,10 +15,10 @@
 // base class builds rotation 0 as plain MADCTL 0, so the MX is supplied here
 // as the module's mounting.
 //
-// **Not yet confirmed on real glass** (docs/MANUAL_TEST.ja.md M5). Everything
-// below the mounting is shared with the ILI9342C, which is verified, so what
-// is untested is exactly these three lines. If a picture comes out mirrored or
-// inverted, one call after begin() fixes it:
+// **Not yet confirmed on real hardware** (docs/DEVELOPMENT.md lists what has
+// been). Everything below the mounting is shared with the ILI9342C, which is
+// verified, so what is untested is exactly these three lines. If a picture
+// comes out mirrored or inverted, one call after begin() fixes it:
 //
 //   panel.setMirror(false, false);   // or whichever way it needs
 //   panel.invertDisplay(true);

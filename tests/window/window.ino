@@ -1,9 +1,9 @@
 // How rotation and the origin offset come out in CASET / RASET / MADCTL.
 //
-// Rotation is done by the controller's MADCTL by design (docs/DECISIONS.ja.md
-// D7), so what can be checked in software is three things: that width and
+// Rotation is done by the controller's MADCTL by design (docs/DESIGN.md),
+// so what can be checked in software is three things: that width and
 // height swap, the MADCTL value, and that the offset reaches the window.
-// Whether that value is right can only be found out on hardware (MANUAL_TEST M2).
+// Whether that value is right can only be found out on hardware.
 #include <TinyGFX.h>
 #include <TinyGFX/BusCapture.h>
 #include <TinyGFX/DriverST7789.h>

@@ -6,8 +6,8 @@ Turning it on makes `TinyGFXBusSPI` use Arduino's block transfer,
 the wire must not change.
 
 Software SPI, which has no block write, is the baseline. Not one pixel may
-differ. This pins docs/MANUAL_TEST.ja.md M3 ("FILL_CHUNK does not change the
-picture") without waiting for hardware.
+differ. This pins "FILL_CHUNK does not change the
+picture" without waiting for hardware.
 """
 
 from pathlib import Path

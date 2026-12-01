@@ -2,451 +2,325 @@
 
 > English: [API.md](API.md)
 
-`TinyGFX` の公開 API と、**それぞれの値札**。
-
-使い方の説明は [../README.ja.md](../README.ja.md)、設計の理由は
-[DECISIONS.ja.md](DECISIONS.ja.md)、フットプリントの全体像は
-[FOOTPRINT.ja.md](FOOTPRINT.ja.md) にある。
+TinyGFX の公開 API と、それぞれを使うと増えるフラッシュの量（値札）です。
+使い方の説明は [GUIDE_BEGINNER.ja.md](GUIDE_BEGINNER.ja.md) と [GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md) にあります。
 
 ## 値札
 
-**呼ばなかった API は 1 バイトも載らない。** ヘッダオンリーで、描画コアに
-仮想関数が 1 つも無いので、リンカではなくコンパイラの段階で消える
-（[DECISIONS.ja.md](DECISIONS.ja.md) D1）。だから「使うぶんだけ」の表が
-そのまま意味を持つ。
+**呼ばなかった API は 1 バイトも載りません。** ヘッダだけのライブラリで、描画のクラスに
+仮想関数が無いので、呼ばれなかった関数はコンパイラが消します。
 
-基準機 CH32V003（`-Os`）で実測。**パネル・バス・`fillRect` まで載った状態
-（7,772 B）からの増分**。
+CH32V003（`-Os`）で、バス・パネル・`fillRect` まで載った状態（7,772 B）からの増分です。
 
-| API | 増分 | |
+| API | 増分（B） | |
 | --- | ---: | --- |
-| `fillScreen` / `clear` | **48** | `fillRect` の別名 |
-| `drawPixel` | **56** | 1x1 の `fillRect` |
-| `drawFastHLine` / `drawFastVLine` | **60** | 同上 |
-| `setRotation` | **72** | パネルの MADCTL を叩くだけ |
-| `setClipRect` / `resetClipRect` | **152** | |
+| `fillScreen` / `clear` | 48 | `fillRect` の別名 |
+| `drawPixel` | 56 | 1x1 の `fillRect` |
+| `drawFastHLine` / `drawFastVLine` | 60 | |
+| `setRotation` | 72 | パネルの設定を変えるだけ |
+| `setClipRect` / `resetClipRect` | 152 | |
 | `drawRect` | 284 | |
+| `drawBitmap`（1bpp） | 284 | |
 | `fillCircle` | 388 | |
 | `pushImage` | 392 | |
-| `drawBitmap`（1bpp） | 284 | ランを 1 回の `fillRect` にまとめる |
-| `drawLine` | 436 | Bresenham |
+| `drawLine` | 436 | |
 | `drawCircle` | 472 | |
 | `drawTriangle` | 520 | |
-| `pushImage`（透過版） | 608 | |
+| `pushImage`（透過色あり） | 608 | |
 | `fillRoundRect` | 612 | |
-| `fillTriangle` | **832** | 走査線の並べ替えが要る |
-| `drawRoundRect` | **868** | **`fillRoundRect` より重い。** 弧を 4 つ描くため |
-| 文字（`drawChar` / `drawString` / `textWidth`） | **1,192〜1,296** | 下記。**UTF-8 の 164 B 込み** |
-| `TinyGFXPrint` + `print(long)` | +404 | 文字の上に。うち 128 B は UTF-8 の状態機械 |
+| `fillTriangle` | 832 | |
+| `drawRoundRect` | 868 | 角を 4 つ別々に描くので、塗りより大きい |
+| 文字（`drawChar` / `drawString` / `textWidth`） | 1,192〜1,296 | UTF-8 の読み取り 164 B を含む |
+| `TinyGFXPrint` の `print(long)` | +404 | 文字の上に |
 | `print(float)` | **載らない** | 下記 |
 
-### 表の読み方
+**足し算にはなりません。** どれも `fillRect` の上に作られていて、互いにコードを共有します。
+`drawCircle` と `fillCircle` の両方を使っても 472 + 388 にはならず、`drawString` は
+`drawChar` の +92 B で済みます。
 
-**足し算にならない。** どれも `fillRect` の上に乗っていて、互いにコードを
-共有する。`drawCircle` と `fillCircle` の両方を使っても 472 + 388 にはならず、
-`drawString` は `drawChar`（1,028）のわずか +92 で済む。
+**`print(float)` は CH32V003 のフラッシュに収まりません**（2,724 B 溢れます）。浮動小数点の
+書式化だけで約 8KB あるためです。AVR や ESP32 では載ります。小数を出すなら、整数に直して
+`v / 100` と `v % 100` を描くほうがどのボードでも小さく済みます。
 
-**重いものから 2 つ**だけ覚えておけばいい。
+全部入りの大きさ（空のスケッチからの増分、CH32V003）:
 
-- **`drawRoundRect` が `fillRoundRect` より重い**（868 対 612）。塗りは走査線で
-  済むが、枠は弧を 4 つ別々に描くため。角丸の枠が要るだけなら、塗りで下地を
-  作って内側を背景色で塗るほうが小さいことがある
-- **文字は 1,192 B から。** 内訳のほとんどは CellFont のデコーダで、
-  `textWidth` を呼ぶだけでも 1,044 B かかる（索引と連鎖の走査が要るため）。
-  **1 文字でも描くなら全部載る**ので、そこから先は誤差。
-  164 B は UTF-8 の復号で、`-DTINYGFX_FONT_UTF8=0` で丸ごと戻る
+| 使うもの | フラッシュ | RAM |
+| --- | ---: | ---: |
+| バス + パネル + `fillScreen` | +1,792 | +72 |
+| + 矩形・点・水平垂直線 | +1,952 | +72 |
+| + 全部の図形 | +4,840 | +72 |
+| + 文字 | +6,100 | +72 |
+| + `pushImage` | +6,688 | +72 |
+| + 帯描画（幅 240 × 1 行） | +7,632 | +628 |
+| 文字 + `print`（小数なし） | +6,504 | +88 |
 
-### 載らないもの
+## 約束ごと
 
-**`print(float)` / `println(float)` は「重い」ではなく「載らない」。**
-CH32V003 で **FLASH が 2,724 バイト溢れる**（実測）。AVR や ESP32 では載るが、
-基準機で通らないものを API として勧めることはしない。
-
-整数を出したいだけなら `print(long)` が +404 B で済む。小数が要るなら
-自分で整数に直して桁を入れる（`v / 100` と `v % 100`）ほうが、どの環境でも
-確実に小さい。
-
-## 契約
-
-### `begin()` が返すもの
+### `begin()` の戻り値
 
 ```cpp
 bool begin();
 ```
 
-**返り値は「設定が使えるか」であって「パネルが居るか」ではない。**
-TinyGFX が相手にするパネルは通常運用では書き込み専用で、4 線 SPI には
-応答そのものが無い。`true` を「画面が生きている」と読むと間違える。
+戻り値は**設定が使えるか**です。パネルがつながっているかではありません（SPI のパネルは
+応答を返さないので、確かめようがありません）。
 
-`false` になるのはコンパイラに見えない種類の誤りだけ — フレームバッファが
-`nullptr`、高さがページの整数倍でない、寸法が 0。**このときは 1 バイトも
-送らない。**
+`false` になるのは、フレームバッファが `nullptr`・高さが 8 の倍数でない（モノクロ）・寸法が 0、
+のようなコンパイラでは見つからない誤りのときだけです。このときは何も送りません。
 
-### 座標は画面の外でもいい
+### 座標は画面の外でもよい
 
-すべての描画 API は**画面外の座標を受け取ってクリップする。** 負の座標も、
-`int16_t` の端の座標も、極端に大きい幅も同じ。
+すべての描画 API は、画面やクリップ矩形からはみ出した部分を切り取ります。負の座標も、
+`int16_t` の端の値も、極端に大きい幅も受け付けます。
 
 ```cpp
-lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);  // 画面ぶんだけ塗られる
+lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);   // 画面のぶんだけ塗られる
 ```
 
-クリップの矩形が空なら 1 バイトも送らない。
+切り取った結果が空なら、何も送りません。
 
-### `startWrite()` / `endWrite()`
+### バスとバッファはスケッチのもの
 
-```cpp
-void startWrite();   // 入れ子にできる
-void endWrite();
-```
+- TinyGFX は `SPI.begin()` も `Wire.begin()` も呼びません。ピンも選びません。
+- モノクロパネルのフレームバッファは、スケッチが用意して渡します。
+- TinyGFX は動的にメモリを確保しません。
 
-バスのトランザクションを開いて閉じる。**入れ子を数えている**ので、
-`startWrite()` を 2 回呼んだら `endWrite()` も 2 回要る。
-
-個々の描画 API は自分で開閉するので、**普通は呼ばなくていい。**
-連続して何十回も描くときに、外側で 1 回開いておくと転送のたびの
-開閉が減る。
-
-### バスは呼び出し側のもの
-
-**TinyGFX は `SPI.begin()` も `Wire.begin()` も呼ばない。** ピンも選ばない。
-
-```cpp
-SPI.begin();          // スケッチが持つ
-lcd.begin();
-```
-
-同じ線に SD カードを繋いでも壊れないようにするため。`beginTransaction` /
-`endTransaction` は Arduino の作法どおりに包んである。
-
-### フレームバッファは呼び出し側のもの
-
-ページ方式のモノクロパネル（SSD1306 / SH1106）は**フレームバッファを
-自分で確保しない。**
-
-```cpp
-static uint8_t fb[TinyGFXPanelSSD1306_128x64::kBufferBytes];              // 1,024 B
-TinyGFXPanelSSD1306_128x64 panel(bus, fb);
-```
-
-RAM が足りなければ**帯**で描ける（1 ページ 128 B）。
-[FOOTPRINT.ja.md](FOOTPRINT.ja.md) §6.4 に数字がある。
-
-## 一覧
+## 描画（`TinyGFX`）
 
 ### 基本
 
 | | |
 | --- | --- |
 | `TinyGFX(TinyGFXTarget& panel)` | |
-| `bool begin()` | 上記の契約 |
-| `int16_t width()` / `height()` | **回転を反映した**大きさ |
-| `void setRotation(uint8_t r)` / `uint8_t getRotation()` | 0..3。1 と 3 で幅高さが入れ替わる |
-| `static constexpr uint16_t color565(r, g, b)` | コンパイル時に畳まれる |
+| `bool begin()` | 上記 |
+| `int16_t width()` / `height()` | 回転を反映した大きさ |
+| `void setRotation(uint8_t r)` / `uint8_t getRotation()` | 0〜3。1 と 3 は幅と高さが入れ替わる |
+| `void startWrite()` / `endWrite()` | バスの転送をまとめる。入れ子にできる（回数を数えている） |
+| `static constexpr uint16_t color565(r, g, b)` | 0〜255 の RGB から RGB565 を作る。コンパイル時に計算される |
 
-#### 色定数
+### 色
 
-**2 つの綴りがあります。どちらもマクロなので 0 バイトです。**
-
-| 綴り | 例 | 性質 |
+| 綴り | 例 | |
 | --- | --- | --- |
-| `TFT_*` | `TFT_RED` | TFT_eSPI / LovyanGFX と同じ名前。**1 つずつ `#ifndef` で囲ってある**ので、先に定義しているライブラリがあればそちらが勝つ |
-| `TINYGFX_*` | `TINYGFX_RED` | 無条件。**奪われない名前**が要るときに（D30） |
+| `TFT_*` | `TFT_RED` | TFT_eSPI / LovyanGFX と同じ名前。先に定義しているライブラリがあればそちらの値になる |
+| `TINYGFX_*` | `TINYGFX_RED` | 常に TinyGFX の値 |
 
-16 色（`BLACK` `NAVY` `DARKGREEN` `MAROON` `PURPLE` `OLIVE` `DARKGREY` `BLUE`
-`GREEN` `CYAN` `RED` `MAGENTA` `YELLOW` `WHITE` `ORANGE` `PINK`）。
-それ以外は `color565(r, g, b)` で作れます（コンパイル時に畳まれます）。
+`BLACK` `NAVY` `DARKGREEN` `MAROON` `PURPLE` `OLIVE` `DARKGREY` `BLUE` `GREEN` `CYAN`
+`RED` `MAGENTA` `YELLOW` `WHITE` `ORANGE` `PINK` の 16 色。どれもマクロなので 0 バイトです。
+
+モノクロのパネルでは、0 が消灯、それ以外が点灯です。
 
 ### 図形
 
-すべて `uint16_t color` を最後に取る。座標は `int16_t`。
+色はすべて最後の引数（`uint16_t`、RGB565）。座標は `int16_t`。
 
 | | |
 | --- | --- |
 | `drawPixel(x, y, c)` | |
-| `fillRect(x, y, w, h, c)` / `fillScreen(c)` / `clear(c = 0)` | **これが芯。** 他のほぼ全部がここを通る |
+| `fillRect(x, y, w, h, c)` | ほかの図形のほとんどはこれを通る |
+| `fillScreen(c)` / `clear(c = 0)` | 画面全体を塗る |
 | `drawFastHLine(x, y, w, c)` / `drawFastVLine(x, y, h, c)` | |
-| `drawRect` / `drawLine` | |
-| `drawCircle` / `fillCircle` (cx, cy, r, c) | |
-| `drawRoundRect` / `fillRoundRect` (x, y, w, h, r, c) | 値札の注意を参照 |
-| `drawTriangle` / `fillTriangle` (x0..y2, c) | |
+| `drawRect(x, y, w, h, c)` | |
+| `drawLine(x0, y0, x1, y1, c)` | |
+| `drawCircle(cx, cy, r, c)` / `fillCircle(cx, cy, r, c)` | |
+| `drawRoundRect(x, y, w, h, r, c)` / `fillRoundRect(x, y, w, h, r, c)` | `r` は角の半径 |
+| `drawTriangle(x0, y0, x1, y1, x2, y2, c)` / `fillTriangle(...)` | |
 
 ### クリップ
 
 | | |
 | --- | --- |
-| `setClipRect(x, y, w, h)` | |
-| `resetClipRect()` / `clearClipRect()` | 同じもの。`clearClipRect` は別名 |
-| `clipX0()` / `clipY0()` / `clipX1()` / `clipY1()` | **復号器のため。** 両端を含む。自分で窓を開く復号器（`setAddrWindow` は**クリップしない**）が自前でクリップするのに使う。普通の描画には要らない |
+| `setClipRect(x, y, w, h)` | この矩形の外には描かない |
+| `resetClipRect()` / `clearClipRect()` | 解除（2 つは同じもの） |
+| `clipX0()` / `clipY0()` / `clipX1()` / `clipY1()` | 今のクリップ矩形（両端を含む）。独自のデコーダを書くとき用 |
+
+### 文字
+
+フォントの読み手のヘッダ（`TinyGFX/FontCell.h` か `TinyGFX/FontU8g2.h`）を include します。
+フォントの作り方は [FONTS.ja.md](FONTS.ja.md)。
+
+| | |
+| --- | --- |
+| `setFont(const TinyGFXFontRef*)` / `getFont()` | `setFont` を呼ぶまで文字は描かれない |
+| `int16_t drawString(const char* s, x, y)` | 戻り値は描いた幅 |
+| `drawCenterString(s, cx, y)` | `cx` を中心に揃える（+116 B。呼ばなければ 0） |
+| `drawRightString(s, rx, y)` | 右端を `rx` に揃える（両方使って +232 B） |
+| `int16_t drawChar(uint16_t cp, x, y)` | 引数は文字コード（Unicode のコードポイント） |
+| `int16_t textWidth(const char* s)` | 描いたときの幅 |
+| `static uint16_t nextCode(const char*& p)` | UTF-8 を 1 文字読んで `p` を進める |
+| `setTextColor(fg)` / `setTextColor(fg, bg)` | 2 引数なら文字の背景も塗る |
+| `setTextSize(uint8_t)` / `getTextSize()` | 整数倍の拡大 |
+| `setCursor(x, y)` / `getCursorX()` / `getCursorY()` | `TinyGFXPrint` の書き出し位置 |
+| `fontHeight()` | 1 行の高さ（`setTextSize` の倍率込み） |
+| `getTextLineHeight()` | 1 行の高さ（倍率なし） |
+| `getTextAscent()` | 行の上端からベースラインまで（倍率なし） |
+| `getTextColor()` / `getTextBgColor()` / `hasTextBg()` | 今の文字色。独自のデコーダを書くとき用 |
+
+- `y` は**行の上端**です。ベースラインではありません。
+- 文字列は UTF-8 として読みます。U+FFFF を超える文字は描けません（4 バイトを読み飛ばし、
+  U+FFFD として扱います）。壊れた並びも U+FFFD として扱い、終端を越えて読むことはありません。
+- フォントに無い文字は U+FFFD（�）で描きます。フォントが U+FFFD を持っていなければ何も描きません。
+
+`TinyGFX/FontCell.h` を include していなければ `tinygfxFontCellOps` が未定義になり、
+コンパイルが通りません。似た名前の `TinyGFX/CellFont.h`（型だけ）と `TinyGFX/Font.h`
+（`TinyGFXFontRef` など）は `TinyGFX.h` が自動で読み込みます。どちらも 0 バイトです。
 
 ### 画像
 
 | | |
 | --- | --- |
-| `pushImage(x, y, w, h, const uint16_t* data)` | RGB565、行優先 |
-| `pushImage(x, y, w, h, data, uint16_t transparent)` | その色は飛ばす |
-| `drawBitmap(x, y, const uint8_t* bitmap, w, h, color)` | **1bpp。アイコン用。+284 B** |
-| `tinygfx_swapBytes565(uint16_t* data, uint32_t count)` | RGB565 のバイト順をその場で入れ替える。**`setSwapBytes` の代わり。呼ばなければ 0 B** |
+| `pushImage(x, y, w, h, const uint16_t* data)` | RGB565 を行の順に。AVR では RAM 上の配列のみ |
+| `pushImage(x, y, w, h, data, uint16_t transparent)` | その色の画素は飛ばす |
+| `drawBitmap(x, y, const uint8_t* bits, w, h, color)` | 1bpp。1 のビットを `color` で描く。PROGMEM に置く |
+| `drawImage(const TinyGFXImageRef* img, x, y)` | 変換ツールで作った画像。`TinyGFX/Image.h` が要る |
+| `tinygfx_swapBytes565(uint16_t* data, uint32_t count)` | RGB565 のバイト順をその場で入れ替える（+32 B） |
 
-`pushImage` のデータは **RAM に置くこと**（[DECISIONS.ja.md](DECISIONS.ja.md) D27）。
+詳しくは [IMAGES.ja.md](IMAGES.ja.md)。
 
-**この制限があるのは AVR だけです。** CH32V003 や ESP32 はフラッシュが
-アドレス空間に見えているので、`static const uint16_t img[] = {...}` を
-そのまま渡せます。AVR でフラッシュに置きたいときは `drawImage`（次節）を
-使ってください —— 変換ツールの出す raw565 が同じ生 RGB565 で、
-**PROGMEM から読みます。**
-
-`drawBitmap` は逆で、**フォントと同じ読み方（`tinygfx_rd8`）をするので
-AVR では PROGMEM に置くこと。** ビットは MSB first、**各行がバイト境界から
-始まる**（1 行 `(w + 7) / 8` バイト）。Adafruit_GFX・U8g2・LovyanGFX と同じ
-並びなので、アイコン変換ツールの出力がそのまま使える。
-
-```cpp
-static const uint8_t icon[] TINYGFX_FONT_PROGMEM = {
-  0x18, 0x24, 0x42, 0x81, 0x81, 0x42, 0x24, 0x18,
-};
-lcd.drawBitmap(10, 10, icon, 8, 8, TFT_WHITE);
-```
-
-1 のビットだけを塗り、0 は触らない（透過）。背景も塗りたいなら先に
-`fillRect` するほうが、第 2 の色を持ち回るより小さい。
-
-**立っているビットの連なりを 1 回の `fillRect` にまとめる**ので、
-`fillRect` を奪ったパネルはこれも面倒を見る。画素ごとに置く実装より
-84 B 大きいが、カラーパネルでは窓設定の回数が桁で減る。
-
-### 生成した画像を描く
-
-```cpp
-#include <TinyGFX/Image.h>
-#include "my_icon.h"          // 変換ツールの出力
-lcd.drawImage(&my_iconRef, 10, 10);
-```
-
-**形式を利用者が選ぶ必要はない。** 変換ツールが絵ごとに最小の符号化を
-総当たりで選び、生成ヘッダが自分のデコーダを指す。**使う形式のデコーダ
-だけがリンクされる**ので、`Image.h` が全形式を持っていても未使用は 0 バイト。
-
-| 形式 | CH32V003 | AVR | ESP32 |
-| --- | ---: | ---: | ---: |
-| 生 RGB565 | 400 | 638 | 492 |
-| RLE | 387 | 663 | 467 |
-| RLE + 4bit パレット | 395 | 679 | 483 |
-| 1bpp（横／縦） | 392〜400 | 654〜690 | 592 |
-
-**画像を何枚も使うならまとめて変換すること。** デコーダ代は形式ごとに
-1 回なので、1 枚ずつ最小を選ぶと形式が散らばって損をする（実測で
-343〜597 B）。詳細は [IMAGE_FORMAT.ja.md](IMAGE_FORMAT.ja.md)。
-
-ページ方式のモノクロパネルには、ページ境界に揃った縦詰めを直接貼る
-`TinyGFXDriverPaged::pushVBitmap()` もある。揃っていなければ `false` を
-返すので、`drawImage()` に落とせばいい。
-
-### 生データと生成物 —— 2 つの入口
-
-画像には入口が 2 つあるが、**同じことの 2 通りではない。** 入力の出所が違う。
-
-| | 何を渡すか | ツール |
-| --- | --- | --- |
-| **生データ** `pushImage` / `drawBitmap` | 配列を直に。寸法も色も呼び手が指定 | **要らない** |
-| **生成物** `drawImage` | 自己記述の構造体。符号化はツールが選ぶ | 要る |
-
-ネット上のアイコン変換ツールは軒並み Adafruit 形式の 1bpp 配列を吐くので、
-**`drawBitmap` はそれをビルド手順なしでそのまま貼れる。** 実測でも単純な
-用途では安い:
-
-| | CH32V003 | AVR |
-| --- | ---: | ---: |
-| `drawBitmap` のみ | **308** | **368** |
-| `drawImage`（1bpp）のみ | 556 | 832 |
-| 両方 | 808 | 1,038（**重複 −162**） |
-
-併用しても重複は少ない（ランのまとめと `fillRect` の経路を共有する）。
-**どちらも呼ばなければ 0 バイト。**
-
-### オフスクリーンに描く（スプライト相当）
-
-**専用の API は無い。** `TinyGFXMemoryTarget` が RAM バッファをパネルとして
-見せるので、そこに `TinyGFX` を建てて描き、`pushImage()` で画面に戻す。
-
-```cpp
-static uint16_t sprBuf[16 * 16];              // 512 B
-TinyGFXMemoryTarget sprPanel(sprBuf, 16, 16);
-TinyGFX spr(sprPanel);
-
-spr.begin();
-sprPanel.fillBuffer(TFT_BLACK);
-spr.fillCircle(8, 8, 6, TFT_RED);             // 普通の描画 API が全部使える
-
-lcd.pushImage(10, 10, 16, 16, sprBuf);                  // そのまま貼る
-lcd.pushImage(10, 50, 16, 16, sprBuf, TFT_BLACK);       // 黒を透過して貼る
-```
-
-`TinyGFXMemoryTarget` には `readPixel(x, y)` と `fillBuffer(color)` もある。
-
-**1 画素 2 バイトなので大きさに注意。** 基準機 CH32V003（RAM 2KB）では
-16x16 が 512 B で、**32x32 は 2,048 B になって載らない**（実測）。
-画面全体を持ちたいだけなら、スプライトではなく
-[`TinyGFX/TileCanvas.h`](../src/TinyGFX/TileCanvas.h) の帯描画を使う。
-
-### 帯で描く（ちらつき対策）
-
-`#include <TinyGFX/TileCanvas.h>`。**+944 B / RAM は帯のぶんだけ。**
+### 窓へ直接送る
 
 | | |
 | --- | --- |
-| `TinyGFXTileCanvas(TinyGFXTarget& target, uint16_t* buffer, uint32_t bufferPixels)` | バッファは呼び出し側のもの |
-| `bool begin()` / `setRotation(r)` | |
-| `TinyGFX& gfx()` | フォントや色をここで設定する。`render()` をまたいで残る |
-| `render(callable)` | **任意の callable**（ラムダなど）。引数は `TinyGFX&` 1 つ |
-| `render(void (*fn)(TinyGFX&, void*), void* ctx = nullptr)` | 関数ポインタ版。**同じ大きさ**（D28） |
-| `setBackgroundColor(c)` / `setAutoClear(bool)` | |
+| `setAddrWindow(x, y, w, h)` | 書き込む矩形を決める |
+| `writeColor(uint16_t c, uint32_t count)` | 同じ色を `count` 個 |
+| `writePixels(const uint16_t* data, uint32_t count)` | 画素の並び |
+
+**クリップは効きません。** 画面の中に収まる範囲を自分で保証してください。
+`startWrite()` / `endWrite()` で囲んで使います。
+
+## 拡張
+
+### `TinyGFXPrint`（`TinyGFX/Print.h`）
+
+`TinyGFX` に Arduino の `Print` を足したクラスです。`TinyGFX` の代わりに作ります。
+
+```cpp
+TinyGFXPrint lcd(panel);
+lcd.setCursor(0, 0);
+lcd.println("value:");
+lcd.println(123);
+```
+
+| | |
+| --- | --- |
+| `print` / `println` | Arduino の `Print` と同じ。`'\n'` で次の行の左端（`setCursor` の x）へ |
+| `setTextSize(float)` | 四捨五入して整数倍にする |
+| `setTextWrap(bool)` / `getTextWrap()` | `TINYGFX_TEXT_WRAP=1` のときだけ。右端で折り返す（+164 B） |
+
+`printf` は、ボードのコアの `Print` が持っていれば使えます。
+
+### `TinyGFXTileCanvas`（`TinyGFX/TileCanvas.h`）
+
+帯ごとに描いて送る、ちらつき対策（+944 B、RAM は帯のぶん）。
+
+| | |
+| --- | --- |
+| `TinyGFXTileCanvas(TinyGFXTarget& panel, uint16_t* buffer, uint32_t bufferPixels)` | バッファは幅 × 行数ぶんの画素 |
+| `bool begin()` / `setRotation(r)` | パネルの初期化と回転もここで |
+| `TinyGFX& gfx()` | フォントや色の設定はここに。`render` をまたいで残る |
+| `render(callable)` | `void(TinyGFX&)` で呼べるもの（ラムダなど）を帯の数だけ呼ぶ |
+| `render(void (*fn)(TinyGFX&, void*), void* ctx = nullptr)` | 関数ポインタ版 |
+| `setBackgroundColor(c)` / `setAutoClear(bool)` | 各帯を描く前に消す色／消すかどうか |
 | `int16_t tileRows()` | 1 帯の行数。バッファが 1 行に足りなければ 0 |
 
-**描画関数は帯の数だけ呼ばれる。** 座標は画面全体のもので、
-オフセットとクリップはこちらで面倒を見る。
+### `TinyGFXMemoryTarget`（`TinyGFX/MemoryTarget.h`）
 
-**行数を変えても絵は 1 画素も変わらない**（`tests/tile/` が検査）。
-速度と RAM の交換にしかならない。
+RAM の RGB565 バッファをパネルとして見せます。
 
-### 文字
+| | |
+| --- | --- |
+| `TinyGFXMemoryTarget(uint16_t* buffer, int16_t w, int16_t h)` | |
+| `fillBuffer(color)` | 全体を塗る |
+| `uint16_t readPixel(x, y)` | 描いた画素を読む |
 
-`#include <TinyGFX/FontCell.h>` が要る。**書かなければデコーダは載らない**
-（`tinygfxFontCellOps` が未定義でコンパイルが通らない）。
+## パネル
 
-紛らわしいのは、**似た名前のヘッダが自動で入っている**こと。
+### カラー（ST7789 / ST7735 / ST7796 / ILI9341 / ILI9342）
 
-| ヘッダ | 中身 | `TinyGFX.h` が入れる |
+| | バス | |
 | --- | --- | --- |
-| `TinyGFX/CellFont.h` | **型とマクロだけ**（`CellFont` 構造体、`CELLFONT_READ_*`） | **はい。実測 0 バイト** |
-| `TinyGFX/Font.h` | `TinyGFXFontRef` / `TinyGFXFontOps` | **はい**（`Gfx.h` 経由） |
-| `TinyGFX/FontCell.h` | **デコーダ本体**（約 1,000 B） | **いいえ** |
+| `setOffset(x, y)` | 触らない | 回転 0 でのガラスの位置 |
+| `setGramSize(w, h)` | 触らない | コントローラのメモリの大きさ |
+| `setRgbOrder(bool bgr)` | 触らない | 色順。次の `setRotation` で反映 |
+| `setMirror(bool mx, bool my)` | 触らない | 鏡像。次の `setRotation` で反映 |
+| `invertDisplay(bool)` | 送る | 色の反転 |
+| `setSleep(bool)` / `displayOn(bool)` | 送る | |
+| `readId(uint8_t out[3])` / `readId4(uint8_t out[4])` | 読む | MISO が要る |
+| `readPixels(x, y, w, h, uint16_t* out)` | 読む | 1 画素あたり約 150µs。確認用 |
 
-`CellFont.h` が既定で入っているのは、生成されたフォントヘッダが**自分では
-何も include せず**、型が無ければ `#error` で止まる仕様だから（CellFont
-仕様 §12.2）。これが無いと「フォントを `TinyGFX.h` より前に include すると
-壊れる」という順序の罠ができる。型とマクロしかないので値札は 0。
+コンストラクタ: `TinyGFXPanel<名前>(TinyGFXBus& bus, int16_t rst = -1)`。
+ドライバを直接使うなら `TinyGFXDriverST7789(bus, w, h, rst)` など。
 
-| | |
-| --- | --- |
-| `setFont(const TinyGFXFontRef*)` / `getFont()` | |
-| `drawString(const char* s, x, y)` | 戻り値は進んだ幅 |
-| `drawCenterString(s, cx, y)` | `cx` を中心に。**+116 B**（呼ばなければ 0） |
-| `drawRightString(s, rx, y)` | 右端を `rx` に。**両方使って +232 B** |
-| `drawChar(uint16_t ch, x, y)` | 引数は**コードポイント**（バイトではない） |
-| `textWidth(const char* s)` | **これだけでも 1,044 B** |
-| `TinyGFX::nextCode(const char*& p)` | 静的。1 文字進めてコードポイントを返す。**呼ばなければ 0 B** |
-| `setTextColor(fg)` / `setTextColor(fg, bg)` | 2 引数版は背景セルを塗る |
-| `setTextSize(uint8_t)` / `getTextSize()` | 整数倍のみ |
-| `setCursor(x, y)` / `getCursorX()` / `getCursorY()` | `TinyGFXPrint` 用 |
-| `fontHeight()` / `getTextLineHeight()` / `getTextAscent()` | |
-| `getTextColor()` / `getTextBgColor()` / `hasTextBg()` | **フォントのデコーダのため。** 描画器は `TinyGFX&` を受け取る自由関数なので、文字の状態をここから読む。普通のスケッチには要らない |
-
-`y` は**行の上端**。ベースラインではない。
-
-収録外の文字は U+FFFD に退避する。フォントが U+FFFD を持っていなければ
-何も描かない（豆腐は出ない）。
-
-#### 文字列は UTF-8
-
-`drawString` / `textWidth` / `TinyGFXPrint` の `print` は **`char*` を UTF-8 として
-読む**。誰かが選んだわけではなく、**そう保存されているから**である。Arduino IDE は
-スケッチを UTF-8 で保存するので、`"25°C"` はソースの時点で 4 バイトではなく
-5 バイトになっている。バイトを 1 文字として読むと、度記号 1 つが 2 文字、
-仮名 1 つが 3 文字になり、しかも**黙って**そうなる。
-
-| 入力 | 結果 |
-| --- | --- |
-| U+0000〜U+FFFF | そのコードポイント |
-| U+FFFF 超（絵文字など） | **U+FFFD。ただし 4 バイトすべて消費する**（後ろがずれない） |
-| 途中で切れた列 | U+FFFD。**壊れたバイトの手前で止まる**（終端を飛び越えない） |
-| 先導のない継続バイト・0xFE・0xFF | U+FFFD。1 バイトだけ消費 |
-| 冗長符号化（overlong） | **拒否せず復号する。** 指しているのは元々描ける文字なので、ここで弾いても得るものがない |
-
-U+FFFF を超えられないのは、フォント側の入口が `uint16_t` だから
-（`TinyGFXFontOps::draw`）。
-
-`nextCode` を公開しているのは、**折り返しや部分幅を自分で計算するコードが
-同じ歩き方をしないと答えが合わない**ため。
-
-```cpp
-const char* p = s;
-while (*p) {
-  const char* start = p;
-  uint16_t cp = TinyGFX::nextCode(p);   // p が 1 文字進む
-  ...
-}
-```
-
-`TINYGFX_FONT_UTF8` を 0 にするとバイト単位（Latin-1）に戻る。**バイト単位で
-測ったサイズに 1 バイトの差もなく戻る**（実測）。
-
-### 生のウィンドウ
+### モノクロ（SSD1306 / SH1106）
 
 | | |
 | --- | --- |
-| `setAddrWindow(x, y, w, h)` | |
-| `writeColor(uint16_t c, uint32_t count)` | |
-| `writePixels(const uint16_t* data, uint32_t count)` | |
+| `display()` | 変わったページをパネルに送る。呼ぶまで画面は変わらない |
+| `clearBuffer(bool on = false)` | バッファを消す |
+| `setBandPage(int16_t page)` | 帯で描くとき、バッファがどのページを表すか |
+| `pushVBitmap(x, y, w, h, const uint8_t* data)` | 縦詰め 1bpp をバッファへそのまま写す。できなければ `false` |
+| `setColumnOffset(uint8_t)` | ガラスの横位置 |
+| `invertDisplay(bool)` / `setSleep(bool)` / `setContrast(uint8_t)` | すぐに送る |
 
-パネルに直接流す。**クリップは効かない。** 自分で範囲を保証すること。
+コンストラクタ: `TinyGFXPanel<名前>(TinyGFXBus& bus, uint8_t* buffer, int16_t bufferPages = 0)`。
+`bufferPages` を 0 にすると画面全体（`kBufferBytes` バイト）、1 以上ならそのページ数の帯
+（`幅 × bufferPages` バイト）。
 
-## マクロ
+### 共通
 
-**何も定義しなければ挙動は変わらない。** 大半は既定 1 の切り落としで、
-`TINYGFX_TEXT_WRAP` と `TINYGFX_FILL_CHUNK` だけが既定 0 の後付け。
+| | |
+| --- | --- |
+| `kWidth` / `kHeight` | パネルヘッダのクラスが持つ寸法（回転 0） |
+| `kBufferBytes` | モノクロのパネルの、画面全体のバッファの大きさ |
+| `TINYGFX_PANEL` | include したパネルのクラス名。パネルを 2 枚 include すると消える |
 
-| マクロ | 既定 | 0 にすると | CH32V003 |
+## バス
+
+| クラス | コンストラクタ |
+| --- | --- |
+| `TinyGFXBusSPI` | `(SPIClass& spi, int16_t dc, int16_t cs = -1, uint32_t freq = 24000000)` |
+| `TinyGFXBusSoftSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1)` |
+| `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = 16)`。`chunk` は 1 回の I2C 送信に詰めるバイト数 |
+| `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
+| `TinyGFXBusCapture` | テスト用。送られたコマンドとデータから画像を組み立て直す |
+
+ピン番号は `int16_t` で、`-1` は「つながっていない」です。
+`TinyGFXBusSPI::setReadPins(sck, sda)` は、1 本のデータ線で読み書きするボード（M5Stack など）で
+読み出しに使うピンを指定します。
+
+## コンパイル時の設定
+
+何も定義しなければ既定のままです。TinyGFX のヘッダより前に `#define` するか、`-D` で渡します。
+
+| マクロ | 既定 | 変えると | CH32V003 での差 |
 | --- | --- | --- | ---: |
-| `TINYGFX_FONT_BG` | 1 | `setTextColor` の第 2 引数が効かなくなる | −104 |
-| `TINYGFX_FONT_SCALE` | 1 | `setTextSize(2)` 以上が効かなくなる | −100 |
-| `TINYGFX_FONT_CHAIN` | 1 | `CellFont::next` の連鎖を辿らない | −8 |
-| `TINYGFX_FONT_UTF8` | 1 | 文字列をバイト単位（Latin-1）で読む | **−148**（`TinyGFXPrint` も使っていれば −292） |
-| `TINYGFX_TEXT_WRAP` | **0** | （1 で `TinyGFXPrint::setTextWrap()` が現れる） | **+164** |
-| `TINYGFX_FONT_SPARSE` | 1 | 疎索引のフォントが**描けなくなる** | フォント次第 |
-| `TINYGFX_FONT_RECORDS` | 1 | 可変ピッチのフォントが**描けなくなる** | フォント次第 |
-| `TINYGFX_MONO_FAST_FILL` | 1 | モノクロの塗りが 1 画素ずつになる | −408 |
-| `TINYGFX_FILL_CHUNK` | 0 | （1 以上でまとめ書き。速度のみ） | — |
+| `TINYGFX_FONT_UTF8` | 1 | 0: 文字列を 1 バイト 1 文字（Latin-1）で読む | −148 B（`TinyGFXPrint` も使うと −292 B） |
+| `TINYGFX_FONT_BG` | 1 | 0: `setTextColor` の背景色が効かない | −104 B |
+| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` 以上が効かない | −100 B |
+| `TINYGFX_FONT_CHAIN` | 1 | 0: 連鎖したフォントの 2 本目以降を探さない | −8 B |
+| `TINYGFX_FONT_SPARSE` | 1 | 0: 疎索引の CellFont が描けない | フォント次第 |
+| `TINYGFX_FONT_RECORDS` | 1 | 0: 可変幅の CellFont が描けない | フォント次第 |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −408 B |
+| `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +164 B |
+| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B） | 速さのみ |
+| `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | モノクロの初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
 
-**`SPARSE` と `RECORDS` はフォントと合っていないと違うグリフを描く。**
-符号化は実行時のデータなのでコンパイラには見えない。生成ヘッダの
-`Format :` 行が唯一の手がかり。
+`TINYGFX_FONT_SPARSE` / `TINYGFX_FONT_RECORDS` をフォントと合わない値にすると、別の字が描かれます。
+フォントヘッダの `Format :` 行で確かめてから変えてください。
 
 ## 入れていないもの
 
-LovyanGFX 系（[LGFXVirtualCanvas](https://github.com/tanakamasayuki/LGFXVirtualCanvas)）
-には約 150 の API があり、TinyGFX には 58 しかない。**足りないのではなく、
-基準機に載らないものを最初から持たない**という選択。
+小さな MCU に載らないもの、または載せると使わない人まで払うことになるものは入れていません。
 
-| 無いもの | 理由 |
+| 無いもの | 代わりに |
 | --- | --- |
-| `drawFloat` / `print(float)` | **基準機で 2,724 B 溢れる**（実測）。`dtostrf` がそもそも CH32V003 のコアに無い |
-| `drawJpg` / `drawPng` / `drawBmp` / `drawQoi` | デコーダだけで基準機の FLASH を使い切る |
-| `pushImageRotateZoom` / `setPivot` | 回転拡大は浮動小数か固定小数の補間が要る |
-| `drawArc` / `drawEllipse` / `drawBezier` | 三角関数か媒介変数。要望が出たら実測してから |
-| `setTextDatum` / `getTextDatum` | **入れない。** 揃えは `drawCenterString` / `drawRightString` で提供する（下記） |
-| 糖衣クラス（`TinyGFX_ST7789_SoftSPI` のようなもの） | **入れない。** 大きさは変わらない（実測 ±0）が、**バスを利用者が持っていることがこのライブラリの売り**で、糖衣クラスは中でバスを作ってしまう（D31） |
-| `setTextWrap` | **既定は入っていない。** `TINYGFX_TEXT_WRAP=1` で `TinyGFXPrint::setTextWrap()` が現れる。**+164 B** —— 折り返しは「描く前に送り幅を知る」必要があり、フォントデコーダへの 2 本目の入口が要る（D33） |
-| `setSwapBytes` | **入れない。** 実行時のモードは「使わないスケッチにも +44 B / RAM +4 B」（画素ごとの分岐）。代わりに `tinygfx_swapBytes565(data, count)` を呼ぶ。**呼ばなければ 0 B、呼べば +32 B**（D29） |
-| `drawNumber` | **+168 B で足せる**（実測）。整数から文字列への変換 |
-| パレット・色深度の切り替え | コアに色深度の抽象を持たない（D4） |
-| `readPixel` | パネル側にある。`TinyGFXDriverDcs::readPixels()`。**1 画素 150us** のデバッグ用 |
-
-下 2 つは**測ってあるので、要ると分かったら足せる。** 測る前に足さない。
-
-### `setTextDatum` を入れなかった理由
-
-LovyanGFX は文字の揃えを**2 通り**で提供している — `drawCenterString()` と、
-`setTextDatum(TC_DATUM)` + `drawString()`。同じことが 2 系統ある。
-
-TinyGFX は**明示関数だけ**にした。理由は値札で、CH32V003 での実測:
-
-| | 文字は描くが揃えは使わないスケッチ |
-| --- | ---: |
-| 揃え機能なし | 8,892 |
-| `setTextDatum` を持つ | 9,096（**+204**） |
-| `drawCenterString` / `drawRightString` を持つ（呼ばない） | 8,892（**+0**） |
-
-**datum は `drawString` が毎回参照する状態**なので、`drawString` が無条件に
-`textWidth` を引き込む。中央揃えを一度も使わない人まで払うことになる。
-明示関数はインラインのメンバなので、呼ばなければ生成すらされない。
+| `print(float)` / `drawFloat` | 整数に直して描く。`TinyGFXPrint` の `print(float)` は AVR / ESP32 なら使える |
+| `drawJpg` / `drawPng` / `drawBmp` | 変換ツールで `drawImage` 用に変換する |
+| 回転・拡大して貼る（`pushImageRotateZoom`） | — |
+| `drawArc` / `drawEllipse` / `drawBezier` | — |
+| `setTextDatum` | `drawCenterString` / `drawRightString`。`setTextDatum` は `drawString` が毎回参照する状態になるので、揃えを使わない人も約 200 B 払うことになる |
+| `setSwapBytes` | `tinygfx_swapBytes565()`。描画のたびに分岐が入るのを避けるため |
+| `createSprite` | `TinyGFXMemoryTarget` に `TinyGFX` を作る |
+| 色深度の切り替え | 色はいつも RGB565 |
+| `drawNumber` | `snprintf` で文字列にして `drawString` |
+| バス・パネル・描画をまとめたクラス（`TinyGFX_ST7789_SoftSPI` のようなもの） | バスをスケッチが持つ設計なので、3 つのオブジェクトを書く |

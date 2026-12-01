@@ -28,14 +28,13 @@ PROFILE_CORE = {
     "m5stack": "esp32:esp32:m5stack_core",
 }
 
-# The CH32V003 core has no SPI library, so HardwareSPI is left out
-# (docs/EXTERNAL_REQUESTS.ja.md E2).
+# The CH32V003 core has no SPI library, so HardwareSPI is left out.
 CASES = (
     [("ch32v003", e) for e in ALL if e != "HardwareSPI"]
     + [("uno", e) for e in ALL]
     # esp32 builds are slow and rarely catch anything the others miss: one only.
     + [("esp32", "HelloWorld")]
-    # For bringing hardware up (docs/MANUAL_TEST.ja.md M0). The only ILI9342 build.
+    # For bringing hardware up (docs/DEVELOPMENT.md). The only ILI9342 build.
     + BOARD_ONLY
 )
 
@@ -58,7 +57,7 @@ def test_manual_sketch_builds():
     """The hardware bring-up sketch (`tests/manual/m5stack/`) has not rotted.
 
     It is never run automatically - it only means anything on real hardware.
-    **This only builds it.** docs/MANUAL_TEST.ja.md M0b.
+    **This only builds it.** See docs/DEVELOPMENT.md.
     """
     if not tb.can_build(PROFILE_CORE["m5stack"]):
         pytest.skip("the esp32 platform is not pinned in tinygfx_build.PLATFORMS")
@@ -77,7 +76,7 @@ def test_bringup_sketch_builds_both_branches():
     two lines a person would swap.
 
     Never run automatically - it only means anything on real hardware.
-    docs/MANUAL_TEST.ja.md.
+    See docs/DEVELOPMENT.md.
     """
     if not tb.can_build(PROFILE_CORE["m5stack"]):
         pytest.skip("the esp32 platform is not pinned in tinygfx_build.PLATFORMS")
@@ -115,7 +114,7 @@ def test_bringup_sketch_builds_both_branches():
 def test_hardware_spi_still_fails_on_ch32():
     """**Records** that HardwareSPI does not build on the CH32V003 core.
 
-    Not a TinyGFX defect - the state of the core (EXTERNAL_REQUESTS.ja.md E2).
+    Not a TinyGFX defect - the state of the core.
     When it starts building, add it to CASES and delete this test.
     """
     if not tb.can_build(PROFILE_CORE["ch32v003"]):
@@ -142,7 +141,7 @@ def test_font_macros_build(off):
 
     Prints what each one saves while it is at it. **Measure on the reference
     board (CH32V003)**: optimisations that help on AVR have turned out to hurt
-    on RISC-V (docs/OPTIMIZE.ja.md J).
+    on RISC-V.
     """
     if not tb.can_build(tb.CH32V003):
         pytest.skip("the CH32V003 platform is not pinned in tinygfx_build.PLATFORMS")
@@ -153,7 +152,7 @@ def test_font_macros_build(off):
     assert saved >= 0, f"turning {off} off grew the build by {-saved} B"
 
 
-# The two spellings of the colour constants (docs/DECISIONS.ja.md D30). The
+# The two spellings of the colour constants (docs/API.md). The
 # sketch is nothing but static_asserts, so **building at all is the check**.
 # -D recreates the case where another library defined TFT_RED first.
 @pytest.mark.parametrize("foreign", [False, True], ids=["alone", "foreign_tft_red"])
@@ -173,7 +172,7 @@ def test_text_wrap_macro():
 
     Setting it to 1 buys a price tag: wrapping has to know how wide a character
     is before drawing it, which is a second entry point into the font decoder
-    (`advance`). See docs/DECISIONS.ja.md D33. The number is always printed.
+    (`advance`). See docs/API.md. The number is always printed.
     """
     if not tb.can_build(tb.CH32V003):
         pytest.skip("the CH32V003 platform is not pinned in tinygfx_build.PLATFORMS")

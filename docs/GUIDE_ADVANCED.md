@@ -1,0 +1,386 @@
+# Getting more out of TinyGFX
+
+> 日本語: [GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md)
+
+This picks up where [GUIDE_BEGINNER.md](GUIDE_BEGINNER.md) leaves off: removing flicker, trimming
+RAM and flash, going faster, and writing your own bus or panel.
+
+## 1. How it fits together
+
+```
+Sketch
+  │
+TinyGFX (drawing)  fillRect, drawString, etc. Just opens a pixel window and hands it on
+  │
+Target             Receives the window and the pixels (TinyGFXTarget)
+  ├─ Panel         ST7789, SSD1306, etc. The actual display
+  └─ Memory        A buffer in RAM (TinyGFXMemoryTarget)
+  │
+Bus                Carries the bytes (SPI, I2C)
+```
+
+- The drawing layer (`TinyGFX`) has no virtual functions. Drawing functions you never call are
+  removed by the compiler.
+- Panels and buses are small virtual interfaces. Swapping one doesn't change your drawing code.
+- A RAM buffer can stand in for the panel, so band rendering and off-screen drawing use the same API.
+
+Terms are collected in [GLOSSARY.md](GLOSSARY.md).
+
+## 2. Who owns the bus
+
+There are two kinds of bus, and **what you pass in** decides who owns it.
+
+| | You pass | Initialised by | Pins TinyGFX drives |
+| --- | --- | --- | --- |
+| `TinyGFXBusSPI` / `TinyGFXBusI2C` | The core's `SPI` / `Wire` | **Your sketch** | DC and CS only |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` | Pin numbers | TinyGFX | Every pin you passed |
+
+`TinyGFXBusSPI` doesn't care whether the `SPIClass` you give it is real hardware. A `SPI` that the
+core implements in software, or your own class derived from `SPIClass`, works the same way.
+
+### Sharing SPI with an SD card or similar
+
+On every transfer, `TinyGFXBusSPI` sets up its own settings (speed and mode) with
+`SPI.beginTransaction()` / `endTransaction()` and toggles CS. That lets it take turns with other
+libraries on the same `SPI`.
+
+```cpp
+TinyGFXBusSPI bus(SPI, /*dc*/ 2, /*cs*/ 15, /*freq*/ 40000000UL);
+
+void setup() {
+  SPI.begin(18, 19, 23);   // When choosing pins, e.g. on ESP32
+  SD.begin(4);             // The SD card uses the same SPI
+  lcd.begin();
+}
+```
+
+The fourth argument is the SPI clock (default 24MHz). Lower it if long wires garble the picture.
+
+### Notes on pin buses
+
+- `TinyGFXBusSoftI2C` needs external pull-ups (as I2C always does).
+- Software buses are slower than hardware, but on some boards they are smaller. On AVR, for
+  example, software I2C uses less flash and less RAM than `Wire` (because `Wire` carries send and
+  receive buffers and interrupt handling).
+
+## 3. Batching transfers
+
+Each drawing function opens and closes a bus transaction on its own. If you make dozens of short
+draws in a row, opening one transaction around them saves the repeated open/close and is faster.
+
+```cpp
+lcd.startWrite();
+for (int i = 0; i < 100; ++i) lcd.drawPixel(i, i, TFT_WHITE);
+lcd.endWrite();
+```
+
+These nest. If you call `startWrite()` twice, call `endWrite()` twice.
+
+## 4. Removing flicker (band rendering)
+
+TinyGFX has no full-screen buffer, so "clear, then draw" flickers because you see the gap in
+between. A full-screen buffer for 240x240 is 115KB, which doesn't fit on a small MCU.
+
+`TinyGFXTileCanvas` splits the screen into horizontal bands and, for each band, **draws into a small
+RAM buffer the size of one band and then sends it in one go**. Only finished bands ever reach the
+screen, so nothing flickers.
+
+```cpp
+#include <TinyGFX/TileCanvas.h>
+
+static uint16_t band[240 * 2];   // width × rows pixels (here 2 rows = 960 bytes)
+TinyGFXTileCanvas canvas(panel, band, sizeof(band) / sizeof(band[0]));
+
+void setup() {
+  canvas.begin();                      // instead of lcd.begin()
+  canvas.setBackgroundColor(TFT_BLACK);
+}
+
+void loop() {
+  canvas.render([&](TinyGFX& g) {      // called once per band
+    g.fillCircle(x, y, 16, TFT_CYAN);  // coordinates are full-screen
+  });
+}
+```
+
+- Your drawing function is called once per band. Coordinates are full-screen;
+  `TinyGFXTileCanvas` handles band position and clipping. Do heavy calculations outside `render`.
+- Changing the number of rows per band doesn't change a single pixel of the result. Only speed and
+  RAM change.
+
+| Rows (width 240) | RAM | Suits |
+| --- | --- | --- |
+| 1 | 480 B | CH32V003 (2KB RAM) |
+| 4 | 1,920 B | Tight on an Uno (2KB RAM) |
+| 16 | 7,680 B | ESP32 etc. Fewer transfers, faster |
+
+- Each band is cleared to the `setBackgroundColor()` colour before drawing. If you don't want that,
+  use `setAutoClear(false)`.
+- Set fonts and colours on the `TinyGFX&` returned by `canvas.gfx()`. They persist across `render`
+  calls.
+- Change rotation with `canvas.setRotation(r)`.
+- You can pass a function pointer instead of a lambda: `canvas.render(fn, &ctx)`
+  (`void fn(TinyGFX&, void*)`). The size is the same.
+
+It costs about +950 bytes of flash, plus RAM for the band buffer.
+
+## 5. Monochrome OLEDs with less RAM
+
+Monochrome panels normally hold a full-screen buffer (1,024 bytes for 128x64), and `display()`
+sends **only the pages (8-row units) that changed**.
+
+If RAM is short, you can draw with **a buffer of a few pages**. Redraw the whole scene for each page
+and send one page at a time.
+
+```cpp
+static uint8_t band[128];   // 1 page = 128 wide × 8 rows
+TinyGFXPanelSSD1306_128x64 panel(bus, band, /*bufferPages*/ 1);
+
+void drawScene(TinyGFX& g) { /* draw in full-screen coordinates */ }
+
+void loop() {
+  for (int16_t p = 0; p < 64 / 8; ++p) {
+    panel.setBandPage(p);
+    panel.clearBuffer();
+    lcd.setClipRect(0, p * 8, 128, 8);
+    drawScene(lcd);
+    panel.display();
+  }
+  lcd.resetClipRect();
+}
+```
+
+The picture is the same either way. What differs is RAM and the amount transferred.
+
+| | Full-screen buffer | One-page buffer |
+| --- | --- | --- |
+| RAM (CH32V003, with text) | 1,616 B (79%) | **720 B (35%)** |
+| Transfer when redrawing everything | 1,024 B | 1,024 B |
+| Transfer when changing part of the screen | **Only changed pages** (128 B for one page) | Always 1,024 B |
+
+As a rule of thumb: use the full buffer when you update only part of the screen (like a clock), and
+bands when you redraw everything each time or are short of RAM. At I2C 400kHz, 128 bytes take
+about 3ms and 1,024 bytes about 23ms.
+
+Monochrome panels also have these methods.
+
+| | |
+| --- | --- |
+| `panel.setContrast(v)` | Brightness (0–255) |
+| `panel.setSleep(true)` | Turn the display off (`false` to turn it back on) |
+| `panel.invertDisplay(true)` | Invert black and white |
+| `panel.clearBuffer()` | Clear the buffer (the screen doesn't change until `display()`) |
+| `panel.pushVBitmap(x, y, w, h, data)` | Copy page-aligned, vertically packed 1bpp data straight in ([IMAGES.md](IMAGES.md)) |
+
+## 6. Drawing off screen
+
+`TinyGFXMemoryTarget` makes a RAM buffer look like a panel. Create a `TinyGFX` on it and you can
+draw with the usual API, then paste the result onto the screen with `pushImage` (in place of
+sprites).
+
+```cpp
+#include <TinyGFX/MemoryTarget.h>
+
+static uint16_t sprBuf[16 * 16];            // 512 bytes
+TinyGFXMemoryTarget sprTarget(sprBuf, 16, 16);
+TinyGFX spr(sprTarget);
+
+void setup() {
+  // ...
+  spr.begin();
+  sprTarget.fillBuffer(TFT_BLACK);
+  spr.fillCircle(8, 8, 6, TFT_RED);
+
+  lcd.pushImage(10, 10, 16, 16, sprBuf);             // paste as is
+  lcd.pushImage(40, 10, 16, 16, sprBuf, TFT_BLACK);  // paste with black as transparent
+}
+```
+
+At 2 bytes per pixel, 32x32 is 2KB. On an MCU with 2KB of RAM, 16x16 is about the limit. To stop
+whole-screen flicker, band rendering (§4) needs less RAM.
+
+`sprTarget.readPixel(x, y)` reads back a pixel you drew.
+
+## 7. Trimming flash
+
+**APIs you don't call aren't linked in.** The first step is simply not calling functions you don't
+need. The cost of each API is listed in [API.md](API.md). Worth remembering:
+
+- `drawRoundRect` (outline) is larger than `fillRoundRect` (filled): 868 B vs 612 B.
+- Drawing even one character costs about 1.2KB. Further text functions add very little after that.
+- `print(float)` doesn't fit on a CH32V003 (floating-point formatting alone is about 8KB).
+  Convert to an integer and print `v / 100` and `v % 100`.
+- Indexing the image list (`images_file_refs[n]`) with a runtime variable pulls in every image
+  ([IMAGES.md](IMAGES.md)).
+
+### Compile-time settings
+
+`#define` these at the top of your sketch (before `#include <TinyGFX.h>`), or pass `-D` as a build
+option. If you define nothing, the defaults apply.
+
+| Macro | Default | When changed | Saving on CH32V003 |
+| --- | --- | --- | ---: |
+| `TINYGFX_FONT_UTF8` | 1 | 0: strings are read as one byte per character (Latin-1) | −148 B (−292 B if you also use `TinyGFXPrint`) |
+| `TINYGFX_FONT_BG` | 1 | 0: the background in `setTextColor(fg, bg)` has no effect | −104 B |
+| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` and above have no effect | −100 B |
+| `TINYGFX_FONT_CHAIN` | 1 | 0: only the first font in a chain is searched | −8 B |
+| `TINYGFX_FONT_SPARSE` | 1 | 0: fonts with gaps in their characters (sparse index) can't be drawn | Depends on font |
+| `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width fonts can't be drawn | Depends on font |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −408 B |
+| `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +164 B |
+| `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` fills use bulk writes (§8) | Speed only |
+
+Only set `TINYGFX_FONT_SPARSE` or `TINYGFX_FONT_RECORDS` to 0 when you know none of your fonts
+need them. The `Format :` line in a font header says `fixed` / `variable` (width) and
+`contiguous` / `sparse`. If they don't match, the wrong characters are drawn.
+
+The Arduino IDE makes build options awkward to pass, so when you use `#define`, put it
+**before the TinyGFX headers**. With arduino-cli you can pass
+`--build-property "compiler.cpp.extra_flags=-DTINYGFX_FONT_BG=0"`.
+
+## 8. Going faster
+
+TinyGFX uses only the standard Arduino API (`digitalWrite` and `SPI.transfer`), so it isn't as fast
+as libraries that use DMA. Measured on an M5Stack (ESP32, SPI 24MHz):
+
+| | |
+| --- | --- |
+| `fillScreen` (320x240) | 178 ms |
+| `fillRect` 100x100 | 23 ms |
+| `fillCircle` radius 100 | 89 ms |
+| `drawString` 10 characters (2×) | 3 ms |
+| One full screen with band rendering | 194 ms |
+
+It suits gauges, clocks and settings screens, where you redraw only what changed.
+
+Ways to speed things up, easiest first:
+
+1. **Raise the SPI clock.** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
+2. **Batch with `startWrite()` / `endWrite()`** (§3).
+3. **Set `TINYGFX_FILL_CHUNK`.** Fills become bulk writes with `SPI.transfer(buf, len)`. The value
+   is the number of pixels kept on the stack, using `value × 2` bytes of RAM. Around 32–64 suits
+   ESP32 and 8–16 suits CH32V003. It has no effect if the core doesn't implement bulk writes
+   efficiently.
+4. **Use more rows per band** (§4).
+5. **Write your own bus** (§9).
+
+## 9. Writing your own bus
+
+Derive from `TinyGFXBus` to use DMA or anything else without touching the library.
+
+```cpp
+class MyDmaBus : public TinyGFXBus {
+ public:
+  void init() override { /* set up pins and peripherals */ }
+  void beginTransaction() override { /* pull CS low */ }
+  void endTransaction() override { /* pull CS high */ }
+  void writeCommand(uint8_t c) override { /* DC low, 1 byte */ }
+  void writeData(const uint8_t* d, size_t n) override { /* DC high, n bytes */ }
+  // For speed, these two. Fills, images and text all end up here
+  void writeColor(uint16_t color, uint32_t count) override { /* the same colour count times */ }
+  void writePixels(const uint16_t* data, uint32_t count) override { /* a run of pixels */ }
+};
+
+MyDmaBus bus;
+TinyGFXPanelST7789_240x240 panel(bus, /*rst*/ 2);
+TinyGFX lcd(panel);
+```
+
+- Colours arrive as RGB565 `uint16_t`. Send them to the panel high byte first.
+- If you don't implement `writeColor` and `writePixels`, nothing gets sent.
+
+To check your bus, compare it against `TinyGFXBusCapture` in `TinyGFX/BusCapture.h`. That bus
+rebuilds an image from the commands and data sent through it, so if you draw the same picture with
+both and compare pixels, you can find differences without hardware.
+
+## 10. Panels not in the catalogue
+
+### Supplying your own values
+
+If a catalogue panel's picture is just offset, methods can fix it ([PANEL_TUNING.md](PANEL_TUNING.md)).
+
+For a size that isn't in the catalogue, use the driver class directly and pass the size and offset.
+
+```cpp
+#include <TinyGFX/DriverST7789.h>
+
+TinyGFXDriverST7789 panel(bus, /*w*/ 240, /*h*/ 284, /*rst*/ 2);
+
+void setup() {
+  panel.setGramSize(240, 320);   // size of the controller's memory
+  panel.setOffset(0, 18);        // where the glass sits in that memory (at rotation 0)
+  lcd.begin();
+}
+```
+
+The driver classes are `TinyGFXDriverST7789` / `TinyGFXDriverST7735` / `TinyGFXDriverST7796` /
+`TinyGFXDriverILI9341` / `TinyGFXDriverILI9342` / `TinyGFXDriverSSD1306` / `TinyGFXDriverSH1106`.
+Offsets for rotations 1–3 are calculated automatically from the memory size and offset.
+
+Once you have values that work, add one line to the panel catalogue and from then on a single
+include is enough ([DEVELOPMENT.md](DEVELOPMENT.md#4-adding-a-panel)).
+
+### Two panels with the same controller
+
+Including two panel headers for the same driver is a compile error (to prevent the second from being
+silently ignored and drawn with the first one's values).
+
+- **Two of the same panel**: one header, two instances.
+- **Same controller, different sizes**: use the driver class directly and pass each its own size and
+  offset.
+- **Different controllers** (a TFT and an OLED, say): include each panel header.
+
+### Monochrome OLED initialisation
+
+The values sent when initialising an SSD1306 / SH1106 can be changed with `#define` **before the
+panel header**. The defaults are the datasheet reset values.
+
+| Macro (for SH1106, replace `SSD1306` with `SH1106`) | Default | Meaning |
+| --- | --- | --- |
+| `TINYGFX_SSD1306_COM_PINS` | `0x12` (or the panel's own value if it has one) | COM line layout. Wrong values give stripes on every other line |
+| `TINYGFX_SSD1306_PRECHARGE` | `0x22` | Pre-charge period |
+| `TINYGFX_SSD1306_VCOMH` | `0x20` | VCOMH voltage |
+| `TINYGFX_SSD1306_CONTRAST` | `0xCF` | Brightness at startup |
+| `TINYGFX_SSD1306_CLOCKDIV` | `0x80` | Display clock |
+
+## 11. Reading panel state
+
+On colour panels (DCS type) with MISO connected, you can read the controller ID and pixels. This is
+for checking things; it is slow (about 150µs per pixel), so don't use it for normal drawing.
+
+```cpp
+uint8_t id[3];
+panel.readId(id);                       // e.g. 00 93 41 on the ILI9341 family
+uint16_t px[4];
+panel.readPixels(0, 0, 4, 1, px);       // the top-left 4 pixels
+```
+
+On boards like the M5Stack that send and receive on a single data line, tell `TinyGFXBusSPI` which
+pins to read with: `bus.setReadPins(/*sck*/ 18, /*sda*/ 23);`
+
+Monochrome I2C OLEDs are write-only and can't be read.
+
+## 12. Text handling
+
+- Strings are read as UTF-8. The Arduino IDE saves sketches as UTF-8, so you can write `"25°C"` or
+  Japanese directly.
+- Characters above U+FFFF (emoji, etc.) can't be drawn. Their 4 bytes are still skipped correctly,
+  so the characters after them aren't thrown off.
+- For a character the font doesn't have, U+FFFD (�) is drawn if the font has it; otherwise nothing
+  is drawn.
+- When you calculate wrapping or partial widths yourself, step through one character at a time with
+  `TinyGFX::nextCode(p)`. It reads text the same way `drawString` does.
+
+```cpp
+const char* p = text;
+while (*p) {
+  uint16_t cp = TinyGFX::nextCode(p);   // advances p by one character
+  // ...
+}
+```
+
+## 13. When colour names clash with other libraries
+
+`TFT_RED` and friends have the same names as in TFT_eSPI and LovyanGFX. Each is wrapped in its own
+`#ifndef`, so whichever library defines it first wins. To be sure of TinyGFX's value, use spellings
+like `TINYGFX_RED` (all 16 colours have one).

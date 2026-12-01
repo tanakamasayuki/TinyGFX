@@ -2,8 +2,8 @@
 //
 // Interprets the byte stream a panel emits (CASET / RASET / RAMWR) and paints
 // it back into a virtual GRAM. Host tests use it to check the bytes that are
-// actually being sent. The core never references it (docs/CORE_DESIGN.ja.md
-// 7.4, rule R3).
+// actually being sent. The core never references it (rule R3 in
+// docs/DEVELOPMENT.md).
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

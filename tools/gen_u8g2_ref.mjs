@@ -72,8 +72,8 @@ for (const c of CASES) {
   const bmp = m.createBitmap(w + 4, h + 4, 1);
   m.drawString(bmp, font, c.text, 0, 0);
 
-  // The font headers themselves come from the CLI now (E8 landed in
-  // lgfx-font-tool 2.2.2, which added --no-wrapper). What is still needed here
+  // The font headers themselves come from the CLI now (lgfx-font-tool
+  // 2.2.2 added --no-wrapper). What is still needed here
   // is the reference art: the picture LGFXFontToolJs draws for the same font
   // and the same string, which tests/u8g2/ compares the decoder against.
   writeFileSync(resolve(OUT, `${c.name}.ref.txt`), cropArt(bmp) + "\n");
