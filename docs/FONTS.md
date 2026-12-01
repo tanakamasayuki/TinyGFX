@@ -6,8 +6,8 @@
 **only the characters you use**. Digits for a clock take a few hundred bytes; all of ASCII is
 around 1KB.
 
-Fonts are made with [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs). It has a
-command-line CLI and pages you use in a browser.
+Fonts are made with [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs). It has pages
+you use in a browser and a command-line tool (§2 says which to use when).
 
 ## 1. How it works
 
@@ -32,33 +32,75 @@ lcd.setFont(&font);
 
 A reader you don't include takes no flash.
 
-## 2. Choosing a format
+## 2. Browser or command line
 
-There are two readers. Both are about 0.7–1KB, so they cost about the same. The difference is in
-**the size of the data**.
+There are two ways to make a font, both with LGFXFontToolJs.
 
-| Format | Best for | Made with |
-| --- | --- | --- |
-| **CellFont** (`FontCell.h`) | 16 pixels tall or less, or few characters (clock digits, etc.) | CLI |
-| **u8g2** (`FontU8g2.h`) | Taller than 16 pixels *and* many characters | CLI, browser Generator / Converter |
+| Situation | Use |
+| --- | --- |
+| **Trying things out, a one-off font** | The **browser** pages. Nothing to install |
+| **Keeping fonts in a project, rebuilding them in CI** | The **command line** (`npx lgfx-font-tool`). Needs Node.js |
 
-Measured examples (data size in bytes):
+- **The browser** builds a font on the spot from a TTF or Google Fonts typeface, or from a font file you
+  already have, and lets you download it. The output is u8g2 format.
+- **The command line** produces the same file from the same command every time. The command is recorded
+  in the header, the tool version can be pinned, and `--check` lets CI confirm the file is up to date.
+  The CellFont format, which is the smallest for small fonts, and the Japanese bitmap fonts bundled with
+  the tool (`lgfxJapanGothic` and others) are only available from the command line.
 
-| Contents | CellFont | u8g2 |
-| --- | ---: | ---: |
-| ASCII 95 chars, 8 px | 408 | — |
-| ASCII 95 chars, 12 px | 883 | — |
-| ASCII 95 chars, 16 px | 1,548 | **1,282** |
-| 2,473 chars for a Japanese UI, 12 px | **53,026** | 59,629 |
-| 15 clock characters, 24 px | **430** | — |
+A good flow is to try things in the browser, then move to the command line once the look and the
+character set are settled and the font goes into the project.
 
-If unsure, use CellFont, and compare with u8g2 only when you need more than ASCII at a large size.
-To compare, build both formats with the same characters and look at the `Data :` line in each
-generated header.
+## 3. Using the browser
 
-You can use both formats in one sketch (both readers are linked in).
+Nothing to install. **The output is u8g2 format**, which TinyGFX reads with `TinyGFX/FontU8g2.h`
+(the browser pages don't produce CellFont).
 
-## 3. Using the CLI (recommended)
+### Generator — from TTF or Google Fonts
+
+<https://tanakamasayuki.github.io/LGFXFontToolJs/generator.html>
+
+1. Under **Typeface**, choose `Google Fonts` or `Local file` (TTF / OTF / WOFF)
+2. Under **Size & name**, set `Em size (px)` and `Font name (C identifier)`
+3. Under **Characters**, enter the characters you need (list them in `Extra characters`, ranges in `Extra ranges`)
+4. Under **Generate**, set `Output format` to **`u8g2 (uint8_t[])`** and press `Generate font`
+5. Save with `Download .h` and put it in your sketch folder
+
+`u8g2 (lgfx::U8g2font)` is for LovyanGFX and doesn't work with TinyGFX.
+
+The downloaded header holds one array, `static const uint8_t <name>[]`. Pass that name without `&`
+(§6).
+
+```cpp
+#include <TinyGFX.h>
+#include <TinyGFX/FontU8g2.h>
+#include "my_font.h"            // saved with Download .h
+
+static const TinyGFXFontRef font = {myFont, &tinygfxFontU8g2Ops};   // myFont is the array's name
+lcd.setFont(&font);
+```
+
+### Converter — converting an existing font
+
+<https://tanakamasayuki.github.io/LGFXFontToolJs/converter.html>
+
+Load a font file such as BDF, u8g2 or Adafruit GFX (a `GFXfont` C header), choose
+**`C header (u8g2, uint8_t[])`** under `Target`, and `Download`.
+
+To convert to CellFont, or to cut down the characters, use the command line's `--input` (§4).
+
+```sh
+npx lgfx-font-tool build --input MyFont.bdf --sets ascii --format cellfont --out my_font.h --name myFont
+```
+
+### Other pages
+
+| Page | What it does |
+| --- | --- |
+| [Viewer](https://tanakamasayuki.github.io/LGFXFontToolJs/viewer.html) | Type a string and compare the fonts bundled with the tool |
+| [Inspector](https://tanakamasayuki.github.io/LGFXFontToolJs/inspector.html) | See which characters a font contains, and check a string for characters it can't draw |
+
+## 4. Using the command line
 
 If you have [Node.js](https://nodejs.org/), you can run it with `npx` without installing anything.
 
@@ -166,52 +208,52 @@ npx lgfx-font-tool build --font lgfxJapanGothic_24 --sets ascii --format u8g2 --
   missing characters and carry on, or `--fallback "google:Noto Sans JP"` to fill them from another
   typeface.
 
-### Rebuilding
+### Rebuilding and checking in CI
 
 The top of the generated header records the command that built it (the `Rebuild with:` line). To
 add characters, extend that command's `--chars` (or similar) and run it again.
 
-To pin the tool version, write it in: `npx lgfx-font-tool@3.0.0 build ...`. With `--pin-version`,
-the version also goes into the `Rebuild with:` line.
+In a project, pin the tool version: write it in (`npx lgfx-font-tool@3.0.0 build ...`), and with
+`--pin-version` the version also goes into the `Rebuild with:` line. With the same version, the same
+command produces a byte-identical file.
 
-## 4. Using the browser
+`--check` writes nothing; it confirms that the existing header matches what the command would
+produce (exit code 2 if not). Put it in CI and you will notice when someone added characters but
+forgot to rebuild.
 
-If you'd rather not install Node.js, you can use the browser pages. **They output u8g2 format**
-(the browser pages don't produce CellFont).
-
-### Generator — from TTF or Google Fonts
-
-<https://tanakamasayuki.github.io/LGFXFontToolJs/generator.html>
-
-1. Under **Typeface**, choose `Google Fonts` or `Local file` (TTF / OTF / WOFF)
-2. Under **Size & name**, set `Em size (px)` and `Font name (C identifier)`
-3. Under **Characters**, enter the characters you need (list them in `Extra characters`, ranges in `Extra ranges`)
-4. Under **Generate**, set `Output format` to **`u8g2 (uint8_t[])`** and press `Generate font`
-5. Save with `Download .h` and put it in your sketch folder
-
-`u8g2 (lgfx::U8g2font)` is for LovyanGFX and doesn't work with TinyGFX.
-
-### Converter — converting an existing font
-
-<https://tanakamasayuki.github.io/LGFXFontToolJs/converter.html>
-
-Load a font file such as BDF, u8g2 or Adafruit GFX (a `GFXfont` C header), choose
-**`C header (u8g2, uint8_t[])`** under `Target`, and `Download`.
-
-To convert to CellFont, or to cut down the characters, use the CLI's `--input`.
-
-```sh
-npx lgfx-font-tool build --input MyFont.bdf --sets ascii --format cellfont --out my_font.h --name myFont
+```yaml
+# GitHub Actions example
+- uses: actions/setup-node@v4
+- run: npx --yes lgfx-font-tool@3.0.0 build --font lgfxJapanGothic_12 --sets ascii --format cellfont --out src/my_font.h --name myFont --check
 ```
 
-### Other pages
+## 5. Choosing a format
 
-| Page | What it does |
-| --- | --- |
-| [Viewer](https://tanakamasayuki.github.io/LGFXFontToolJs/viewer.html) | Type a string and compare the fonts bundled with the tool |
-| [Inspector](https://tanakamasayuki.github.io/LGFXFontToolJs/inspector.html) | See which characters a font contains, and check a string for characters it can't draw |
+There are two readers. Both are about 0.7–1KB, so they cost about the same. The difference is in
+**the size of the data**.
 
-## 5. Using it in a sketch
+| Format | Best for | Made with |
+| --- | --- | --- |
+| **CellFont** (`FontCell.h`) | 16 pixels tall or less, or few characters (clock digits, etc.) | Command line |
+| **u8g2** (`FontU8g2.h`) | Taller than 16 pixels *and* many characters | Command line, browser |
+
+Measured examples (data size in bytes):
+
+| Contents | CellFont | u8g2 |
+| --- | ---: | ---: |
+| ASCII 95 chars, 8 px | 408 | — |
+| ASCII 95 chars, 12 px | 883 | — |
+| ASCII 95 chars, 16 px | 1,548 | **1,282** |
+| 2,473 chars for a Japanese UI, 12 px | **53,026** | 59,629 |
+| 15 clock characters, 24 px | **430** | — |
+
+If unsure, use CellFont, and compare with u8g2 only when you need more than ASCII at a large size.
+To compare, build both formats with the same characters and look at the `Data :` line in each
+generated header.
+
+You can use both formats in one sketch (both readers are linked in).
+
+## 6. Using it in a sketch
 
 ### CellFont
 
@@ -258,7 +300,7 @@ Check each font's licence in the comment at the top of its file.
 - On AVR (Uno, etc.) the data must be in PROGMEM; headers from the tool already do this. Don't
   remove the attribute by hand.
 
-## 6. Text position and size
+## 7. Text position and size
 
 ```cpp
 lcd.drawString("Hello", x, y);   // y is the top of the line
@@ -277,7 +319,7 @@ lcd.drawString(s, x, baseline - lcd.getTextAscent() * lcd.getTextSize());
 - `setTextSize(n)` scales by whole numbers. Enlarged small text looks blocky, so when you need large
   text, building a larger font looks better.
 
-## 7. Licences
+## 8. Licences
 
 The top of each generated header contains the source typeface's name, author and licence.
 **Don't remove this comment.** When you distribute firmware, follow each licence's notice
@@ -290,7 +332,7 @@ requirements.
 | Google Fonts (`--google`) | SIL OFL 1.1 or Apache 2.0 (the tool handles only these two) |
 | `--ttf` / `--input` | Check the original file's licence yourself |
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
