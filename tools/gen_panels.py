@@ -122,8 +122,9 @@ DCS = [
     dict(driver="ST7735", w=128, h=128, gram=(132, 162), offset=(2, 3),
          note="The 1.44 inch square module. **Not centred vertically** - it\n"
               "sits 3 rows down a 162-row memory, not 17."),
-    dict(driver="ST7735", w=80, h=160, gram=(132, 162), offset=(26, 1),
-         note="The 0.96 inch bar, centred in the memory."),
+    dict(driver="ST7735", w=80, h=160, gram=(132, 162), offset=(26, 1), invert=True,
+         note="The 0.96 inch bar, centred in the memory. IPS glass, so it comes\n"
+              "up inverted (INVON) - confirmed on hardware."),
     dict(driver="ST7735", w=80, h=160, suffix="Offset24", gram=(132, 162),
          offset=(24, 0),
          note="A 0.96 inch bar that sits at column 24 rather than centred.\n"
@@ -234,6 +235,8 @@ def render(e, paged):
             body += f"\n    setOffset({ox}, {oy});"
         if "rgb" in e:
             body += "\n    setRgbOrder(false);   // this glass is wired RGB"
+        if e.get("invert"):
+            body += "\n    _invert = true;       // this glass wants INVON at init"
         if body:
             body += "\n  "
     note = "".join("// " + ln + "\n" for ln in e["note"].split("\n"))

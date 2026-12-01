@@ -122,6 +122,7 @@ dict(driver="SSD1306", w=128, h=64, suffix="MyModule", com_pins=SEQUENTIAL,
 | `com_pins`（モノクロ） | `0x12` |
 | `col0`（モノクロ） | ガラスがメモリの中央にあるとして計算 |
 | `gram` / `offset`（カラー） | パネルの寸法と同じ / `(0, 0)` |
+| `rgb` / `invert`（カラー） | ドライバの既定（`True` で RGB の並び／反転あり） |
 | `note` | ヘッダの説明 |
 
 ```sh
@@ -203,7 +204,7 @@ uv run --env-file .env pytest hw
 | --- | --- |
 | M5Stack BASIC（ESP32、ILI9342C、ハードウェア SPI） | 表示・回転・文字・読み戻しを確認 |
 | WeAct CH32X035（SH1106 128x64、I2C） | 表示を確認 |
-| ppvision CH32X035（ST7735 80x160、ハードウェア SPI） | 表示・色・向きを確認（`invertDisplay(true)`、回転 1） |
+| ppvision CH32X035（ST7735 80x160、ハードウェア SPI） | 表示・色・向きを確認（回転 1） |
 | それ以外 | ホストのテストとビルドのみ |
 
 確かめたら、この表と README の表を更新してください。
