@@ -15,6 +15,12 @@ TinyGFX lcd(panel);
 
 void setup() {
   lcd.begin();
+  // Common panel adjustments - uncomment what your module needs
+  // (docs/PANEL_TUNING.md):
+  // panel.invertDisplay(false);     // colours come out inverted
+  // panel.setRgbOrder(false);       // red and blue swapped
+  // panel.setMirror(true, false);   // mirrored left-right
+  // lcd.setRotation(1);             // landscape
   lcd.fillScreen(TFT_BLACK);
 
   lcd.drawLine(0, 0, 239, 239, TFT_DARKGREY);

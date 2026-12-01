@@ -31,6 +31,11 @@ TinyGFX lcd(panel);
 void setup() {
   Wire.begin();  // the sketch owns the bus; TinyGFX never begins it
   lcd.begin();
+  // Common panel adjustments - uncomment what you need
+  // (docs/PANEL_TUNING.md):
+  // panel.invertDisplay(true);      // dark text on a lit background
+  // panel.setContrast(0x40);        // dimmer (0-255)
+  // lcd.setRotation(2);             // module mounted upside down
 
   lcd.drawRect(0, 0, WIDTH, HEIGHT, TFT_WHITE);
   lcd.fillRect(8, 8, 40, 16, TFT_WHITE);

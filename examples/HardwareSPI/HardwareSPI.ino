@@ -21,6 +21,12 @@ TinyGFX lcd(panel);
 void setup() {
   SPI.begin();  // the sketch owns the bus; TinyGFX never begins it
   lcd.begin();
+  // Common panel adjustments - uncomment what your module needs
+  // (docs/PANEL_TUNING.md):
+  // panel.invertDisplay(false);     // colours come out inverted
+  // panel.setRgbOrder(false);       // red and blue swapped
+  // panel.setMirror(true, false);   // mirrored left-right
+  // lcd.setRotation(1);             // landscape
   lcd.fillScreen(TFT_BLACK);
 
   // Wrapping a run of drawing in startWrite / endWrite cuts the CS toggling

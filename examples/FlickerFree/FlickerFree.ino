@@ -45,6 +45,12 @@ static Ball ball = {40, 40, 3, 2};
 
 void setup() {
   canvas.begin();
+  // Common panel adjustments - uncomment what your module needs
+  // (docs/PANEL_TUNING.md):
+  // panel.invertDisplay(false);     // colours come out inverted
+  // panel.setRgbOrder(false);       // red and blue swapped
+  // panel.setMirror(true, false);   // mirrored left-right
+  // canvas.setRotation(1);          // landscape
   canvas.setBackgroundColor(TFT_BLACK);
 }
 
