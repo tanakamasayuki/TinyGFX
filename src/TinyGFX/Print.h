@@ -2,7 +2,7 @@
 //
 // Print is linked in only when this header is included. Hand it a float and
 // floating-point formatting comes along too, which is fatally large on a
-// CH32V003. See docs/FOOTPRINT.ja.md for what it costs.
+// CH32V003. See docs/API.md for what it costs.
 #pragma once
 #include <Arduino.h>  // Print comes from the core's Arduino.h (also covers api/Print.h cores)
 
@@ -17,7 +17,7 @@
 /// decoder (`advance`, on top of `draw`), and the linker cannot drop it once
 /// write() refers to it. **Measured on a CH32V003: 164 bytes, paid by every
 /// sketch that prints, wrapping or not** - which is the same reason
-/// setTextDatum is not here either (docs/API.ja.md).
+/// setTextDatum is not here either (docs/API.md).
 ///
 /// Define it as 1 to get setTextWrap(). Sketches that already call textWidth()
 /// have paid most of it anyway.
@@ -30,6 +30,9 @@ class TinyGFXPrint : public TinyGFX, public Print {
   explicit TinyGFXPrint(TinyGFXTarget& panel) : TinyGFX(panel) {}
 
   using TinyGFX::setTextSize;
+  /// An int literal - setTextSize(2) - matches neither of the other two
+  /// exactly, so without this one the call is ambiguous and does not compile.
+  void setTextSize(int size) { TinyGFX::setTextSize((uint8_t)size); }
   /// Fractional text size. Kept out of the core because it drags in float.
   void setTextSize(float size) {
     int16_t s = (int16_t)(size + 0.5f);
