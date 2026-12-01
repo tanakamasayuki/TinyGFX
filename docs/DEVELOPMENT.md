@@ -206,6 +206,7 @@ Skipped unless you pass `.env`.
 | --- | --- |
 | M5Stack BASIC (ESP32, ILI9342C, hardware SPI) | Display, rotation, text and readback confirmed |
 | WeAct CH32X035 (SH1106 128x64, I2C) | Display confirmed |
+| ppvision CH32X035 (ST7735 80x160, hardware SPI) | Display, colours and orientation confirmed (`invertDisplay(true)`, rotation 1) |
 | Everything else | Host tests and builds only |
 
 When you verify a setup, update this table and the one in the README.

@@ -203,6 +203,7 @@ uv run --env-file .env pytest hw
 | --- | --- |
 | M5Stack BASIC（ESP32、ILI9342C、ハードウェア SPI） | 表示・回転・文字・読み戻しを確認 |
 | WeAct CH32X035（SH1106 128x64、I2C） | 表示を確認 |
+| ppvision CH32X035（ST7735 80x160、ハードウェア SPI） | 表示・色・向きを確認（`invertDisplay(true)`、回転 1） |
 | それ以外 | ホストのテストとビルドのみ |
 
 確かめたら、この表と README の表を更新してください。

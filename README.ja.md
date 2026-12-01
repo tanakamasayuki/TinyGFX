@@ -81,7 +81,7 @@ void loop() {}
 
 | 確かめたこと | ボード |
 | --- | --- |
-| 実機で表示を確認 | M5Stack BASIC（ESP32 + ILI9342C、ハードウェア SPI）、WeAct CH32X035（SH1106 128x64、I2C） |
+| 実機で表示を確認 | M5Stack BASIC（ESP32 + ILI9342C、ハードウェア SPI）、WeAct CH32X035（SH1106 128x64、I2C）、ppvision CH32X035（ST7735 80x160、ハードウェア SPI） |
 | ビルドとサイズを毎回テスト | CH32V003、Arduino Uno R3、ESP32 |
 | 描画結果を画素単位で毎回テスト | ホスト（PC 上で Arduino スケッチを実行する環境） |
 

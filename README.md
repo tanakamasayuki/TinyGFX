@@ -81,7 +81,7 @@ The library declares `architectures=*` and uses only the standard Arduino API.
 
 | What has been checked | Boards |
 | --- | --- |
-| Display confirmed on real hardware | M5Stack BASIC (ESP32 + ILI9342C, hardware SPI), WeAct CH32X035 (SH1106 128x64, I2C) |
+| Display confirmed on real hardware | M5Stack BASIC (ESP32 + ILI9342C, hardware SPI), WeAct CH32X035 (SH1106 128x64, I2C), ppvision CH32X035 (ST7735 80x160, hardware SPI) |
 | Build and size tested on every run | CH32V003, Arduino Uno R3, ESP32 |
 | Drawing tested pixel by pixel on every run | Host (an environment that runs Arduino sketches on a PC) |
 
