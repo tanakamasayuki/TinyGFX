@@ -34,17 +34,9 @@ jobs:
       - name: Install host core
         run: arduino-cli core install lang-ship:host
 
-      # 基準機。Tier 0（footprint / linkprune）はこのコアが要る。
-      # 取れなくてもジョブは続ける（テスト側が skip する）。
-      - name: Install CH32 RISC-V core
-        continue-on-error: true
-        run: arduino-cli core install ch32-riscv-arduino:ch32riscv
-
-      # Tier 2（examples のビルド）用。esp32 は重いので CI では入れない
-      # （build_matrix の esp32 ケースは skip される）。
-      - name: Install AVR core
-        continue-on-error: true
-        run: arduino-cli core install arduino:avr
+      # CH32V003 / uno / esp32 のビルド（footprint / linkprune / build_matrix）は
+      # sketch.yaml のプロファイル経由で、arduino-cli が版を固定したプラットフォームを
+      # 自分で取ってくる。ここでコアは入れない（tests/tinygfx_build.py の PLATFORMS）。
 
       - name: Setup Python
         uses: actions/setup-python@v5
