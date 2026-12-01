@@ -19,9 +19,8 @@ ALL = ["HelloWorld", "Shapes", "FlickerFree", "HardwareSPI", "OledI2C"]
 # Board-specific examples. They cannot build on another core (the pins are fixed)
 BOARD_ONLY = [("m5stack", "M5StackBasic")]
 
-# Profile name -> the core it needs. Skip if that core is not installed.
-# (A profile does not install the platform it declares, and without this check
-#  CI would go and fetch an enormous core.)
+# Profile name -> its FQBN. The profile in each sketch.yaml pins and fetches
+# the platform itself; no core is installed globally.
 PROFILE_CORE = {
     "ch32v003": "ch32-riscv-arduino:ch32riscv:CH32V003_EVT",
     "uno": "arduino:avr:uno",
@@ -48,8 +47,8 @@ pytestmark = [
 
 @pytest.mark.parametrize("profile,example", CASES, ids=lambda v: v)
 def test_example_builds(profile, example):
-    if not tb.have_core(PROFILE_CORE[profile]):
-        pytest.skip(f"the {PROFILE_CORE[profile]} core is not installed")
+    if not tb.can_build(PROFILE_CORE[profile]):
+        pytest.skip(f"the {PROFILE_CORE[profile]} platform is not pinned in tinygfx_build.PLATFORMS")
     build = tb.compile_profile(EXAMPLES / example, profile)
     assert build["flash"] is not None, f"{example} @ {profile}: no size was reported"
     print(f"  {profile:<10} {example:<12} flash={build['flash']:>7} ram={build['ram']}")
@@ -61,8 +60,8 @@ def test_manual_sketch_builds():
     It is never run automatically - it only means anything on real hardware.
     **This only builds it.** docs/MANUAL_TEST.ja.md M0b.
     """
-    if not tb.have_core(PROFILE_CORE["m5stack"]):
-        pytest.skip("the esp32 core is not installed")
+    if not tb.can_build(PROFILE_CORE["m5stack"]):
+        pytest.skip("the esp32 platform is not pinned in tinygfx_build.PLATFORMS")
     build = tb.compile_profile(tb.REPO / "tests" / "manual" / "m5stack", "m5stack")
     assert build["flash"] is not None
     print(f"  manual     m5stack      flash={build['flash']:>7} ram={build['ram']}")
@@ -80,8 +79,8 @@ def test_bringup_sketch_builds_both_branches():
     Never run automatically - it only means anything on real hardware.
     docs/MANUAL_TEST.ja.md.
     """
-    if not tb.have_core(PROFILE_CORE["m5stack"]):
-        pytest.skip("the esp32 core is not installed")
+    if not tb.can_build(PROFILE_CORE["m5stack"]):
+        pytest.skip("the esp32 platform is not pinned in tinygfx_build.PLATFORMS")
     src = tb.REPO / "tests" / "manual" / "bringup"
     variants = [
         ("ST7789 over SPI", {}),
@@ -119,8 +118,8 @@ def test_hardware_spi_still_fails_on_ch32():
     Not a TinyGFX defect - the state of the core (EXTERNAL_REQUESTS.ja.md E2).
     When it starts building, add it to CASES and delete this test.
     """
-    if not tb.have_core(PROFILE_CORE["ch32v003"]):
-        pytest.skip("the CH32 core is not installed")
+    if not tb.can_build(PROFILE_CORE["ch32v003"]):
+        pytest.skip("no pinned platform for the CH32 FQBN")
     try:
         tb.compile_profile(EXAMPLES / "HardwareSPI", "ch32v003")
     except tb.BuildError as exc:
@@ -145,8 +144,8 @@ def test_font_macros_build(off):
     board (CH32V003)**: optimisations that help on AVR have turned out to hurt
     on RISC-V (docs/OPTIMIZE.ja.md J).
     """
-    if not tb.have_core(tb.CH32V003):
-        pytest.skip("the CH32V003 core is not installed")
+    if not tb.can_build(tb.CH32V003):
+        pytest.skip("the CH32V003 platform is not pinned in tinygfx_build.PLATFORMS")
     base = tb.compile_construct("t")
     got = tb.compile_construct("t", defines={m: 0 for m in off})
     saved = base["flash"] - got["flash"]
@@ -159,8 +158,8 @@ def test_font_macros_build(off):
 # -D recreates the case where another library defined TFT_RED first.
 @pytest.mark.parametrize("foreign", [False, True], ids=["alone", "foreign_tft_red"])
 def test_color_macros(foreign):
-    if not tb.have_core(tb.CH32V003):
-        pytest.skip("the CH32V003 core is not installed")
+    if not tb.can_build(tb.CH32V003):
+        pytest.skip("the CH32V003 platform is not pinned in tinygfx_build.PLATFORMS")
     defines = {"TFT_RED": "0x1234", "TGFX_FOREIGN_RED": "0x1234"} if foreign else None
     base = tb.compile_construct("base")
     got = tb.compile_construct("color", defines=defines)
@@ -176,8 +175,8 @@ def test_text_wrap_macro():
     is before drawing it, which is a second entry point into the font decoder
     (`advance`). See docs/DECISIONS.ja.md D33. The number is always printed.
     """
-    if not tb.have_core(tb.CH32V003):
-        pytest.skip("the CH32V003 core is not installed")
+    if not tb.can_build(tb.CH32V003):
+        pytest.skip("the CH32V003 platform is not pinned in tinygfx_build.PLATFORMS")
     off = tb.compile_construct("p1")
     on = tb.compile_construct("p1", defines={"TINYGFX_TEXT_WRAP": 1})
     cost = on["flash"] - off["flash"]

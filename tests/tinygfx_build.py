@@ -6,6 +6,7 @@ the size and the symbol table, so there is no pytest-embedded dut here.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -38,12 +39,35 @@ def have_arduino_cli() -> bool:
     return shutil.which("arduino-cli") is not None
 
 
-def have_core(fqbn: str) -> bool:
-    pkg = fqbn.split(":")[0] + ":" + fqbn.split(":")[1]
-    out = subprocess.run(
-        ["arduino-cli", "core", "list"], capture_output=True, text=True, check=False
-    ).stdout
-    return any(line.split()[0] == pkg for line in out.splitlines()[1:] if line.strip())
+# Every build goes through a sketch.yaml profile, so no core is ever installed
+# globally: arduino-cli fetches the pinned platform for the profile by itself.
+# A sketch built by FQBN gets a profile generated from this table.
+#
+# package:arch -> (version, platform_index_url or None for Arduino's own index)
+PLATFORMS = {
+    "ch32-riscv-arduino:ch32riscv": (
+        "1.4.0",
+        "https://raw.githubusercontent.com/ch32-riscv-ug/arduino_core_ch32_riscv_arduino/main/package_ch32-riscv-arduino.json"),
+    "ch32-riscv-ug:ch32rv": (
+        "0.28.0",
+        "https://ch32-riscv-ug.github.io/ArduinoCore-CH32RV/package_ch32-riscv-ug_index.json"),
+    "arduino:avr": ("1.8.8", None),
+    "esp32:esp32": (
+        "3.3.11",
+        "https://espressif.github.io/arduino-esp32/package_esp32_index.json"),
+}
+
+# Where FQBN builds are staged with their generated sketch.yaml (git-ignored).
+STAGE = REPO / "tests" / "output" / "profiled"
+
+
+def _platform(fqbn: str) -> str:
+    return ":".join(fqbn.split(":")[:2])
+
+
+def can_build(fqbn: str) -> bool:
+    """Whether this FQBN's platform is pinned in PLATFORMS."""
+    return _platform(fqbn) in PLATFORMS
 
 
 def compile_construct(name: str, fqbn: str = CH32V003, defines=None) -> dict:
@@ -66,18 +90,41 @@ def compile_profile(sketch, profile: str) -> dict:
 
 
 def compile_sketch(sketch, fqbn: str, extra_include=None, defines=None) -> dict:
-    """Build any sketch, with this repository as the library.
+    """Build any sketch by FQBN, with this repository as the library.
 
-    `defines` takes the form {"TINYGFX_FONT_BG": 0}. It shares one extra_flags
-    with `extra_include`, so passing both does not drop either.
+    The sketch is copied to STAGE next to a generated sketch.yaml that pins the
+    platform from PLATFORMS, and built with --profile. `defines` takes the form
+    {"TINYGFX_FONT_BG": 0}. It shares one extra_flags with `extra_include`, so
+    passing both does not drop either.
     """
     sketch = Path(sketch)
     name = sketch.name
-    cmd = [
-        "arduino-cli", "compile",
-        "--fqbn", fqbn,
-        "--library", str(REPO),
-    ]
+    pkg = _platform(fqbn)
+    if pkg not in PLATFORMS:
+        raise BuildError(f"{name}: no pinned platform for {fqbn}; add {pkg} to PLATFORMS")
+    version, index = PLATFORMS[pkg]
+
+    # One staging folder per (sketch, FQBN): arduino-cli keys its build cache on
+    # the sketch path, so a stable path keeps rebuilds incremental.
+    tag = hashlib.sha1(f"{sketch.resolve()}|{fqbn}".encode()).hexdigest()[:10]
+    staged = STAGE / tag / name
+    if staged.exists():
+        shutil.rmtree(staged)
+    shutil.copytree(sketch, staged, ignore=shutil.ignore_patterns("sketch.yaml"))
+    platform = f"      - platform: {pkg} ({version})\n"
+    if index:
+        platform += f"        platform_index_url: {index}\n"
+    (staged / "sketch.yaml").write_text(
+        "profiles:\n"
+        "  build:\n"
+        f"    fqbn: {fqbn}\n"
+        "    platforms:\n"
+        f"{platform}"
+        "    libraries:\n"
+        f"      - dir: {REPO}\n"
+        "default_profile: build\n")
+
+    cmd = ["arduino-cli", "compile", "--profile", "build"]
     flags = []
     if extra_include is not None:
         dirs = extra_include if isinstance(extra_include, list) else [extra_include]
@@ -86,7 +133,7 @@ def compile_sketch(sketch, fqbn: str, extra_include=None, defines=None) -> dict:
         flags += [f"-D{k}={v}" for k, v in defines.items()]
     if flags:
         cmd += ["--build-property", f"compiler.cpp.extra_flags={' '.join(flags)}"]
-    cmd += ["--json", str(sketch)]
+    cmd += ["--json", str(staged)]
     return _run(cmd, name)
 
 

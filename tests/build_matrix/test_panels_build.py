@@ -47,8 +47,8 @@ def test_catalogue_is_not_stale():
 
 @pytest.mark.parametrize("core,fqbn", CORES, ids=[c for c, _ in CORES])
 def test_every_panel_compiles(core, fqbn, tmp_path):
-    if not tb.have_core(fqbn):
-        pytest.skip(f"the {fqbn} core is not installed")
+    if not tb.can_build(fqbn):
+        pytest.skip(f"the {fqbn} platform is not pinned in tinygfx_build.PLATFORMS")
     assert PANELS, "no panels found; has the catalogue moved?"
 
     for h in PANELS:

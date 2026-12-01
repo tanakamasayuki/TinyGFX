@@ -17,7 +17,7 @@ import tinygfx_build as tb
 pytestmark = [
     pytest.mark.slow,
     pytest.mark.skipif(not tb.have_arduino_cli(), reason="no arduino-cli"),
-    pytest.mark.skipif(not tb.have_core(tb.CH32V003), reason="the CH32 core is not installed"),
+    pytest.mark.skipif(not tb.can_build(tb.CH32V003), reason="no pinned platform for the CH32 FQBN"),
 ]
 
 # The ceiling on the increment over base. docs/FOOTPRINT.ja.md 5

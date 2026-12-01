@@ -46,8 +46,8 @@ pytestmark = [
 
 @pytest.mark.parametrize("core,fqbn", CORES, ids=[c for c, _ in CORES])
 def test_every_header_compiles(core, fqbn, tmp_path):
-    if not tb.have_core(fqbn):
-        pytest.skip(f"the {fqbn} core is not installed")
+    if not tb.can_build(fqbn):
+        pytest.skip(f"the {fqbn} platform is not pinned in tinygfx_build.PLATFORMS")
 
     skipped, built = [], []
     for h in HEADERS:
