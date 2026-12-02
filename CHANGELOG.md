@@ -1,6 +1,14 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+- (EN) Added `TinyGFXText` (`TinyGFX/Text.h`): text only on an SSD1306 / SH1106, with no framebuffer and no font to prepare. A 5x8 font is built in (from X11 misc-fixed, CC0), stored the way the panel takes it, with ASCII and 32 symbols at 0x80-0x9F (`TGFX_SYM_*`); `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` / `TINYGFX_TEXT_SYMBOLS` choose what is compiled in. About +1.5 KB flash and +40 B RAM on a CH32V003. New example: `OledText`.
+- (JA) `TinyGFXText`（`TinyGFX/Text.h`）を追加。SSD1306 / SH1106 に、フレームバッファもフォントの用意もなしで文字だけを出す。5x8 フォント（X11 misc-fixed 由来、CC0）をパネルに送る形のまま内蔵し、ASCII と 0x80〜0x9F の記号 32 字（`TGFX_SYM_*`）を持つ。載せる範囲は `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` / `TINYGFX_TEXT_SYMBOLS` で選べる。CH32V003 でフラッシュ約 +1.5 KB、RAM +40 B。サンプル `OledText` を追加。
+- (EN) Added `render(gfx, draw)` to the SSD1306 / SH1106 panels: it runs the per-band loop (clear, draw, send) for you.
+- (JA) SSD1306 / SH1106 のパネルに `render(gfx, draw)` を追加。帯ごとに「消す → 描く → 送る」をくり返すループを肩代わりする。
+- (EN) I2C: commands sent between `beginTransaction` and `endTransaction` now share one transmission, so the panel's init goes out in one transmission instead of about 25. `TinyGFXBusI2C`'s default chunk follows the core's Wire buffer (`TINYGFX_I2C_CHUNK`; 16 when the core does not say). The SSD1306 / SH1106 init is a single table.
+- (JA) I2C: `beginTransaction` 〜 `endTransaction` の間のコマンドを 1 回の送信にまとめるようにした。パネルの初期化は約 25 回の送信から 1 回になった。`TinyGFXBusI2C` の 1 回に送るバイト数の既定値を、コアの Wire のバッファに合わせた（`TINYGFX_I2C_CHUNK`。分からなければ 16）。SSD1306 / SH1106 の初期化を表 1 つにまとめた。
+- (EN) The deepest text path uses less stack: font and image decoders draw with the new `writeFillRect()` inside the caller's transaction, and the CellFont glyph loop holds less across calls. On a CH32V003: 208 to 192 B (ch32rv core), 180 to 160 B (ch32-riscv-arduino core).
+- (JA) 文字を描く経路のスタックを浅くした。フォントと画像のデコーダは新しい `writeFillRect()` で呼び出し側のトランザクションの中で描き、CellFont のグリフのループが呼び出しをまたいで保持する値を減らした。CH32V003 で 208 → 192 B（ch32rv コア）、180 → 160 B（ch32-riscv-arduino コア）。
 
 ## 0.1.0
 - (EN) Initial release of TinyGFX: a header-only graphics library for microcontrollers with very little flash and RAM, built as a bus, a panel and the drawing core. Primitives, text, images and band rendering, with panel presets for colour TFT and monochrome OLED controllers over SPI and I2C, in both hardware and bit-banged form. No dynamic allocation and no framebuffer, and features that are not used are not linked.
