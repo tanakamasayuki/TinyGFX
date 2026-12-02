@@ -189,6 +189,8 @@ class {cls} : public TinyGFXDriver{driver} {{
   /// Size the framebuffer with this, so it cannot be got wrong:
   ///   static uint8_t fb[{cls}::kBufferBytes];
   static const uint16_t kBufferBytes = (uint16_t)(kWidth * kHeight / 8);
+  /// Where column 0 of the glass sits in the controller's memory.
+  static const uint8_t kColumnOffset = {col0};
 
   /// `bufferPages` renders in a band of that many pages; 0 is the whole screen.
   {cls}(TinyGFXBus& bus, uint8_t* buffer, int16_t bufferPages = 0)
@@ -212,6 +214,16 @@ class {cls} : public TinyGFXDriver{driver} {{
 def name(e):
     n = f"{e['driver']}_{e['w']}x{e['h']}"
     return n + "_" + e["suffix"] if e.get("suffix") else n
+
+
+RAM_WIDTH = {"SSD1306": 128, "SH1106": 132}
+
+
+def col0_of(e):
+    """The column offset a paged panel ends up with: given, or the glass centred."""
+    if "col0" in e:
+        return e["col0"]
+    return max(0, (RAM_WIDTH[e["driver"]] - e["w"]) // 2)
 
 
 def render(e, paged):
@@ -244,7 +256,8 @@ def render(e, paged):
     return (HEAD.format(cls=cls, note=note)
             + GUARD.format(driver=e["driver"])
             + defines
-            + tmpl.format(driver=e["driver"], cls=cls, w=e["w"], h=e["h"], body=body)
+            + tmpl.format(driver=e["driver"], cls=cls, w=e["w"], h=e["h"], body=body,
+                          col0=col0_of(e) if paged else 0)
             + SHORTHAND.format(cls=cls))
 
 

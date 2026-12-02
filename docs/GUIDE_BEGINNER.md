@@ -213,6 +213,8 @@ The drawing API is the same as for colour. A colour of 0 (`TFT_BLACK`) means off
 
 If you are short of RAM, you can also skip the 1,024-byte buffer and draw 8 rows at a time
 ([GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#5-monochrome-oleds-with-less-ram)).
+If all you show is text, `TinyGFXText` is the smallest option: no buffer and no font to prepare
+([GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tinygfxtext); example: [OledText](../examples/OledText)).
 
 ### Writing the panel class name only once
 

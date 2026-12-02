@@ -20,6 +20,8 @@ class TinyGFXPanelSH1106_128x64 : public TinyGFXDriverSH1106 {
   /// Size the framebuffer with this, so it cannot be got wrong:
   ///   static uint8_t fb[TinyGFXPanelSH1106_128x64::kBufferBytes];
   static const uint16_t kBufferBytes = (uint16_t)(kWidth * kHeight / 8);
+  /// Where column 0 of the glass sits in the controller's memory.
+  static const uint8_t kColumnOffset = 2;
 
   /// `bufferPages` renders in a band of that many pages; 0 is the whole screen.
   TinyGFXPanelSH1106_128x64(TinyGFXBus& bus, uint8_t* buffer, int16_t bufferPages = 0)

@@ -170,6 +170,72 @@ Monochrome panels also have these methods.
 | `panel.clearBuffer()` | Clear the buffer (the screen doesn't change until `display()`) |
 | `panel.pushVBitmap(x, y, w, h, data)` | Copy page-aligned, vertically packed 1bpp data straight in ([IMAGES.md](IMAGES.md)) |
 
+### Text only with TinyGFXText
+
+When all you show is a few lines of text, `TinyGFXText` needs no `TinyGFX` object, no buffer and no
+font to prepare. It sends characters one at a time straight to an SSD1306 / SH1106 panel. It is a
+deliberately limited entry point for small MCUs such as the CH32V003.
+
+```cpp
+#define TINYGFX_TEXT_SYMBOLS 1           // if you want the symbols (0 B when not)
+#include <TinyGFX.h>
+#include <TinyGFX/BusI2C.h>
+#include <TinyGFX/panels/SSD1306_128x64.h>
+#include <TinyGFX/Text.h>
+
+TinyGFXBusI2C bus(Wire, 0x3C);
+TinyGFXText<TINYGFX_PANEL> text(bus);   // 25 characters x 8 rows on a 128x64
+
+void setup() {
+  Wire.begin();
+  text.begin();                          // initialises the panel and clears it
+  text.setCursor(0, 0);                  // column and row, in characters
+  text.print("Temp 23.5" TGFX_SYM_DEG "C");
+}
+```
+
+| | |
+| --- | --- |
+| Font | One built-in 5x8 font (from X11 misc-fixed, CC0): 95 ASCII characters and 32 symbols |
+| Position | `setCursor(column, row)`. Columns are 5 pixels, rows 8 pixels (one panel page) |
+| Drawing | Overwrites the background. `setInverted(true)` for dark-on-lit |
+| Also | `clear()` / `clearLine(row)` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
+| Not available | Shapes, images, other fonts, scaling, Japanese (UTF-8 is not decoded) |
+
+`print` works like `Serial.print`. `'\n'` moves to the start of the next row, and a character that
+would run off the right edge goes to the next row. Codes the font does not have draw nothing.
+
+**Symbols** live at 0x80-0x9F and have `TGFX_SYM_*` names. The names are string literals, so keep
+them **separate from the surrounding text**, as in `"23" TGFX_SYM_DEG "C"` (written together as
+`"\x80C"`, it would be read as the single code 0x80C).
+
+| Name | Symbol | Name | Symbol |
+| --- | --- | --- | --- |
+| `DEG` | ° | `UP` / `DOWN` / `LEFT` / `RIGHT` | ↑ ↓ ← → |
+| `PLUSMINUS` | ± | `TRI_UP` / `TRI_DOWN` / `TRI_LEFT` / `TRI_RIGHT` | ▲ ▼ ◀ ▶ |
+| `MICRO` / `OHM` | µ Ω | `BULLET` / `CHECK` | ● ✓ |
+| `SQUARED` / `CUBED` | ² ³ | `BLOCK` / `SHADE` | █ ▒ |
+| `TIMES` / `DIVIDE` | × ÷ | `NOTE` | ♪ |
+| `LE` / `GE` / `NE` | ≤ ≥ ≠ | `BATTERY_EMPTY` / `_HALF` / `_FULL` | battery (empty, half, full) |
+| `SQRT` / `INFINITY` / `MIDDOT` | √ ∞ · | `SIGNAL_LOW` / `SIGNAL_FULL` | signal (one bar, three bars) |
+
+**To compile in only the characters you use**, set the range before the include. Characters outside
+it are dropped, data and all.
+
+```cpp
+#define TINYGFX_TEXT_FIRST '0'   // default ' ' (0x20)
+#define TINYGFX_TEXT_LAST  ':'   // default '~' (0x7E)
+```
+
+Size (CH32V003, added on top of a sketch that only uses `Wire`):
+
+| | Flash | RAM |
+| --- | ---: | ---: |
+| `TinyGFXText` (all of ASCII) | about +1.5 KB | +40 B |
+| The same screen with `TinyGFX` and a one-page band | about +4.0 KB | +240 B |
+
+The font data is 475 B for all of ASCII, 55 B for digits and `:` only, and the symbols add 160 B.
+
 ## 6. Drawing off screen
 
 `TinyGFXMemoryTarget` makes a RAM buffer look like a panel. Create a `TinyGFX` on it and you can

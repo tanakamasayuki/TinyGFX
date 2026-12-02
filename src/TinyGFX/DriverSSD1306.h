@@ -51,9 +51,30 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   /// what `bufferPages` does.
   TinyGFXDriverSSD1306(TinyGFXBus& bus, uint8_t* buffer, int16_t w = 128, int16_t h = 64,
                       int16_t bufferPages = 0)
-      : TinyGFXDriverPaged(bus, buffer, w, h, bufferPages, 128) {}
+      : TinyGFXDriverPaged(bus, buffer, w, h, bufferPages, kRamWidth) {}
 
   bool init() override;
+
+  /// Columns of memory behind the glass. The glass is centred in it unless a
+  /// panel says otherwise.
+  static const uint8_t kRamWidth = 128;
+
+  /// The initialisation sequence, as one run of commands. Static so that
+  /// TinyGFXText can bring the panel up without a panel object or a buffer.
+  static void sendInit(TinyGFXBus& bus, uint8_t mux);
+
+  /// Point the controller's write position at `page`, column `col` (memory
+  /// columns, so the column offset is already in it). Call inside a
+  /// transaction. Horizontal addressing: the window runs to the right edge
+  /// and the last page, so data written after this just keeps going.
+  static void setPosition(TinyGFXBus& bus, uint8_t page, uint8_t col) {
+    bus.writeCommand(0x21);
+    bus.writeCommand(col);
+    bus.writeCommand(0x7F);   // column range
+    bus.writeCommand(0x22);
+    bus.writeCommand(page);
+    bus.writeCommand(0x07);   // page range
+  }
 
   /// Push only the pages that changed. Nothing reaches the screen until this
   /// is called.
@@ -79,6 +100,14 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
 };
 
 inline bool TinyGFXDriverSSD1306::init() {
+  if (!configOk()) return false;
+  _bus->init();
+  sendInit(*_bus, multiplexRatio());
+  clearBuffer(false);
+  return true;
+}
+
+inline void TinyGFXDriverSSD1306::sendInit(TinyGFXBus& bus, uint8_t mux) {
   // One table, sent as one run of commands (one I2C transmission on an I2C
   // bus). The multiplex ratio is the only byte that is not a constant - it is
   // the height minus one - so its slot is patched on the way out. Sending the
@@ -103,17 +132,13 @@ inline bool TinyGFXDriverSSD1306::init() {
       0xAF,        // display on
   };
   static const uint8_t kMuxAt = 4;
-  if (!configOk()) return false;
-  _bus->init();
   // One transaction around the whole sequence; SPI.beginTransaction() does not
   // nest, so cmd() cannot be used here.
-  _bus->beginTransaction();
+  bus.beginTransaction();
   for (uint8_t i = 0; i < sizeof(kInit); ++i) {
-    _bus->writeCommand(i == kMuxAt ? multiplexRatio() : kInit[i]);
+    bus.writeCommand(i == kMuxAt ? mux : kInit[i]);
   }
-  _bus->endTransaction();
-  clearBuffer(false);
-  return true;
+  bus.endTransaction();
 }
 
 inline void TinyGFXDriverSSD1306::display() {

@@ -45,6 +45,7 @@ void loop() {}
 - Images: RGB565 arrays, 1bpp icons, compressed images made with the converter tool (with transparency)
 - Flicker-free drawing: `TinyGFXTileCanvas` draws the screen in strips
 - Off-screen drawing: `TinyGFXMemoryTarget` draws into a RAM buffer, then copies it to the screen
+- Text-only mode: `TinyGFXText` puts text on a monochrome OLED with no buffer and no font to prepare (a built-in 5x8 font with symbols; about +1.5 KB on a CH32V003)
 
 **No font data is included.** You make a font containing only the characters you need
 with [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs) and put it in

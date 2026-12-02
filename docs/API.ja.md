@@ -224,6 +224,28 @@ lcd.println(123);
 | `setBackgroundColor(c)` / `setAutoClear(bool)` | 各帯を描く前に消す色／消すかどうか |
 | `int16_t tileRows()` | 1 帯の行数。バッファが 1 行に足りなければ 0 |
 
+### `TinyGFXText<Panel>`（`TinyGFX/Text.h`）
+
+モノクロ OLED（SSD1306 / SH1106）に、バッファなしで文字だけを送る `Print`。`TinyGFX` は使わない。
+使い方は [GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md#文字だけを出す-tinygfxtext)。
+
+| | |
+| --- | --- |
+| `TinyGFXText<パネル>(TinyGFXBus& bus)` | パネルは型で渡す（`TinyGFXText<TINYGFX_PANEL>` など） |
+| `begin()` | パネルを初期化して全部消す |
+| `clear()` / `clearLine(uint8_t row)` | 全部／1 行を消す。カーソルはその先頭へ |
+| `setCursor(uint8_t col, uint8_t row)` | 文字単位の列（5 px）と行（8 px） |
+| `setInverted(bool)` | 反転表示 |
+| `setFlip(bool)` | 上下逆さ（パネルのコマンドで回す）。画面を消す |
+| `setContrast(uint8_t)` | 明るさ |
+| `print` / `println` / `write` | Arduino の `Print`。`'\n'` で次の行、`'\r'` で行の先頭 |
+| `kColumns` / `kRows` | 画面に入る文字数と行数 |
+
+| マクロ | 既定 | |
+| --- | --- | --- |
+| `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | 載せる ASCII の範囲 |
+| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 で記号 32 字（0x80〜0x9F、`TGFX_SYM_*`）を載せる |
+
 ### `TinyGFXMemoryTarget`（`TinyGFX/MemoryTarget.h`）
 
 RAM の RGB565 バッファをパネルとして見せます。

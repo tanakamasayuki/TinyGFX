@@ -66,9 +66,26 @@ class TinyGFXDriverSH1106 : public TinyGFXDriverPaged {
   /// what `bufferPages` does.
   TinyGFXDriverSH1106(TinyGFXBus& bus, uint8_t* buffer, int16_t w = 128, int16_t h = 64,
                      int16_t bufferPages = 0)
-      : TinyGFXDriverPaged(bus, buffer, w, h, bufferPages, 132) {}
+      : TinyGFXDriverPaged(bus, buffer, w, h, bufferPages, kRamWidth) {}
 
   bool init() override;
+
+  /// Columns of memory behind the glass. The glass is centred in it unless a
+  /// panel says otherwise.
+  static const uint8_t kRamWidth = 132;
+
+  /// The initialisation sequence, as one run of commands. Static so that
+  /// TinyGFXText can bring the panel up without a panel object or a buffer.
+  static void sendInit(TinyGFXBus& bus, uint8_t mux);
+
+  /// Point the controller's write position at `page`, column `col` (memory
+  /// columns, so the column offset is already in it). Call inside a
+  /// transaction. The column advances with each byte written.
+  static void setPosition(TinyGFXBus& bus, uint8_t page, uint8_t col) {
+    bus.writeCommand((uint8_t)(0xB0 | page));
+    bus.writeCommand((uint8_t)(0x00 | (col & 0x0F)));
+    bus.writeCommand((uint8_t)(0x10 | (col >> 4)));
+  }
 
   /// Push only the pages that changed. Nothing reaches the screen until this
   /// is called.
@@ -94,6 +111,14 @@ class TinyGFXDriverSH1106 : public TinyGFXDriverPaged {
 };
 
 inline bool TinyGFXDriverSH1106::init() {
+  if (!configOk()) return false;
+  _bus->init();
+  sendInit(*_bus, multiplexRatio());
+  clearBuffer(false);
+  return true;
+}
+
+inline void TinyGFXDriverSH1106::sendInit(TinyGFXBus& bus, uint8_t mux) {
   // One table, sent as one run of commands (one I2C transmission on an I2C
   // bus). The multiplex ratio is the only byte that is not a constant - it is
   // the height minus one - so its slot is patched on the way out. Sending the
@@ -118,17 +143,13 @@ inline bool TinyGFXDriverSH1106::init() {
       0xAF,        // display on
   };
   static const uint8_t kMuxAt = 4;
-  if (!configOk()) return false;
-  _bus->init();
   // One transaction around the whole sequence; SPI.beginTransaction() does not
   // nest, so cmd() cannot be used here.
-  _bus->beginTransaction();
+  bus.beginTransaction();
   for (uint8_t i = 0; i < sizeof(kInit); ++i) {
-    _bus->writeCommand(i == kMuxAt ? multiplexRatio() : kInit[i]);
+    bus.writeCommand(i == kMuxAt ? mux : kInit[i]);
   }
-  _bus->endTransaction();
-  clearBuffer(false);
-  return true;
+  bus.endTransaction();
 }
 
 inline void TinyGFXDriverSH1106::display() {
@@ -137,9 +158,7 @@ inline void TinyGFXDriverSH1106::display() {
   const int16_t base = (_bandPages != 0) ? _pageFirst : 0;
   _bus->beginTransaction();
   for (int16_t p = _dirtyLo; p <= _dirtyHi; ++p) {
-    _bus->writeCommand((uint8_t)(0xB0 | (uint8_t)(base + p)));  // page
-    _bus->writeCommand((uint8_t)(0x00 | (_col0 & 0x0F)));       // column, low nibble
-    _bus->writeCommand((uint8_t)(0x10 | (_col0 >> 4)));         // column, high nibble
+    setPosition(*_bus, (uint8_t)(base + p), _col0);
     _bus->writeData(&_buf[(int32_t)p * _natW], (size_t)_natW);
   }
   _bus->endTransaction();

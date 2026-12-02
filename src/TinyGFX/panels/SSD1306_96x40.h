@@ -21,6 +21,8 @@ class TinyGFXPanelSSD1306_96x40 : public TinyGFXDriverSSD1306 {
   /// Size the framebuffer with this, so it cannot be got wrong:
   ///   static uint8_t fb[TinyGFXPanelSSD1306_96x40::kBufferBytes];
   static const uint16_t kBufferBytes = (uint16_t)(kWidth * kHeight / 8);
+  /// Where column 0 of the glass sits in the controller's memory.
+  static const uint8_t kColumnOffset = 0;
 
   /// `bufferPages` renders in a band of that many pages; 0 is the whole screen.
   TinyGFXPanelSSD1306_96x40(TinyGFXBus& bus, uint8_t* buffer, int16_t bufferPages = 0)

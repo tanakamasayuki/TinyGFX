@@ -165,6 +165,71 @@ void loop() {
 | `panel.clearBuffer()` | バッファを消す（画面は `display()` まで変わらない） |
 | `panel.pushVBitmap(x, y, w, h, data)` | ページに揃った縦詰め 1bpp を直接貼る（[IMAGES.ja.md](IMAGES.ja.md)） |
 
+### 文字だけを出す TinyGFXText
+
+表示するのが数行の文字だけなら、`TinyGFX` もバッファもフォントの用意も要らない
+`TinyGFXText` が使えます。SSD1306 / SH1106 のパネルに、文字を 1 字ずつ直接送ります。
+CH32V003 のような小さな MCU 向けの、割り切った口です。
+
+```cpp
+#define TINYGFX_TEXT_SYMBOLS 1           // 記号を使うなら（使わなければ 0 B）
+#include <TinyGFX.h>
+#include <TinyGFX/BusI2C.h>
+#include <TinyGFX/panels/SSD1306_128x64.h>
+#include <TinyGFX/Text.h>
+
+TinyGFXBusI2C bus(Wire, 0x3C);
+TinyGFXText<TINYGFX_PANEL> text(bus);   // 128x64 なら 25 文字 × 8 行
+
+void setup() {
+  Wire.begin();
+  text.begin();                          // パネルの初期化と全消去
+  text.setCursor(0, 0);                  // 文字単位の列と行
+  text.print("Temp 23.5" TGFX_SYM_DEG "C");
+}
+```
+
+| | |
+| --- | --- |
+| フォント | 5x8 の 1 種類を内蔵（X11 misc-fixed 由来、CC0）。ASCII 95 字と記号 32 字 |
+| 位置 | `setCursor(列, 行)`。列は 5 ピクセル、行は 8 ピクセル（パネルの 1 ページ）単位 |
+| 描き方 | 背景ごと上書き。`setInverted(true)` で反転表示 |
+| そのほか | `clear()` / `clearLine(行)` / `setFlip(true)`（上下逆さ）/ `setContrast(0〜255)` |
+| できないこと | 図形・画像・ほかのフォント・拡大・日本語（UTF-8 は読まない） |
+
+`print` は `Serial.print` と同じように使えます。`'\n'` で次の行の左端に移り、右端からはみ出す字は
+次の行に送られます。フォントに無い文字は何も描きません。
+
+**記号**は 0x80〜0x9F に入っていて、`TGFX_SYM_*` の名前で書けます。名前は文字列リテラルなので、
+`"23" TGFX_SYM_DEG "C"` のように**ほかの文字列と分けて**書きます（`"\x80C"` と続けて書くと
+0x80C という 1 つの文字コードとして読まれます）。
+
+| 名前 | 記号 | 名前 | 記号 |
+| --- | --- | --- | --- |
+| `DEG` | ° | `UP` / `DOWN` / `LEFT` / `RIGHT` | ↑ ↓ ← → |
+| `PLUSMINUS` | ± | `TRI_UP` / `TRI_DOWN` / `TRI_LEFT` / `TRI_RIGHT` | ▲ ▼ ◀ ▶ |
+| `MICRO` / `OHM` | µ Ω | `BULLET` / `CHECK` | ● ✓ |
+| `SQUARED` / `CUBED` | ² ³ | `BLOCK` / `SHADE` | █ ▒ |
+| `TIMES` / `DIVIDE` | × ÷ | `NOTE` | ♪ |
+| `LE` / `GE` / `NE` | ≤ ≥ ≠ | `BATTERY_EMPTY` / `_HALF` / `_FULL` | 電池（空・半分・満） |
+| `SQRT` / `INFINITY` / `MIDDOT` | √ ∞ · | `SIGNAL_LOW` / `SIGNAL_FULL` | 電波（1 本・3 本） |
+
+**使う文字だけを載せる**には、include の前に範囲を決めます。範囲の外の字はデータごと消えます。
+
+```cpp
+#define TINYGFX_TEXT_FIRST '0'   // 既定 ' '（0x20）
+#define TINYGFX_TEXT_LAST  ':'   // 既定 '~'（0x7E）
+```
+
+大きさ（CH32V003、`Wire` だけのスケッチからの増分）:
+
+| | フラッシュ | RAM |
+| --- | ---: | ---: |
+| `TinyGFXText`（ASCII 全部） | 約 +1.5 KB | +40 B |
+| 同じ表示を `TinyGFX` と 1 ページの帯で | 約 +4.0 KB | +240 B |
+
+フォントのデータは ASCII 全部で 475 B、数字と `:` だけなら 55 B、記号を足すと +160 B です。
+
 ## 6. オフスクリーンに描く
 
 `TinyGFXMemoryTarget` は RAM のバッファをパネルとして見せます。そこに `TinyGFX` を作れば、

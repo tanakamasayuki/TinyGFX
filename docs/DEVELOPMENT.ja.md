@@ -16,6 +16,7 @@ examples/                 サンプル。各フォルダに sketch.yaml
 tests/                    pytest のテスト一式
 tools/
   gen_panels.py           パネルのカタログ → panels/*.h・README の表・keywords.txt
+  gen_text_font.py        TinyGFXText の内蔵フォント（misc-fixed 5x8 → TextFont5x8.h）
   gen_u8g2_ref.mjs        u8g2 デコーダのテストの参照画像を作る
   bump_version.py         リリース時の版上げ（共通ツールキット）
 docs/                     利用者向けの文書（日英）
@@ -154,6 +155,17 @@ python3 regen_images.py --check   # 最新か確かめるだけ
 
 gfx-image-tool の版は `regen_images.py` の `TOOL_VERSION` で固定しています。上げるときは
 書き換えて作り直し、テストが通ったものをコミットします。
+
+### TinyGFXText の内蔵フォント
+
+`src/TinyGFX/TextFont5x8.h` は `tools/gen_text_font.py` が、X11 misc-fixed 5x8（パブリックドメイン）の
+BDF から作ります。BDF は初回に `tools/cache/` へ取ってきます。記号の割り当てと、元のフォントに無い
+記号（✓・電池・電波）の絵は生成器の中にあります。生成物は CC0-1.0 です。
+
+```sh
+python3 tools/gen_text_font.py           # 書き直す
+python3 tools/gen_text_font.py --check   # 最新か確かめるだけ
+```
 
 ### u8g2 の参照画像
 

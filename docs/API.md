@@ -226,6 +226,28 @@ Draws and sends one band at a time, to avoid flicker (+944 B, plus RAM for the b
 | `setBackgroundColor(c)` / `setAutoClear(bool)` | Color to clear each band with before drawing / whether to clear |
 | `int16_t tileRows()` | Rows per band. 0 if the buffer can't hold one row |
 
+### `TinyGFXText<Panel>` (`TinyGFX/Text.h`)
+
+A `Print` that sends text alone, with no buffer, to a monochrome OLED (SSD1306 / SH1106). It does
+not use `TinyGFX`. See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tinygfxtext).
+
+| | |
+| --- | --- |
+| `TinyGFXText<Panel>(TinyGFXBus& bus)` | The panel is given as a type (`TinyGFXText<TINYGFX_PANEL>` and so on) |
+| `begin()` | Initialises the panel and clears it |
+| `clear()` / `clearLine(uint8_t row)` | Clears everything / one row. The cursor goes to its start |
+| `setCursor(uint8_t col, uint8_t row)` | Column (5 px) and row (8 px), in characters |
+| `setInverted(bool)` | Dark-on-lit text |
+| `setFlip(bool)` | Upside down (the panel turns it). Clears the screen |
+| `setContrast(uint8_t)` | Brightness |
+| `print` / `println` / `write` | Arduino's `Print`. `'\n'` goes to the next row, `'\r'` to the start of the row |
+| `kColumns` / `kRows` | Characters across and rows down |
+
+| Macro | Default | |
+| --- | --- | --- |
+| `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | The ASCII range compiled in |
+| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 compiles in the 32 symbols (0x80-0x9F, `TGFX_SYM_*`) |
+
 ### `TinyGFXMemoryTarget` (`TinyGFX/MemoryTarget.h`)
 
 Presents an RGB565 buffer in RAM as a panel.

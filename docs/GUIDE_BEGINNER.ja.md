@@ -212,6 +212,8 @@ void loop() {}
 
 RAM が足りないときは、1,024 バイトのバッファを持たずに 8 行ずつ描く方法もあります
 （[GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md#5-モノクロ-oled-の-ram-を減らす)）。
+表示するのが文字だけなら、バッファもフォントの用意も要らない `TinyGFXText` がいちばん小さく済みます
+（[GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md#文字だけを出す-tinygfxtext)、サンプルは [OledText](../examples/OledText)）。
 
 ### パネルのクラス名を 1 回だけ書く
 
