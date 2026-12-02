@@ -134,6 +134,7 @@ The color is always the last argument (`uint16_t`, RGB565). Coordinates are `int
 | `setClipRect(x, y, w, h)` | Nothing is drawn outside this rectangle |
 | `resetClipRect()` / `clearClipRect()` | Removes it (the two are the same) |
 | `clipX0()` / `clipY0()` / `clipX1()` / `clipY1()` | Current clip rectangle (both ends inclusive). For writing your own decoder |
+| `writeFillRect(x, y, w, h, c)` | `fillRect` without opening a transaction. Use it inside `startWrite()` / `endWrite()` (for font and image decoders) |
 
 ### Text
 
@@ -258,6 +259,7 @@ To use a driver directly: `TinyGFXDriverST7789(bus, w, h, rst)` and so on.
 | | |
 | --- | --- |
 | `display()` | Sends changed pages to the panel. The screen doesn't change until you call it |
+| `render(gfx, draw)` | Draws a whole screen by repeating clear → `draw(gfx)` → send for each band. `draw` is a lambda or a function |
 | `clearBuffer(bool on = false)` | Clears the buffer |
 | `setBandPage(int16_t page)` | When drawing in bands, which page the buffer represents |
 | `pushVBitmap(x, y, w, h, const uint8_t* data)` | Copies vertically packed 1bpp data straight into the buffer. Returns `false` if it can't |
@@ -282,7 +284,7 @@ more it is a band of that many pages (`width × bufferPages` bytes).
 | --- | --- |
 | `TinyGFXBusSPI` | `(SPIClass& spi, int16_t dc, int16_t cs = -1, uint32_t freq = 24000000)` |
 | `TinyGFXBusSoftSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1)` |
-| `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = 16)`. `chunk` is the number of bytes packed into one I2C transmission |
+| `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = TINYGFX_I2C_CHUNK)`. `chunk` is the number of bytes packed into one I2C transmission. The default is the core's `Wire` buffer minus 1 (16 when the core does not say) |
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
 | `TinyGFXBusCapture` | For tests. Rebuilds the image from the commands and data sent to it |
 
@@ -305,6 +307,7 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −408 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +164 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack) | Speed only |
+| `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Monochrome init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |
 
 If `TINYGFX_FONT_SPARSE` / `TINYGFX_FONT_RECORDS` don't match the font, the wrong glyphs are drawn.

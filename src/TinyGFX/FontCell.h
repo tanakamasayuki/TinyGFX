@@ -105,6 +105,16 @@ struct CellBits {
 
 namespace tinygfx_cell {
 
+/// v * s for the text size, by adding. The size is a small integer (1 almost
+/// always), and a CH32V003 has no multiply instruction: a real multiply there
+/// is a call to __mulsi3, and every call inside the glyph loop forces what the
+/// loop holds out to the stack.
+inline int16_t scaled(uint16_t v, uint8_t s) {
+  uint16_t r = v;
+  while (--s != 0) r = (uint16_t)(r + v);
+  return (int16_t)r;
+}
+
 /// Look one font up. Returns true when found. Spec 7.1.
 ///
 /// Written with subtraction rather than addition so it survives a 16-bit
@@ -213,47 +223,54 @@ inline int16_t draw(TinyGFX& g, const void* font, uint16_t ch, int16_t x, int16_
     adv = CELLFONT_READ_U8(&f->xAdvance);
   }
 
-  g.startWrite();
 #if TINYGFX_FONT_BG
   if (g.hasTextBg()) {
     // The line box comes from the chain head's metrics. Using each font's own
     // height would make the rows drift apart.
     const int16_t top = (int16_t)(y - (int16_t)(g.getTextAscent() * sz));
-    g.fillRect(x, top, (int16_t)((uint16_t)adv * sz),
+    g.writeFillRect(x, top, (int16_t)((uint16_t)adv * sz),
                (int16_t)((uint16_t)g.getTextLineHeight() * sz), g.getTextBgColor());
   }
 #endif
-  const uint8_t gh = CELLFONT_READ_U8(&f->height);
+  uint8_t rows = CELLFONT_READ_U8(&f->height);
   const uint8_t* bm = (const uint8_t*)CELLFONT_READ_PTR(&f->bitmap);
-  if (gw != 0 && gh != 0 && bm != nullptr) {
-    const uint16_t fg = g.getTextColor();
-    const uint8_t* src = bm + bmOffset;
+  if (gw != 0 && rows != 0 && bm != nullptr) {
+    // This loop is the deepest point of every text path (print -> glyph ->
+    // run -> panel), so it keeps as little alive across the fill as it can:
+    // the colour and the size are read back from `g` at each run instead of
+    // being held, and the run's x is worked out from where it starts. On a
+    // CH32V003 only two registers survive a call; everything else held here
+    // is stack.
     const int16_t gx = (int16_t)(x + (int16_t)((int8_t)CELLFONT_READ_U8(&f->xOffset) * sz));
     int16_t py = (int16_t)(y + (int16_t)((int8_t)CELLFONT_READ_U8(&f->yOffset) * sz));
     // Rows are concatenated into one MSB-first bit stream and do not realign
     // to byte boundaries, so one reader walks the whole glyph.
-    CellBits bits(src);
-    for (uint8_t r = 0; r < gh; ++r) {
-      int16_t px = gx;
+    CellBits bits(bm + bmOffset);
+    do {
       uint8_t runStart = 0;
       // The first pixel of the row opens the run, so it is read out here
       // rather than costing a "is this the first column" test on every pixel.
       bool cur = bits.next();
-      for (uint8_t c = 1; c < gw; ++c) {
-        const bool on = bits.next();
+      for (uint8_t c = 1; c <= gw; ++c) {
+        // Column gw is one past the end: reading it as "off" closes the last run.
+        const bool on = (c < gw) && bits.next();
         if (on != cur) {
-          const int16_t runW = (int16_t)((uint16_t)(c - runStart) * sz);
-          if (cur) g.fillRect(px, py, runW, sz, fg);
-          px = (int16_t)(px + runW);
+          if (cur) {
+#if TINYGFX_FONT_SCALE
+            const uint8_t s = g.getTextSize();
+#else
+            const uint8_t s = 1;
+#endif
+            g.writeFillRect((int16_t)(gx + scaled(runStart, s)), py,
+                            scaled((uint16_t)(c - runStart), s), s, g.getTextColor());
+          }
           runStart = c;
           cur = on;
         }
       }
-      if (cur) g.fillRect(px, py, (int16_t)((uint16_t)(gw - runStart) * sz), sz, fg);
       py = (int16_t)(py + sz);
-    }
+    } while (--rows != 0);
   }
-  g.endWrite();
   return (int16_t)adv;
 }
 

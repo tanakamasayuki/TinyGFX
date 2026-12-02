@@ -38,7 +38,7 @@ static uint8_t model[W * H / 8];
 static uint16_t colStart = 0, colEnd = W - 1, pageStart = 0, pageEnd = 7;
 static uint16_t curCol = 0, curPage = 0;
 static uint8_t pendingCmd = 0, argIndex = 0, args[2] = {0, 0};
-static uint32_t dataBytes = 0, txCount = 0;
+static uint32_t dataBytes = 0, txCount = 0, cmdBytes = 0;
 
 // Pick out the two init commands that follow the panel height
 // (0xA8 multiplex ratio, 0xDA COM pin config)
@@ -75,6 +75,7 @@ static uint8_t onWire(uint8_t addr, const uint8_t* d, size_t len, bool stop, voi
   ++txCount;
   if (d[0] == 0x00) {
     for (size_t i = 1; i < len; ++i) feedCmd(d[i]);
+    cmdBytes += (uint32_t)(len - 1);
   } else if (d[0] == 0x40) {
     for (size_t i = 1; i < len; ++i) { putByte(d[i]); ++dataBytes; }
   }
@@ -112,6 +113,7 @@ void setup() {
   Wire.begin();  // the sketch owns the bus; TinyGFX never begins it
   lcd.begin();
   tgfxReport("init_transactions", (long)txCount);
+  tgfxReport("init_commands", (long)cmdBytes);
 
   // --- nothing moves until display() ----------------------------------------
   dataBytes = 0;

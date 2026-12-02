@@ -139,16 +139,14 @@ TinyGFXPanelSSD1306_128x64 panel(bus, band, /*bufferPages*/ 1);
 void drawScene(TinyGFX& g) { /* draw in full-screen coordinates */ }
 
 void loop() {
-  for (int16_t p = 0; p < 64 / 8; ++p) {
-    panel.setBandPage(p);
-    panel.clearBuffer();
-    lcd.setClipRect(0, p * 8, 128, 8);
-    drawScene(lcd);
-    panel.display();
-  }
-  lcd.resetClipRect();
+  panel.render(lcd, drawScene);   // calls drawScene once per band and sends each band
 }
 ```
+
+`render` repeats "clear the buffer, draw, send" for each band. The drawing function can be a lambda
+too (`panel.render(lcd, [&](TinyGFX& g) { ... });`). Whatever falls outside the band is discarded by
+the panel, so you keep drawing in full-screen coordinates. It also works with a full-screen buffer,
+in which case it takes a single round.
 
 The picture is the same either way. What differs is RAM and the amount transferred.
 

@@ -139,7 +139,7 @@ inline int16_t draw(TinyGFX& g, const void* font, uint16_t ch, int16_t x, int16_
     // The line box comes from the chain head's metrics; varying it per font
     // would make the rows drift apart
     const int16_t cellTop = (int16_t)(y - (int16_t)(g.getTextAscent() * sz));
-    g.fillRect(x, cellTop, (int16_t)((int16_t)adv * sz),
+    g.writeFillRect(x, cellTop, (int16_t)((int16_t)adv * sz),
                (int16_t)((uint16_t)g.getTextLineHeight() * sz), g.getTextBgColor());
   }
   if (gw == 0 || gh == 0) return (int16_t)adv;
@@ -152,7 +152,6 @@ inline int16_t draw(TinyGFX& g, const void* font, uint16_t ch, int16_t x, int16_
 
   uint8_t cx = 0;
   uint8_t cy = 0;
-  g.startWrite();
   do {
     const uint8_t zeros = bits.get(b0);
     const uint8_t ones = bits.get(b1);
@@ -169,7 +168,7 @@ inline int16_t draw(TinyGFX& g, const void* font, uint16_t ch, int16_t x, int16_
       while (cnt > 0) {
         const uint8_t rem = (uint8_t)(gw - cx);
         const uint8_t run = rem < cnt ? rem : cnt;
-        g.fillRect((int16_t)(left + (int16_t)(cx * sz)), (int16_t)(top + (int16_t)(cy * sz)),
+        g.writeFillRect((int16_t)(left + (int16_t)(cx * sz)), (int16_t)(top + (int16_t)(cy * sz)),
                    (int16_t)((uint16_t)run * sz), sz, fg);
         cx = (uint8_t)(cx + run);
         if (cx >= gw) { cx = 0; ++cy; }
@@ -177,7 +176,6 @@ inline int16_t draw(TinyGFX& g, const void* font, uint16_t ch, int16_t x, int16_
       }
     } while (bits.get(1) != 0);
   } while (cy < gh);
-  g.endWrite();
   return (int16_t)adv;
 }
 

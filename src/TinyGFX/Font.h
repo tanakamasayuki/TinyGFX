@@ -32,6 +32,8 @@ class TinyGFX;
 struct TinyGFXFontOps {
   /// Draw one glyph and return its advance. `y` is the baseline.
   /// Returns -1 when the code is not covered, having drawn nothing.
+  /// Called inside startWrite() / endWrite(), so a decoder draws with
+  /// writeFillRect() and opens no transaction of its own.
   int16_t (*draw)(TinyGFX& gfx, const void* font, uint16_t ch, int16_t x, int16_t y);
   /// The advance only, without drawing. -1 when not covered.
   int16_t (*advance)(const void* font, uint16_t ch);

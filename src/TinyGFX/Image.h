@@ -133,7 +133,7 @@ inline void emitRun(TinyGFX& g, int16_t x, int16_t y, int16_t w, int16_t h,
     int16_t run = (int16_t)(w - c.col);
     if (run > len) run = len;
     if (!skip) {
-      g.fillRect((int16_t)(x + c.col), (int16_t)(y + c.row), run, 1, color);
+      g.writeFillRect((int16_t)(x + c.col), (int16_t)(y + c.row), run, 1, color);
     }
     c.col = (int16_t)(c.col + run);
     if (c.col >= w) { c.col = 0; ++c.row; }
@@ -166,7 +166,7 @@ inline void drawBitmap1(TinyGFX& g, const CellImage* im, int16_t x, int16_t y, b
                            : (((tinygfx_rd8(&s[c >> 3]) >> (7 - (c & 7))) & 1) != 0);
       if (on != cur) {
         if (cur) {
-          g.fillRect((int16_t)(x + runStart), (int16_t)(y + r),
+          g.writeFillRect((int16_t)(x + runStart), (int16_t)(y + r),
                      (int16_t)(c - runStart), 1, fg);
         }
         runStart = c;
@@ -174,7 +174,7 @@ inline void drawBitmap1(TinyGFX& g, const CellImage* im, int16_t x, int16_t y, b
       }
     }
     if (cur) {
-      g.fillRect((int16_t)(x + runStart), (int16_t)(y + r),
+      g.writeFillRect((int16_t)(x + runStart), (int16_t)(y + r),
                  (int16_t)(d.w - runStart), 1, fg);
     }
   }

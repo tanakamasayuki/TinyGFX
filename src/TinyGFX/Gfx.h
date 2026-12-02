@@ -123,6 +123,17 @@ class TinyGFX {
   void drawPixel(int16_t x, int16_t y, uint16_t color) { fillRect(x, y, 1, 1, color); }
 
   void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
+    startWrite();
+    writeFillRect(x, y, w, h, color);
+    endWrite();
+  }
+
+  /// fillRect() for code that is already inside startWrite() / endWrite() -
+  /// font and image decoders. Same clipping, but no transaction of its own,
+  /// which leaves nothing to hold across a call: the panel's fillRect is a
+  /// tail call, so this adds no stack frame to the deepest path in the
+  /// library (glyph -> run -> panel).
+  void writeFillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
     if (w <= 0 || h <= 0) return;
     // The far edge in 32 bits. Taking coordinates from outside the screen and
     // clipping them is part of the contract, and x + w - 1 overflows int16_t
@@ -138,10 +149,8 @@ class TinyGFX {
     if (x1 > _clipX1) x1 = _clipX1;
     if (y1 > _clipY1) y1 = _clipY1;
     if (x > x1 || y > y1) return;
-    startWrite();
     _panel->fillRect((uint16_t)x, (uint16_t)y, (uint16_t)(x1 - x + 1),
                      (uint16_t)(y1 - y + 1), color);
-    endWrite();
   }
 
   void fillScreen(uint16_t color) { fillRect(0, 0, width(), height(), color); }
@@ -380,14 +389,14 @@ class TinyGFX {
         const bool on = ((tinygfx_rd8(&src[c >> 3]) >> (7 - (c & 7))) & 1) != 0;
         if (on != cur) {
           if (cur) {
-            fillRect((int16_t)(x + runStart), (int16_t)(y + r), (int16_t)(c - runStart), 1, color);
+            writeFillRect((int16_t)(x + runStart), (int16_t)(y + r), (int16_t)(c - runStart), 1, color);
           }
           runStart = c;
           cur = on;
         }
       }
       if (cur) {
-        fillRect((int16_t)(x + runStart), (int16_t)(y + r), (int16_t)(w - runStart), 1, color);
+        writeFillRect((int16_t)(x + runStart), (int16_t)(y + r), (int16_t)(w - runStart), 1, color);
       }
     }
     endWrite();
@@ -562,10 +571,12 @@ class TinyGFX {
   int16_t drawChar(uint16_t ch, int16_t x, int16_t y) {
     if (_font == nullptr) return 0;
     const int16_t base = (int16_t)(y + (int16_t)(getTextAscent() * _textSize));
+    startWrite();
     int16_t a = _font->ops->draw(*this, _font->data, ch, x, base);
     if (a < 0 && ch != TINYGFX_NOTDEF) {
       a = _font->ops->draw(*this, _font->data, TINYGFX_NOTDEF, x, base);
     }
+    endWrite();
     return (a < 0) ? 0 : (int16_t)(a * _textSize);
   }
 

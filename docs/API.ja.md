@@ -133,6 +133,7 @@ lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);   // 画面のぶんだけ塗�
 | `setClipRect(x, y, w, h)` | この矩形の外には描かない |
 | `resetClipRect()` / `clearClipRect()` | 解除（2 つは同じもの） |
 | `clipX0()` / `clipY0()` / `clipX1()` / `clipY1()` | 今のクリップ矩形（両端を含む）。独自のデコーダを書くとき用 |
+| `writeFillRect(x, y, w, h, c)` | `fillRect` のトランザクションを開かない版。`startWrite()` / `endWrite()` の内側で使う（フォントや画像のデコーダ用） |
 
 ### 文字
 
@@ -256,6 +257,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | | |
 | --- | --- |
 | `display()` | 変わったページをパネルに送る。呼ぶまで画面は変わらない |
+| `render(gfx, draw)` | 帯ごとに消す → `draw(gfx)` → 送る、をくり返して 1 画面描く。`draw` はラムダか関数 |
 | `clearBuffer(bool on = false)` | バッファを消す |
 | `setBandPage(int16_t page)` | 帯で描くとき、バッファがどのページを表すか |
 | `pushVBitmap(x, y, w, h, const uint8_t* data)` | 縦詰め 1bpp をバッファへそのまま写す。できなければ `false` |
@@ -280,7 +282,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | --- | --- |
 | `TinyGFXBusSPI` | `(SPIClass& spi, int16_t dc, int16_t cs = -1, uint32_t freq = 24000000)` |
 | `TinyGFXBusSoftSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1)` |
-| `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = 16)`。`chunk` は 1 回の I2C 送信に詰めるバイト数 |
+| `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = TINYGFX_I2C_CHUNK)`。`chunk` は 1 回の I2C 送信に詰めるバイト数。既定はコアの `Wire` のバッファ − 1（分からなければ 16） |
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
 | `TinyGFXBusCapture` | テスト用。送られたコマンドとデータから画像を組み立て直す |
 
@@ -303,6 +305,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −408 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +164 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B） | 速さのみ |
+| `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | モノクロの初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
 
 `TINYGFX_FONT_SPARSE` / `TINYGFX_FONT_RECORDS` をフォントと合わない値にすると、別の字が描かれます。

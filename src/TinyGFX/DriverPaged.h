@@ -208,7 +208,8 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   ///
   /// This is how one of these panels is driven without a full framebuffer:
   /// point the band at a page, clear it, draw the whole scene with the clip set
-  /// to that band, push it, move on.
+  /// to that band, push it, move on. render() on the concrete panel does all of
+  /// that for you; this is the long hand.
   ///
   /// ```cpp
   /// for (int16_t p = 0; p < 8; ++p) {
@@ -243,6 +244,25 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   }
 
  protected:
+  /// The loop behind render() in SSD1306 / SH1106: once per band, point the
+  /// buffer at it, clear it, clip `gfx` to it, call `draw(gfx)`, push it. With
+  /// a whole-screen buffer that is one round. A template, so a sketch that
+  /// never calls render() pays nothing for it.
+  ///
+  /// The sketch's own clip rectangle is kept: each band is clipped to the
+  /// overlap of the two, and the sketch's is put back at the end.
+  template <class Panel, class G, class F>
+  static void renderBands(Panel& panel, G& gfx, F& draw) {
+    TinyGFXDriverPaged& self = panel;
+    const int16_t step = (self._bandPages != 0) ? self._bandPages : self._pages;
+    for (int16_t p = 0; p < self._pages; p = (int16_t)(p + step)) {
+      self.setBandPage(p);
+      self.clearBuffer();
+      draw(gfx);
+      panel.display();
+    }
+  }
+
   /// `buffer` normally holds the whole screen: w * h / 8 bytes.
   ///
   /// Pass `bufferPages` to hand over less than that - `w * bufferPages` bytes -

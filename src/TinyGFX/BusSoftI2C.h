@@ -53,15 +53,21 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
     release(_scl);
   }
 
+  /// Commands between beginTransaction() and endTransaction() go out in one
+  /// transfer: control byte 0x00, then the commands back to back.
   void writeCommand(uint8_t cmd) override {
-    start();
-    writeByte((uint8_t)(_addr << 1));  // address + write
-    writeByte(_cmdCtrl);
+    if (!_open) {
+      start();
+      writeByte((uint8_t)(_addr << 1));  // address + write
+      writeByte(_cmdCtrl);
+      _open = true;
+    }
     writeByte(cmd);
-    stop();
+    if (!_held) closeCommands();
   }
 
   void writeData(const uint8_t* data, size_t len) override {
+    closeCommands();
     if (len == 0) return;
     // No buffer to run out of, unlike Wire - the whole payload goes in one
     // transfer.
@@ -72,11 +78,21 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
     stop();
   }
 
-  // I2C starts and stops on every transfer, so there is nothing to hold open.
-  void beginTransaction() override {}
-  void endTransaction() override {}
+  /// A run of commands starts. They share one transfer until endTransaction().
+  void beginTransaction() override { _held = true; }
+  void endTransaction() override {
+    _held = false;
+    closeCommands();
+  }
 
  private:
+  void closeCommands() {
+    if (_open) {
+      stop();
+      _open = false;
+    }
+  }
+
   // Open drain: pull low by driving, release by letting the pull-up do it.
   void drive(int16_t pin) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
   void release(int16_t pin) { pinMode(pin, INPUT); }
@@ -126,4 +142,6 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
   uint8_t _addr;
   uint8_t _cmdCtrl = 0x00;
   uint8_t _dataCtrl = 0x40;
+  bool _open = false;  // a command transfer is in progress
+  bool _held = false;  // inside beginTransaction / endTransaction
 };

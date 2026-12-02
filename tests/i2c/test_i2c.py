@@ -26,9 +26,14 @@ def test_i2c(dut):
 
     r = tc.report(SKETCH)
 
-    # --- initialisation goes out as transactions ----------------------------
-    assert r["init_transactions"] >= 20, (
-        f"init sequence too short: {r['init_transactions']} transactions")
+    # --- initialisation: the whole sequence, batched ----------------------
+    # Commands between beginTransaction / endTransaction share one I2C
+    # transmission (control byte 0x00, then the commands back to back), so
+    # ~27 commands take a transmission or two - not one each.
+    assert r["init_commands"] >= 20, (
+        f"init sequence too short: {r['init_commands']} command bytes")
+    assert r["init_transactions"] <= 3, (
+        f"init took {r['init_transactions']} transmissions; the commands are not being batched")
 
     # --- not one byte moves until display() ---------------------------------
     assert r["bytes_before_display"] == 0, (

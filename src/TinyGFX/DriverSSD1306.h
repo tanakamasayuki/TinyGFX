@@ -59,6 +59,19 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   /// is called.
   void display();
 
+  /// Draw a whole frame and push it: `draw(gfx)` is called once per band (once
+  /// with a whole-screen buffer), in whole-screen coordinates, with the clip
+  /// set to the band. The loop of setBandPage / clearBuffer / setClipRect /
+  /// display() a sketch would otherwise write.
+  ///
+  ///   panel.render(lcd, [&](TinyGFX& g) { g.drawString("Hello", 0, 0); });
+  ///
+  /// The scene is drawn from scratch every time, so the whole screen is sent
+  /// every time; to send only what changed, use a whole-screen buffer, draw,
+  /// and call display() yourself.
+  template <class G, class F>
+  void render(G& gfx, F draw) { renderBands(*this, gfx, draw); }
+
   // Deliberately not virtual - not worth charging everyone for
   void invertDisplay(bool invert) { cmd(invert ? 0xA7 : 0xA6); }
   void setSleep(bool sleep) { cmd(sleep ? 0xAE : 0xAF); }
@@ -66,24 +79,22 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
 };
 
 inline bool TinyGFXDriverSSD1306::init() {
-  // Split in three because two of the bytes depend on how tall the glass is.
-  // A 128x32 wants multiplex 0x1F and COM pins 0x02 where a 128x64 wants 0x3F
-  // and 0x12; sending the 64-row pair to a 32-row panel squeezes the picture
-  // into half the glass, which is the usual symptom of a library that
-  // hardcodes them.
-  static const uint8_t kHead[] = {
+  // One table, sent as one run of commands (one I2C transmission on an I2C
+  // bus). The multiplex ratio is the only byte that is not a constant - it is
+  // the height minus one - so its slot is patched on the way out. Sending the
+  // 64-row value to a 32-row panel squeezes the picture into half the glass,
+  // which is the usual symptom of a library that hardcodes it.
+  static const uint8_t kInit[] = {
       0xAE,        // display off
       0xD5, TINYGFX_SSD1306_CLOCKDIV,  // clock
-  };
-  static const uint8_t kMid[] = {
+      0xA8, 0x00,  // multiplex ratio - patched below
       0xD3, 0x00,  // display offset
       0x40,        // start line 0
       0x8D, 0x14,  // charge pump on
       0x20, 0x00,  // horizontal addressing
       0xA1,        // segment remap
       0xC8,        // com scan dec
-  };
-  static const uint8_t kTail[] = {
+      0xDA, TINYGFX_SSD1306_COM_PINS,  // COM pin layout
       0x81, TINYGFX_SSD1306_CONTRAST,  // contrast
       0xD9, TINYGFX_SSD1306_PRECHARGE,  // precharge
       0xDB, TINYGFX_SSD1306_VCOMH,  // vcom detect
@@ -91,18 +102,15 @@ inline bool TinyGFXDriverSSD1306::init() {
       0xA6,        // normal (not inverted)
       0xAF,        // display on
   };
+  static const uint8_t kMuxAt = 4;
   if (!configOk()) return false;
   _bus->init();
   // One transaction around the whole sequence; SPI.beginTransaction() does not
   // nest, so cmd() cannot be used here.
   _bus->beginTransaction();
-  for (uint8_t i = 0; i < sizeof(kHead); ++i) _bus->writeCommand(kHead[i]);
-  _bus->writeCommand(0xA8);
-  _bus->writeCommand(multiplexRatio());
-  for (uint8_t i = 0; i < sizeof(kMid); ++i) _bus->writeCommand(kMid[i]);
-  _bus->writeCommand(0xDA);
-  _bus->writeCommand(TINYGFX_SSD1306_COM_PINS);
-  for (uint8_t i = 0; i < sizeof(kTail); ++i) _bus->writeCommand(kTail[i]);
+  for (uint8_t i = 0; i < sizeof(kInit); ++i) {
+    _bus->writeCommand(i == kMuxAt ? multiplexRatio() : kInit[i]);
+  }
   _bus->endTransaction();
   clearBuffer(false);
   return true;

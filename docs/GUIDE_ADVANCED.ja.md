@@ -136,16 +136,13 @@ TinyGFXPanelSSD1306_128x64 panel(bus, band, /*bufferPages*/ 1);
 void drawScene(TinyGFX& g) { /* 画面全体の座標で描く */ }
 
 void loop() {
-  for (int16_t p = 0; p < 64 / 8; ++p) {
-    panel.setBandPage(p);
-    panel.clearBuffer();
-    lcd.setClipRect(0, p * 8, 128, 8);
-    drawScene(lcd);
-    panel.display();
-  }
-  lcd.resetClipRect();
+  panel.render(lcd, drawScene);   // 帯ごとに drawScene を呼び、1 帯ずつ送る
 }
 ```
+
+`render` は、帯ごとに「バッファを消す → 描く → 送る」をくり返します。描画関数はラムダでも構いません
+（`panel.render(lcd, [&](TinyGFX& g) { ... });`）。帯の外に描いた部分はパネルが捨てるので、
+座標は画面全体のままで描けます。画面全体のバッファでも使えて、そのときは 1 回で済みます。
 
 どちらでも絵は同じです。違うのは RAM と転送量です。
 
