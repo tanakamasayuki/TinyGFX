@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+
+## 0.2.0
 - (EN) Added `TinyGFXText` (`TinyGFX/Text.h`): text only on an SSD1306 / SH1106, with no framebuffer and no font to prepare. A 5x8 font is built in (from X11 misc-fixed, CC0), stored the way the panel takes it, with ASCII and 32 symbols at 0x80-0x9F (`TGFX_SYM_*`); `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` / `TINYGFX_TEXT_SYMBOLS` choose what is compiled in. About +1.5 KB flash and +40 B RAM on a CH32V003. New example: `OledText`.
 - (JA) `TinyGFXText`（`TinyGFX/Text.h`）を追加。SSD1306 / SH1106 に、フレームバッファもフォントの用意もなしで文字だけを出す。5x8 フォント（X11 misc-fixed 由来、CC0）をパネルに送る形のまま内蔵し、ASCII と 0x80〜0x9F の記号 32 字（`TGFX_SYM_*`）を持つ。載せる範囲は `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` / `TINYGFX_TEXT_SYMBOLS` で選べる。CH32V003 でフラッシュ約 +1.5 KB、RAM +40 B。サンプル `OledText` を追加。
 - (EN) Added `render(gfx, draw)` to the SSD1306 / SH1106 panels: it runs the per-band loop (clear, draw, send) for you.
