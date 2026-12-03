@@ -199,13 +199,24 @@ void setup() {
 | Font | One built-in 5x8 font (from X11 misc-fixed, CC0): 95 ASCII characters and 32 symbols |
 | Position | `setCursor(column, row)`. Columns are 5 pixels, rows 8 pixels (one panel page) |
 | Drawing | Overwrites the background. `setInverted(true)` for dark-on-lit |
-| Also | `clear()` / `clearLine(row)` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
+| Also | `clear()` / `clearLine(row)` / `clearToEndOfLine()` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
 | Not available | Shapes, images, other fonts, scaling, Japanese (UTF-8 is not decoded) |
 
 `print` works like `Serial.print`. `'\n'` moves to the start of the next row, and a character that
-would run off the right edge goes to the next row. Codes the font does not have draw nothing.
+would run off the right edge goes to the next row. Codes the font does not have draw nothing. On I2C,
+the characters of one `print` are sent together.
 
-**Symbols** live at 0x80-0x9F and have `TGFX_SYM_*` names. The names are string literals, so keep
+When a number gets shorter, call `clearToEndOfLine()` after printing it to clear the rest of the row.
+It flickers less than clearing the whole row and writing it again.
+
+```cpp
+text.setCursor(0, 2);
+text.print(count);
+text.clearToEndOfLine();   // clear what the old value left behind
+```
+
+**Symbols** live at 0x80-0x9F and have `TGFX_SYM_*` names. Without `TINYGFX_TEXT_SYMBOLS` set to 1,
+the `TGFX_SYM_*` names are not defined and using one is a compile error. The names are string literals, so keep
 them **separate from the surrounding text**, as in `"23" TGFX_SYM_DEG "C"` (written together as
 `"\x80C"`, it would be read as the single code 0x80C).
 

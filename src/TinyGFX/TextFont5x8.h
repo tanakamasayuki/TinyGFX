@@ -36,6 +36,9 @@
 
 // The symbols, as string literals. Keep each one a literal of its own:
 // "23" TGFX_SYM_DEG "C" works; "\x80C" would read as the code 0x80C.
+// Defined only when the symbols are compiled in, so that using one without
+// TINYGFX_TEXT_SYMBOLS is a compile error rather than a blank on the screen.
+#if TINYGFX_TEXT_SYMBOLS
 #define TGFX_SYM_DEG "\x80"   // degree sign
 #define TGFX_SYM_PLUSMINUS "\x81"   // plus-minus
 #define TGFX_SYM_MICRO "\x82"   // micro
@@ -68,6 +71,7 @@
 #define TGFX_SYM_BATTERY_FULL "\x9D"   // battery, full
 #define TGFX_SYM_SIGNAL_LOW "\x9E"   // signal, one bar
 #define TGFX_SYM_SIGNAL_FULL "\x9F"   // signal, three bars
+#endif
 
 static const uint8_t tinygfxTextFont5x8[] TINYGFX_FONT_PROGMEM = {
 #if 0x20 >= TINYGFX_TEXT_FIRST && 0x20 <= TINYGFX_TEXT_LAST

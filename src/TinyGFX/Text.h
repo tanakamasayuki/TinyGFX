@@ -4,6 +4,7 @@
 // CH32V003: no framebuffer, no TinyGFX object, no font to make. Characters go
 // straight from flash to the controller's memory.
 //
+//   #define TINYGFX_TEXT_SYMBOLS 1   // for TGFX_SYM_*; without it they are not defined
 //   #include <TinyGFX.h>
 //   #include <TinyGFX/BusI2C.h>
 //   #include <TinyGFX/panels/SH1106_128x64.h>
@@ -63,12 +64,26 @@ class TinyGFXText : public Print {
 
   /// Clear one row. The cursor goes to the start of it.
   void clearLine(uint8_t row) {
-    uint8_t zeros[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    _bus->beginTransaction();
-    Panel::setPosition(*_bus, row, column(0));
-    for (uint8_t n = 0; n < Panel::kWidth / 8; ++n) _bus->writeData(zeros, sizeof(zeros));
-    _bus->endTransaction();
     setCursor(0, row);
+    clearToEndOfLine();
+  }
+
+  /// Clear from the cursor to the end of its row; the cursor stays put. For a
+  /// number that got shorter: print it, then clear the rest, and nothing the
+  /// old one left behind remains - without clearing the row first, which
+  /// flickers.
+  ///
+  /// Cleared means the background of the current mode: dark, or lit after
+  /// setInverted(true) - which makes a highlighted row run to the edge.
+  void clearToEndOfLine() {
+    if (_row >= kRows) return;
+    _bus->beginTransaction();
+    Panel::setPosition(*_bus, _row, column(_x));
+    // A byte at a time is the smallest code, and inside one transaction the
+    // I2C buses join the bytes into full transmissions anyway.
+    for (uint8_t x = _x; x < Panel::kWidth; ++x) _bus->writeData(&_invert, 1);
+    _bus->endTransaction();
+    _synced = false;  // the controller's position is at the end of the row now
   }
 
   /// Move to character `col` of row `row` (both from 0).
@@ -101,39 +116,49 @@ class TinyGFXText : public Print {
     _bus->endTransaction();
   }
 
-  using Print::write;
-
   /// One byte, one character. '\n' goes to the start of the next row, '\r' to
   /// the start of this one. A code the font does not have draws nothing. A
   /// character that would run off the right edge goes to the next row; past
   /// the last row, nothing is drawn.
-  size_t write(uint8_t c) override {
+  size_t write(uint8_t c) override { return write(&c, 1); }
+
+  /// A run of characters - what print() hands over for a string or a number -
+  /// in one bus transaction, so that on I2C consecutive characters share
+  /// transmissions instead of each paying for an address and a control byte.
+  size_t write(const uint8_t* s, size_t n) override {
+    _bus->beginTransaction();
+    for (size_t i = 0; i < n; ++i) put(s[i]);
+    _bus->endTransaction();
+    return n;
+  }
+
+  using Print::write;
+
+ private:
+  /// One character, inside the caller's transaction.
+  void put(uint8_t c) {
     if (c == '\n') {
       setCursor(0, (uint8_t)(_row + 1));
-      return 1;
+      return;
     }
     if (c == '\r') {
       setCursor(0, _row);
-      return 1;
+      return;
     }
     const uint8_t* g = glyph(c);
-    if (g == nullptr) return 1;
+    if (g == nullptr) return;
     if (_x + 5 > Panel::kWidth) setCursor(0, (uint8_t)(_row + 1));
-    if (_row >= kRows) return 1;
+    if (_row >= kRows) return;
     uint8_t cols[5];
     for (uint8_t i = 0; i < 5; ++i) cols[i] = (uint8_t)(tinygfx_rd8(g + i) ^ _invert);
-    _bus->beginTransaction();
     if (!_synced) {
       Panel::setPosition(*_bus, _row, column(_x));
       _synced = true;
     }
     _bus->writeData(cols, sizeof(cols));
-    _bus->endTransaction();
     _x = (uint8_t)(_x + 5);
-    return 1;
   }
 
- private:
   /// The glyph's five bytes, or nullptr. Two ranges, so two subtractions: the
   /// ASCII part that was compiled in, then the symbols after it.
   static const uint8_t* glyph(uint8_t c) {

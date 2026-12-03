@@ -53,40 +53,46 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
     release(_scl);
   }
 
-  /// Commands between beginTransaction() and endTransaction() go out in one
-  /// transfer: control byte 0x00, then the commands back to back.
+  /// Between beginTransaction() and endTransaction(), consecutive commands go
+  /// out in one transfer (control byte 0x00, then the commands back to back),
+  /// and so do consecutive data writes (0x40, then the bytes).
   void writeCommand(uint8_t cmd) override {
-    if (!_open) {
-      start();
-      writeByte((uint8_t)(_addr << 1));  // address + write
-      writeByte(_cmdCtrl);
-      _open = true;
-    }
+    open(_cmdCtrl);
     writeByte(cmd);
-    if (!_held) closeCommands();
+    if (!_held) close();
   }
 
   void writeData(const uint8_t* data, size_t len) override {
-    closeCommands();
-    if (len == 0) return;
-    // No buffer to run out of, unlike Wire - the whole payload goes in one
-    // transfer.
-    start();
-    writeByte((uint8_t)(_addr << 1));
-    writeByte(_dataCtrl);
-    while (len--) writeByte(*data++);
-    stop();
+    if (len != 0) {
+      // No buffer to run out of, unlike Wire - the whole payload goes in one
+      // transfer.
+      open(_dataCtrl);
+      while (len--) writeByte(*data++);
+    }
+    if (!_held) close();
   }
 
-  /// A run of commands starts. They share one transfer until endTransaction().
+  /// A run starts. Commands, and data, share transfers until endTransaction().
   void beginTransaction() override { _held = true; }
   void endTransaction() override {
     _held = false;
-    closeCommands();
+    close();
   }
 
  private:
-  void closeCommands() {
+  /// Make sure a transfer of this kind (command or data) is open.
+  void open(uint8_t ctrl) {
+    if (_open && _openCtrl != ctrl) close();
+    if (!_open) {
+      start();
+      writeByte((uint8_t)(_addr << 1));  // address + write
+      writeByte(ctrl);
+      _openCtrl = ctrl;
+      _open = true;
+    }
+  }
+
+  void close() {
     if (_open) {
       stop();
       _open = false;
@@ -142,6 +148,7 @@ class TinyGFXBusSoftI2C : public TinyGFXBus {
   uint8_t _addr;
   uint8_t _cmdCtrl = 0x00;
   uint8_t _dataCtrl = 0x40;
-  bool _open = false;  // a command transfer is in progress
+  uint8_t _openCtrl = 0;  // the control byte the open transfer started with
+  bool _open = false;  // a transfer is in progress
   bool _held = false;  // inside beginTransaction / endTransaction
 };

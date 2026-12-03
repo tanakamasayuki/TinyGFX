@@ -194,13 +194,24 @@ void setup() {
 | フォント | 5x8 の 1 種類を内蔵（X11 misc-fixed 由来、CC0）。ASCII 95 字と記号 32 字 |
 | 位置 | `setCursor(列, 行)`。列は 5 ピクセル、行は 8 ピクセル（パネルの 1 ページ）単位 |
 | 描き方 | 背景ごと上書き。`setInverted(true)` で反転表示 |
-| そのほか | `clear()` / `clearLine(行)` / `setFlip(true)`（上下逆さ）/ `setContrast(0〜255)` |
+| そのほか | `clear()` / `clearLine(行)` / `clearToEndOfLine()` / `setFlip(true)`（上下逆さ）/ `setContrast(0〜255)` |
 | できないこと | 図形・画像・ほかのフォント・拡大・日本語（UTF-8 は読まない） |
 
 `print` は `Serial.print` と同じように使えます。`'\n'` で次の行の左端に移り、右端からはみ出す字は
-次の行に送られます。フォントに無い文字は何も描きません。
+次の行に送られます。フォントに無い文字は何も描きません。1 回の `print` の文字は、I2C では
+まとめて送られます。
 
-**記号**は 0x80〜0x9F に入っていて、`TGFX_SYM_*` の名前で書けます。名前は文字列リテラルなので、
+数値の桁が減ったときは、書いたあとに `clearToEndOfLine()` で行の残りを消します。行全体を消してから
+書き直すより、ちらつきません。
+
+```cpp
+text.setCursor(0, 2);
+text.print(count);
+text.clearToEndOfLine();   // 前の値の残りを消す
+```
+
+**記号**は 0x80〜0x9F に入っていて、`TGFX_SYM_*` の名前で書けます。`TINYGFX_TEXT_SYMBOLS` を 1 にしていないと
+`TGFX_SYM_*` は定義されず、コンパイルエラーになります。名前は文字列リテラルなので、
 `"23" TGFX_SYM_DEG "C"` のように**ほかの文字列と分けて**書きます（`"\x80C"` と続けて書くと
 0x80C という 1 つの文字コードとして読まれます）。
 

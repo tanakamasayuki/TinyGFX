@@ -234,6 +234,7 @@ lcd.println(123);
 | `TinyGFXText<パネル>(TinyGFXBus& bus)` | パネルは型で渡す（`TinyGFXText<TINYGFX_PANEL>` など） |
 | `begin()` | パネルを初期化して全部消す |
 | `clear()` / `clearLine(uint8_t row)` | 全部／1 行を消す。カーソルはその先頭へ |
+| `clearToEndOfLine()` | カーソルから行末までを消す。カーソルは動かない。反転中なら点灯で埋める |
 | `setCursor(uint8_t col, uint8_t row)` | 文字単位の列（5 px）と行（8 px） |
 | `setInverted(bool)` | 反転表示 |
 | `setFlip(bool)` | 上下逆さ（パネルのコマンドで回す）。画面を消す |

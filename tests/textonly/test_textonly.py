@@ -27,6 +27,10 @@ def test_textonly(dut):
     assert r["sh_hello_lit"] > 0, "nothing was drawn"
     assert r["sh_hello_bytes"] == 5 * 5
     assert r["sh_hello_positions"] == 1, f"position sent {r['sh_hello_positions']} times"
+    chunk = r["i2c_chunk"]
+    assert r["sh_hello_data_tx"] == -(-25 // chunk), (
+        f"25 bytes took {r['sh_hello_data_tx']} transmissions with a chunk of {chunk}; "
+        "the characters of one print() are not being batched")
     assert r["ssd_hello_diff"] == 0, f"SSD1306: {r['ssd_hello_diff']} bytes differ"
     assert r["ssd_hello_positions"] == 1
 
@@ -37,6 +41,8 @@ def test_textonly(dut):
     assert r["symbol_diff"] == 0, "the symbol block is indexed wrongly"
     assert r["unknown_bytes"] == 0, "a code the font does not have drew something"
 
+    assert r["eol_diff"] == 0, "clearToEndOfLine() left the old digits, or moved the cursor"
+    assert r["eol_invert_diff"] == 0, "inverted, clearToEndOfLine() did not light the rest of the row"
     assert r["clearline_left"] == 0, "clearLine() left something on the row"
     assert r["clearline_others_touched"] == 0, "clearLine() touched other rows"
 

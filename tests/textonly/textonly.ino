@@ -28,7 +28,7 @@ static uint8_t model[RAM_W * PAGES];
 static uint16_t curCol = 0, curPage = 0, colStart = 0, colEnd = W - 1;
 static uint8_t pendingCmd = 0, argIndex = 0, args[2] = {0, 0};
 static bool sh1106Mode = true;
-static uint32_t dataBytes = 0, posCmds = 0;
+static uint32_t dataBytes = 0, posCmds = 0, dataTx = 0;
 static uint8_t lastRemap = 0, lastScan = 0;
 
 static void feedCmd(uint8_t c) {
@@ -68,7 +68,7 @@ static uint8_t onWire(uint8_t addr, const uint8_t* d, size_t len, bool stop, voi
   (void)stop; (void)user;
   if (addr != ADDR || len == 0) return 2;
   if (d[0] == 0x00)      { for (size_t i = 1; i < len; ++i) feedCmd(d[i]); }
-  else if (d[0] == 0x40) { for (size_t i = 1; i < len; ++i) { putByte(d[i]); ++dataBytes; } }
+  else if (d[0] == 0x40) { ++dataTx; for (size_t i = 1; i < len; ++i) { putByte(d[i]); ++dataBytes; } }
   return 0;
 }
 
@@ -96,6 +96,7 @@ static void reset(bool sh) {
   for (int i = 0; i < RAM_W * PAGES; ++i) { model[i] = 0; expect[i] = 0; }
   dataBytes = 0;
   posCmds = 0;
+  dataTx = 0;
 }
 
 static long diff() {
@@ -134,6 +135,9 @@ void setup() {
   tgfxReport("sh_hello_lit", lit());
   tgfxReport("sh_hello_bytes", (long)dataBytes);
   tgfxReport("sh_hello_positions", (long)posCmds);
+  // One print() is one run: its 25 bytes share transmissions, `chunk` at a time
+  tgfxReport("sh_hello_data_tx", (long)dataTx);
+  tgfxReport("i2c_chunk", (long)TINYGFX_I2C_CHUNK);
 
   // --- the same on an SSD1306: no column offset -----------------------------
   reset(false);
@@ -186,6 +190,28 @@ void setup() {
   sh.write((uint8_t)0xA0);
   sh.write((uint8_t)0xFF);
   tgfxReport("unknown_bytes", (long)dataBytes);
+
+  // --- clearToEndOfLine: a shorter number leaves nothing behind -------------
+  reset(true);
+  sh.setCursor(0, 1);
+  sh.print("12345");
+  sh.setCursor(0, 1);
+  sh.print("9");
+  sh.clearToEndOfLine();
+  sh.print("8");                      // the cursor did not move: right after "9"
+  expectAt("98", 0, 1, 2);
+  tgfxReport("eol_diff", diff());
+
+  // Inverted, the cleared part is lit: a highlighted row to the edge
+  reset(true);
+  sh.setInverted(true);
+  sh.setCursor(0, 2);
+  sh.print("A");
+  sh.clearToEndOfLine();
+  sh.setInverted(false);
+  expectAt("A", 0, 2, 2, 0xFF);
+  for (int x = 5; x < W; ++x) expect[2 * RAM_W + 2 + x] = 0xFF;
+  tgfxReport("eol_invert_diff", diff());
 
   // --- clearLine ----------------------------------------------------------------
   reset(true);

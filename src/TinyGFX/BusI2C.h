@@ -5,11 +5,12 @@
 // (SH1106, SSD1327, ...) work too.
 //
 // How this differs from SPI:
-//   - beginTransaction / endTransaction do not hold the line. They mark a run
-//     of commands: the commands between them go out in one I2C transmission
-//     (control byte 0x00, then the commands back to back), instead of one
-//     transmission each. init() is ~26 commands and every page of display()
-//     three, so this is most of the I2C traffic that is not pixels
+//   - beginTransaction / endTransaction do not hold the line. They mark a run:
+//     between them, consecutive commands share one I2C transmission (control
+//     byte 0x00, then the commands back to back), and so do consecutive data
+//     writes (0x40, then the bytes), up to `chunk` bytes. init() is ~25
+//     commands, and TinyGFXText writes five bytes a character, so without this
+//     most of the traffic would be addresses and control bytes
 //   - the Wire instance must already be begun; TinyGFX never calls Wire.begin(),
 //     so other devices on the same bus are left alone
 //   - Wire has a bounded transmit buffer (32 bytes on AVR), so long payloads
@@ -55,39 +56,46 @@ class TinyGFXBusI2C : public TinyGFXBus {
   /// Nothing to do: the Wire instance is yours, already begun.
   void init() override {}
 
-  /// A run of commands starts. They share transmissions until endTransaction().
+  /// A run starts. Commands, and data, share transmissions until endTransaction().
   void beginTransaction() override { _held = true; }
   void endTransaction() override {
     _held = false;
-    closeCommands();
+    close();
   }
 
   void writeCommand(uint8_t cmd) override {
-    if (_pending == 0 || _pending >= _chunk) {
-      closeCommands();
-      _wire->beginTransmission(_addr);
-      _wire->write(_cmdCtrl);
-    }
+    open(_cmdCtrl);
     _wire->write(cmd);
     ++_pending;
-    if (!_held) closeCommands();
+    if (!_held) close();
   }
 
   void writeData(const uint8_t* data, size_t len) override {
-    closeCommands();
     while (len != 0) {
-      const uint8_t take = (len < _chunk) ? (uint8_t)len : _chunk;
-      _wire->beginTransmission(_addr);
-      _wire->write(_dataCtrl);
+      open(_dataCtrl);
+      const uint8_t room = (uint8_t)(_chunk - _pending);
+      const uint8_t take = (len < room) ? (uint8_t)len : room;
       for (uint8_t i = 0; i < take; ++i) _wire->write(data[i]);
-      _wire->endTransmission();
+      _pending = (uint8_t)(_pending + take);
       data += take;
       len -= take;
     }
+    if (!_held) close();
   }
 
  private:
-  void closeCommands() {
+  /// Make sure a transmission of this kind (command or data) with room in it
+  /// is open: carry on with the open one, or close it and start another.
+  void open(uint8_t ctrl) {
+    if (_pending != 0 && (_openCtrl != ctrl || _pending >= _chunk)) close();
+    if (_pending == 0) {
+      _wire->beginTransmission(_addr);
+      _wire->write(ctrl);
+      _openCtrl = ctrl;
+    }
+  }
+
+  void close() {
     if (_pending != 0) {
       _wire->endTransmission();
       _pending = 0;
@@ -99,6 +107,7 @@ class TinyGFXBusI2C : public TinyGFXBus {
   uint8_t _chunk;
   uint8_t _cmdCtrl = 0x00;
   uint8_t _dataCtrl = 0x40;
-  uint8_t _pending = 0;  // commands in the open transmission; 0 = none open
+  uint8_t _openCtrl = 0; // the control byte the open transmission started with
+  uint8_t _pending = 0;  // bytes in the open transmission; 0 = none open
   bool _held = false;    // inside beginTransaction / endTransaction
 };

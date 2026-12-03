@@ -236,6 +236,7 @@ not use `TinyGFX`. See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tiny
 | `TinyGFXText<Panel>(TinyGFXBus& bus)` | The panel is given as a type (`TinyGFXText<TINYGFX_PANEL>` and so on) |
 | `begin()` | Initialises the panel and clears it |
 | `clear()` / `clearLine(uint8_t row)` | Clears everything / one row. The cursor goes to its start |
+| `clearToEndOfLine()` | Clears from the cursor to the end of the row. The cursor stays. Fills lit while inverted |
 | `setCursor(uint8_t col, uint8_t row)` | Column (5 px) and row (8 px), in characters |
 | `setInverted(bool)` | Dark-on-lit text |
 | `setFlip(bool)` | Upside down (the panel turns it). Clears the screen |
