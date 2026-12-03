@@ -195,7 +195,7 @@ void setup() {
 | 位置 | `setCursor(列, 行)`。列は 5 ピクセル、行は 8 ピクセル（パネルの 1 ページ）単位 |
 | 描き方 | 背景ごと上書き。`setInverted(true)` で反転表示 |
 | そのほか | `clear()` / `clearLine(行)` / `clearToEndOfLine()` / `setFlip(true)`（上下逆さ）/ `setContrast(0〜255)` |
-| できないこと | 図形・画像・ほかのフォント・拡大・日本語（UTF-8 は読まない） |
+| できないこと | 図形・画像・ほかのフォント・拡大・日本語（UTF-8 は読まない）。大きい文字は次の `TinyGFXText16` |
 
 `print` は `Serial.print` と同じように使えます。`'\n'` で次の行の左端に移り、右端からはみ出す字は
 次の行に送られます。フォントに無い文字は何も描きません。1 回の `print` の文字は、I2C では
@@ -214,7 +214,7 @@ text.clearToEndOfLine();   // 前の値の残りを消す
 
 **特殊記号**（° → ✓ 電池など、ASCII に無いもの）は 0x80〜0x9F に追加で入っていて、`TGFX_SYM_*` の名前で
 書けます。`TINYGFX_TEXT_SYMBOLS` を 1 にしていないと、使ったところでコンパイルが止まり、
-「`TGFX_SYM_DEG is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>`」
+「`TGFX_SYM_DEG is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before including TinyGFX/Text.h or Text16.h`」
 のように、足すべき 1 行が表示されます。名前は文字列リテラルなので、
 `"23" TGFX_SYM_DEG "C"` のように**ほかの文字列と分けて**書きます（`"\x80C"` と続けて書くと
 0x80C という 1 つの文字コードとして読まれます）。
@@ -248,6 +248,59 @@ text.clearToEndOfLine();   // 前の値の残りを消す
 | 同じ表示を `TinyGFX` と 1 ページの帯で | 約 +4.0 KB | +240 B |
 
 フォントのデータは ASCII 全部で 475 B、数字と `:` だけなら 55 B、特殊記号を足すと +160 B です。
+
+### 大きい文字 TinyGFXText16
+
+`TinyGFXText16`（`TinyGFX/Text16.h`）は、`TinyGFXText` の高さを 2 倍にしたものです。7x14 のフォント
+（X11 misc-fixed 由来、CC0）を 7x16 のセルに入れて内蔵していて、128x64 なら 18 文字 × 4 行です。
+フォントの高さを 16 に決め打ちしているので、どんな高さにも対応する作りより小さく済みます。
+使い方は `TinyGFXText` と同じで、include とクラス名が違うだけです。
+
+**行は `TinyGFXText` と同じ 8 ピクセル単位で数えます。** 1 行は 2 行ぶんの高さを取り、
+`setCursor(0, 2)` なら 2 行目と 3 行目に描きます。数え方がそろっているので、`TinyGFXText` と
+同じパネルに混ぜて、大きな数字の横に小さな単位やラベルを置けます。
+
+```cpp
+#define TINYGFX_TEXT16_FIRST '-'   // 大きい字は - . / 0〜9 : だけ
+#define TINYGFX_TEXT16_LAST  ':'
+#define TINYGFX_TEXT_SYMBOLS 1     // 特殊記号は両方のフォントに効く
+#include <TinyGFX.h>
+#include <TinyGFX/BusI2C.h>
+#include <TinyGFX/panels/SSD1306_128x64.h>
+#include <TinyGFX/Text.h>
+#include <TinyGFX/Text16.h>
+
+TinyGFXBusI2C bus(Wire, 0x3C);
+TinyGFXText<TINYGFX_PANEL> small(bus);
+TinyGFXText16<TINYGFX_PANEL> big(bus);
+
+void setup() {
+  Wire.begin();
+  small.begin();                              // 初期化はどちらか片方だけ
+  small.setCursor(0, 0);
+  small.print("Temperature");
+  big.setCursor(0, 2);                        // 2〜3 行目
+  big.print("23.5");
+  small.setCursorPixel(big.getCursorX(), 3);  // 大きい数字のすぐ右、下半分
+  small.print(TGFX_SYM_DEG "C");
+}
+```
+
+- `begin()` は片方だけで呼びます。もう片方は何もしなくても使えます。
+- `setFlip(true)` は**両方**で呼びます。パネルを回すのはどちらでも同じですが、ガラスの位置はそれぞれが覚えています。
+- 範囲は `TINYGFX_TEXT16_FIRST` / `TINYGFX_TEXT16_LAST` で、`TinyGFXText` とは別に決めます。小さい字は ASCII 全部、大きい字は数字だけ、のようにできます。
+- 特殊記号は同じ 0x80〜0x9F、同じ `TGFX_SYM_*` の名前で、`TINYGFX_TEXT_SYMBOLS` 1 つで両方に入ります。
+- 1 文字ごとに上下 2 回の位置指定を送るので、同じ文字数なら `TinyGFXText` より転送が多くなります。
+
+大きさ（CH32V003、`Wire` だけのスケッチからの増分。RAM は +40 B、混ぜると +56 B）:
+
+| | フラッシュ |
+| --- | ---: |
+| `TinyGFXText16`（ASCII 全部） | 約 +2.5 KB |
+| `TinyGFXText16`（`'0'`〜`':'` だけ） | 約 +1.3 KB |
+| `TinyGFXText`（ASCII 全部と特殊記号）と `TinyGFXText16`（`'-'`〜`':'`）を混ぜる | 約 +3.0 KB |
+
+フォントのデータは ASCII 全部で 1330 B、`'-'`〜`':'` で 196 B、特殊記号を足すと +448 B です。
 
 ## 6. オフスクリーンに描く
 

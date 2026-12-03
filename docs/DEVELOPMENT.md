@@ -16,7 +16,7 @@ examples/                 Examples. Each folder has a sketch.yaml
 tests/                    pytest test suite
 tools/
   gen_panels.py           Panel catalogue → panels/*.h, README tables, keywords.txt
-  gen_text_font.py        TinyGFXText's built-in font (misc-fixed 5x8 -> TextFont5x8.h)
+  gen_text_font.py        TinyGFXText / TinyGFXText16 built-in fonts (misc-fixed 5x8 / 7x14)
   gen_u8g2_ref.mjs        Builds reference images for the u8g2 decoder tests
   bump_version.py         Version bump at release (shared toolkit)
 docs/                     User documentation (Japanese and English)
@@ -159,11 +159,12 @@ python3 regen_images.py --check   # only check they're up to date
 The gfx-image-tool version is pinned by `TOOL_VERSION` in `regen_images.py`. To upgrade, change
 it, regenerate, and commit once the tests pass.
 
-### TinyGFXText's built-in font
+### The built-in fonts of TinyGFXText / TinyGFXText16
 
-`src/TinyGFX/TextFont5x8.h` is written by `tools/gen_text_font.py` from the X11 misc-fixed 5x8 BDF
-(public domain), which it fetches into `tools/cache/` on first use. The special-symbol assignments and
-the drawings of the special symbols the source lacks (check, battery, signal) live in the generator. The output
+`src/TinyGFX/TextFont5x8.h`, `TextFont7x14.h` and `TextSymbols.h` are written by
+`tools/gen_text_font.py` from the X11 misc-fixed 5x8 and 7x14 BDFs (public domain), which it fetches
+into `tools/cache/` on first use. The special-symbol assignments and, per font, the drawings of the
+special symbols the sources lack (check, battery, signal) live in the generator. The output
 is CC0-1.0.
 
 ```sh

@@ -7,8 +7,8 @@
 // This data is dedicated to the public domain: CC0-1.0
 // (https://creativecommons.org/publicdomain/zero/1.0/).
 //
-// Five bytes a glyph, one per column, bit 0 the top row - an SSD1306 /
-// SH1106 page byte - so drawing a character is copying five bytes.
+// 5 bytes a glyph, one per column, bit 0 the top row - an SSD1306 /
+// SH1106 page byte - so drawing a character is copying 5 bytes.
 // Every glyph is on its own line inside #if, so the range a sketch asks
 // for is all that is compiled in:
 //
@@ -19,6 +19,7 @@
 #include <stdint.h>
 
 #include "Progmem.h"
+#include "TextSymbols.h"
 
 #ifndef TINYGFX_TEXT_FIRST
 #define TINYGFX_TEXT_FIRST 0x20
@@ -26,85 +27,9 @@
 #ifndef TINYGFX_TEXT_LAST
 #define TINYGFX_TEXT_LAST 0x7E
 #endif
-#ifndef TINYGFX_TEXT_SYMBOLS
-#define TINYGFX_TEXT_SYMBOLS 0
-#endif
 
 #if TINYGFX_TEXT_FIRST < 0x20 || TINYGFX_TEXT_LAST > 0x7E || TINYGFX_TEXT_FIRST > TINYGFX_TEXT_LAST
 #error "TinyGFX: TINYGFX_TEXT_FIRST..TINYGFX_TEXT_LAST must lie within 0x20..0x7E"
-#endif
-
-// The special symbols, as string literals. Keep each one a literal of its own:
-// "23" TGFX_SYM_DEG "C" works; "\x80C" would read as the code 0x80C.
-// Without TINYGFX_TEXT_SYMBOLS each name stops the build with a message
-// saying what to add (#pragma GCC error - GCC and clang both honour it),
-// rather than drawing nothing, or failing as an unexplained syntax error.
-#if TINYGFX_TEXT_SYMBOLS
-#define TGFX_SYM_DEG "\x80"   // degree sign
-#define TGFX_SYM_PLUSMINUS "\x81"   // plus-minus
-#define TGFX_SYM_MICRO "\x82"   // micro
-#define TGFX_SYM_OHM "\x83"   // ohm
-#define TGFX_SYM_SQUARED "\x84"   // superscript two
-#define TGFX_SYM_CUBED "\x85"   // superscript three
-#define TGFX_SYM_TIMES "\x86"   // multiplication sign
-#define TGFX_SYM_DIVIDE "\x87"   // division sign
-#define TGFX_SYM_LE "\x88"   // less-than or equal
-#define TGFX_SYM_GE "\x89"   // greater-than or equal
-#define TGFX_SYM_NE "\x8A"   // not equal
-#define TGFX_SYM_SQRT "\x8B"   // square root
-#define TGFX_SYM_INFINITY "\x8C"   // infinity
-#define TGFX_SYM_MIDDOT "\x8D"   // middle dot
-#define TGFX_SYM_LEFT "\x8E"   // left arrow
-#define TGFX_SYM_UP "\x8F"   // up arrow
-#define TGFX_SYM_RIGHT "\x90"   // right arrow
-#define TGFX_SYM_DOWN "\x91"   // down arrow
-#define TGFX_SYM_TRI_UP "\x92"   // up triangle
-#define TGFX_SYM_TRI_DOWN "\x93"   // down triangle
-#define TGFX_SYM_TRI_LEFT "\x94"   // left triangle
-#define TGFX_SYM_TRI_RIGHT "\x95"   // right triangle
-#define TGFX_SYM_BULLET "\x96"   // black circle
-#define TGFX_SYM_CHECK "\x97"   // check mark
-#define TGFX_SYM_BLOCK "\x98"   // full block
-#define TGFX_SYM_SHADE "\x99"   // medium shade
-#define TGFX_SYM_NOTE "\x9A"   // eighth note
-#define TGFX_SYM_BATTERY_EMPTY "\x9B"   // battery, empty
-#define TGFX_SYM_BATTERY_HALF "\x9C"   // battery, half
-#define TGFX_SYM_BATTERY_FULL "\x9D"   // battery, full
-#define TGFX_SYM_SIGNAL_LOW "\x9E"   // signal, one bar
-#define TGFX_SYM_SIGNAL_FULL "\x9F"   // signal, three bars
-#else
-#define TGFX_SYM_DEG _Pragma("GCC error \"TGFX_SYM_DEG is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_PLUSMINUS _Pragma("GCC error \"TGFX_SYM_PLUSMINUS is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_MICRO _Pragma("GCC error \"TGFX_SYM_MICRO is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_OHM _Pragma("GCC error \"TGFX_SYM_OHM is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_SQUARED _Pragma("GCC error \"TGFX_SYM_SQUARED is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_CUBED _Pragma("GCC error \"TGFX_SYM_CUBED is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_TIMES _Pragma("GCC error \"TGFX_SYM_TIMES is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_DIVIDE _Pragma("GCC error \"TGFX_SYM_DIVIDE is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_LE _Pragma("GCC error \"TGFX_SYM_LE is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_GE _Pragma("GCC error \"TGFX_SYM_GE is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_NE _Pragma("GCC error \"TGFX_SYM_NE is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_SQRT _Pragma("GCC error \"TGFX_SYM_SQRT is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_INFINITY _Pragma("GCC error \"TGFX_SYM_INFINITY is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_MIDDOT _Pragma("GCC error \"TGFX_SYM_MIDDOT is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_LEFT _Pragma("GCC error \"TGFX_SYM_LEFT is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_UP _Pragma("GCC error \"TGFX_SYM_UP is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_RIGHT _Pragma("GCC error \"TGFX_SYM_RIGHT is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_DOWN _Pragma("GCC error \"TGFX_SYM_DOWN is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_TRI_UP _Pragma("GCC error \"TGFX_SYM_TRI_UP is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_TRI_DOWN _Pragma("GCC error \"TGFX_SYM_TRI_DOWN is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_TRI_LEFT _Pragma("GCC error \"TGFX_SYM_TRI_LEFT is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_TRI_RIGHT _Pragma("GCC error \"TGFX_SYM_TRI_RIGHT is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_BULLET _Pragma("GCC error \"TGFX_SYM_BULLET is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_CHECK _Pragma("GCC error \"TGFX_SYM_CHECK is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_BLOCK _Pragma("GCC error \"TGFX_SYM_BLOCK is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_SHADE _Pragma("GCC error \"TGFX_SYM_SHADE is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_NOTE _Pragma("GCC error \"TGFX_SYM_NOTE is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_BATTERY_EMPTY _Pragma("GCC error \"TGFX_SYM_BATTERY_EMPTY is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_BATTERY_HALF _Pragma("GCC error \"TGFX_SYM_BATTERY_HALF is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_BATTERY_FULL _Pragma("GCC error \"TGFX_SYM_BATTERY_FULL is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_SIGNAL_LOW _Pragma("GCC error \"TGFX_SYM_SIGNAL_LOW is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
-#define TGFX_SYM_SIGNAL_FULL _Pragma("GCC error \"TGFX_SYM_SIGNAL_FULL is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\"") ""
 #endif
 
 static const uint8_t tinygfxTextFont5x8[] TINYGFX_FONT_PROGMEM = {

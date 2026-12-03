@@ -53,6 +53,7 @@ TinyGFXDriverSH1106	KEYWORD1
 TinyGFXDriverPaged	KEYWORD1
 TinyGFXTileCanvas	KEYWORD1
 TinyGFXText	KEYWORD1
+TinyGFXText16	KEYWORD1
 TinyGFXPrint	KEYWORD1
 TinyGFXFontRef	KEYWORD1
 TinyGFXFontOps	KEYWORD1
@@ -184,7 +185,9 @@ endTransaction	KEYWORD2
 bufferY0	KEYWORD2
 bufferRows	KEYWORD2
 clearLine	KEYWORD2
+clearToEndOfLine	KEYWORD2
 setInverted	KEYWORD2
+setCursorPixel	KEYWORD2
 setFlip	KEYWORD2
 render	KEYWORD2
 writeFillRect	KEYWORD2

@@ -214,6 +214,7 @@ RAM が足りないときは、1,024 バイトのバッファを持たずに 8 �
 （[GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md#5-モノクロ-oled-の-ram-を減らす)）。
 表示するのが文字だけなら、バッファもフォントの用意も要らない `TinyGFXText` がいちばん小さく済みます
 （[GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md#文字だけを出す-tinygfxtext)、サンプルは [OledText](../examples/OledText)）。
+大きい文字が要るなら、高さ 2 倍の `TinyGFXText16` もあります（サンプルは [OledText16](../examples/OledText16)）。
 
 ### パネルのクラス名を 1 回だけ書く
 

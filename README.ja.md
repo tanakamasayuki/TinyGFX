@@ -45,7 +45,7 @@ void loop() {}
 - 画像: RGB565 の配列、1bpp のアイコン、変換ツールで作った圧縮画像（透過あり）
 - ちらつき対策: 画面を帯に分けて描く `TinyGFXTileCanvas`
 - オフスクリーン描画: RAM バッファに描いてから貼る `TinyGFXMemoryTarget`
-- 文字だけのモード: モノクロ OLED に、バッファもフォントの用意もなしで文字を出す `TinyGFXText`（5x8 フォントと特殊記号を内蔵。CH32V003 で約 +1.5 KB）
+- 文字だけのモード: モノクロ OLED に、バッファもフォントの用意もなしで文字を出す `TinyGFXText`（5x8 フォントと特殊記号を内蔵。CH32V003 で約 +1.5 KB）。高さ 2 倍の 7x16 の `TinyGFXText16` もあり、混ぜて使える
 
 **フォントデータは同梱していません。** 使う文字だけを
 [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs) で作って

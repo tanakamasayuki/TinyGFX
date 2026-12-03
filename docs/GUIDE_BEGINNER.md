@@ -215,6 +215,7 @@ If you are short of RAM, you can also skip the 1,024-byte buffer and draw 8 rows
 ([GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#5-monochrome-oleds-with-less-ram)).
 If all you show is text, `TinyGFXText` is the smallest option: no buffer and no font to prepare
 ([GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tinygfxtext); example: [OledText](../examples/OledText)).
+For bigger characters there is `TinyGFXText16`, twice the height (example: [OledText16](../examples/OledText16)).
 
 ### Writing the panel class name only once
 

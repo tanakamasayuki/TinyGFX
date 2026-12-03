@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+- (EN) Added `TinyGFXText16` (`TinyGFX/Text16.h`): `TinyGFXText` at twice the height, with a built-in 7x14 font (from X11 misc-fixed, CC0) in a 7x16 cell - 18 characters x 4 lines on a 128x64. Rows count 8 pixels in both, so the two can share a panel (big digits, small labels); `setCursorPixel()` and `getCursorX()` / `getCursorY()` line them up. Its range is `TINYGFX_TEXT16_FIRST` / `TINYGFX_TEXT16_LAST`; `TINYGFX_TEXT_SYMBOLS` covers both fonts. About +2.5 KB flash for all of ASCII, +1.3 KB for digits only, on a CH32V003. `TinyGFXText` is unchanged in size. New example: `OledText16`.
+- (JA) `TinyGFXText16`（`TinyGFX/Text16.h`）を追加。`TinyGFXText` の高さを 2 倍にしたもので、7x14 のフォント（X11 misc-fixed 由来、CC0）を 7x16 のセルで内蔵する。128x64 なら 18 文字 × 4 行。行はどちらも 8 ピクセル単位で数えるので、同じパネルに混ぜられる（大きな数字と小さなラベル）。位置合わせ用に `setCursorPixel()` と `getCursorX()` / `getCursorY()` を追加。範囲は `TINYGFX_TEXT16_FIRST` / `TINYGFX_TEXT16_LAST` で別に決め、`TINYGFX_TEXT_SYMBOLS` は両方に効く。CH32V003 でフラッシュ約 +2.5 KB（ASCII 全部）、数字だけなら約 +1.3 KB。`TinyGFXText` の大きさは変わらない。サンプル `OledText16` を追加。
 
 ## 0.3.0
 - (EN) `TinyGFXText`: the characters of one `print` go out in one bus transaction, and the I2C buses join consecutive data writes into full transmissions (as they already did for commands) - about a fifth less traffic for text. Added `clearToEndOfLine()`. `TGFX_SYM_*` (the special symbols) are now defined only with `TINYGFX_TEXT_SYMBOLS 1`, so using one without it stops the build with a message saying what to add, instead of drawing nothing. With `TINYGFX_TEXT_FIRST` above 0x20, a space still draws as five blank columns.

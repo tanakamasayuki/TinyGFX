@@ -200,7 +200,7 @@ void setup() {
 | Position | `setCursor(column, row)`. Columns are 5 pixels, rows 8 pixels (one panel page) |
 | Drawing | Overwrites the background. `setInverted(true)` for dark-on-lit |
 | Also | `clear()` / `clearLine(row)` / `clearToEndOfLine()` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
-| Not available | Shapes, images, other fonts, scaling, Japanese (UTF-8 is not decoded) |
+| Not available | Shapes, images, other fonts, scaling, Japanese (UTF-8 is not decoded). For bigger characters, `TinyGFXText16` below |
 
 `print` works like `Serial.print`. `'\n'` moves to the start of the next row, and a character that
 would run off the right edge goes to the next row. Codes the font does not have draw nothing. On I2C,
@@ -220,7 +220,7 @@ text.clearToEndOfLine();   // clear what the old value left behind
 **Special symbols** (°, →, ✓, a battery and so on - things ASCII does not have) are an extra block at
 0x80-0x9F with `TGFX_SYM_*` names. Without `TINYGFX_TEXT_SYMBOLS` set to 1, using one stops the build
 with a message that names the line to add: `TGFX_SYM_DEG is a special symbol: add #define
-TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>`. The names are string literals, so keep
+TINYGFX_TEXT_SYMBOLS 1 before including TinyGFX/Text.h or Text16.h`. The names are string literals, so keep
 them **separate from the surrounding text**, as in `"23" TGFX_SYM_DEG "C"` (written together as
 `"\x80C"`, it would be read as the single code 0x80C).
 
@@ -255,6 +255,59 @@ Size (CH32V003, added on top of a sketch that only uses `Wire`):
 | The same screen with `TinyGFX` and a one-page band | about +4.0 KB | +240 B |
 
 The font data is 475 B for all of ASCII, 55 B for digits and `:` only, and the special symbols add 160 B.
+
+### Big text with TinyGFXText16
+
+`TinyGFXText16` (`TinyGFX/Text16.h`) is `TinyGFXText` at twice the height. It has a 7x14 font (from X11
+misc-fixed, CC0) built in, in a 7x16 cell: 18 characters x 4 lines on a 128x64. The height is fixed at
+16, which keeps it smaller than something that handles any height. It is used just like
+`TinyGFXText`; only the include and the class name differ.
+
+**Rows are counted in 8 pixels, as in `TinyGFXText`.** A line takes two of them: `setCursor(0, 2)`
+draws on rows 2 and 3. Because the two count the same way, they can share a panel, with small units or
+labels next to big digits.
+
+```cpp
+#define TINYGFX_TEXT16_FIRST '-'   // big characters: - . / 0-9 : only
+#define TINYGFX_TEXT16_LAST  ':'
+#define TINYGFX_TEXT_SYMBOLS 1     // the special symbols, for both fonts
+#include <TinyGFX.h>
+#include <TinyGFX/BusI2C.h>
+#include <TinyGFX/panels/SSD1306_128x64.h>
+#include <TinyGFX/Text.h>
+#include <TinyGFX/Text16.h>
+
+TinyGFXBusI2C bus(Wire, 0x3C);
+TinyGFXText<TINYGFX_PANEL> small(bus);
+TinyGFXText16<TINYGFX_PANEL> big(bus);
+
+void setup() {
+  Wire.begin();
+  small.begin();                              // only one of the two initialises
+  small.setCursor(0, 0);
+  small.print("Temperature");
+  big.setCursor(0, 2);                        // rows 2 and 3
+  big.print("23.5");
+  small.setCursorPixel(big.getCursorX(), 3);  // right after the digits, lower half
+  small.print(TGFX_SYM_DEG "C");
+}
+```
+
+- Call `begin()` on one of them only. The other works without it.
+- Call `setFlip(true)` on **both**. Either one turns the panel, but each keeps its own idea of where the glass is.
+- The range is `TINYGFX_TEXT16_FIRST` / `TINYGFX_TEXT16_LAST`, set apart from `TinyGFXText`'s: all of ASCII small and digits only big, for example.
+- The special symbols have the same codes (0x80-0x9F) and the same `TGFX_SYM_*` names, and the one `TINYGFX_TEXT_SYMBOLS` puts them in both fonts.
+- Each character is positioned twice, once per row, so the same text takes more bus traffic than with `TinyGFXText`.
+
+Size (CH32V003, added on top of a sketch that only uses `Wire`; RAM +40 B, or +56 B for the two mixed):
+
+| | Flash |
+| --- | ---: |
+| `TinyGFXText16` (all of ASCII) | about +2.5 KB |
+| `TinyGFXText16` (`'0'`-`':'` only) | about +1.3 KB |
+| `TinyGFXText` (all of ASCII and the special symbols) mixed with `TinyGFXText16` (`'-'`-`':'`) | about +3.0 KB |
+
+The font data is 1330 B for all of ASCII, 196 B for `'-'`-`':'`, and the special symbols add 448 B.
 
 ## 6. Drawing off screen
 

@@ -1,17 +1,22 @@
-// TinyGFXText with the built-in font cut down to '0'..':' at compile time.
-// The table must hold exactly those glyphs, in order, and anything else must
-// draw nothing.
+// TinyGFXText and TinyGFXText16 with the built-in fonts cut down to '0'..':'
+// at compile time. The tables must hold exactly those glyphs, in order, and
+// anything else must draw nothing. The two ranges are set apart: the big one
+// keeps '-' and '.' too.
 #define TINYGFX_TEXT_FIRST '0'
 #define TINYGFX_TEXT_LAST ':'
+#define TINYGFX_TEXT16_FIRST '-'
+#define TINYGFX_TEXT16_LAST ':'
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/Text.h>
+#include <TinyGFX/Text16.h>
 #include <tgfx_test.h>
 #include <Wire.h>
 
 TinyGFXBusI2C bus(Wire, 0x3C);
 TinyGFXText<TinyGFXPanelSSD1306_128x64> text(bus);
+TinyGFXText16<TinyGFXPanelSSD1306_128x64> big(bus);
 
 static uint8_t sent[64];
 static uint32_t n = 0;
@@ -58,6 +63,23 @@ void setup() {
   for (int i = 0; i < 5; ++i) notBlank += sent[i] != 0;
   tgfxReport("space_sent", (long)n);
   tgfxReport("space_not_blank", notBlank);
+
+  // --- TinyGFXText16: its own range, '-'..':' -------------------------------
+  tgfxReport("big_table_bytes", (long)sizeof(tinygfxTextFont7x14));
+  big.setCursor(0, 4);
+  n = 0;
+  big.print("-.0:");
+  tgfxReport("big_inside_sent", (long)n);
+  n = 0;
+  big.print("A;");
+  tgfxReport("big_outside_sent", (long)n);
+  n = 0;
+  for (int i = 0; i < 14; ++i) sent[i] = 0xAA;
+  big.print(" ");
+  notBlank = 0;
+  for (int i = 0; i < 14; ++i) notBlank += sent[i] != 0;
+  tgfxReport("big_space_sent", (long)n);
+  tgfxReport("big_space_not_blank", notBlank);
 
   tgfxTestDone();
 }

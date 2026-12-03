@@ -232,10 +232,12 @@ lcd.println(123);
 | | |
 | --- | --- |
 | `TinyGFXText<パネル>(TinyGFXBus& bus)` | パネルは型で渡す（`TinyGFXText<TINYGFX_PANEL>` など） |
-| `begin()` | パネルを初期化して全部消す |
+| `begin()` | パネルを初期化して全部消す。1 つのパネルに 2 つ置くなら片方だけで呼ぶ |
 | `clear()` / `clearLine(uint8_t row)` | 全部／1 行を消す。カーソルはその先頭へ |
 | `clearToEndOfLine()` | カーソルから行末までを消す。カーソルは動かない。反転中なら点灯で埋める |
 | `setCursor(uint8_t col, uint8_t row)` | 文字単位の列（5 px）と行（8 px） |
+| `setCursorPixel(uint8_t x, uint8_t row)` | ピクセル単位の列と行（8 px） |
+| `getCursorX()` / `getCursorY()` | 次の文字のピクセル列と行 |
 | `setInverted(bool)` | 反転表示 |
 | `setFlip(bool)` | 上下逆さ（パネルのコマンドで回す）。画面を消す |
 | `setContrast(uint8_t)` | 明るさ |
@@ -245,7 +247,24 @@ lcd.println(123);
 | マクロ | 既定 | |
 | --- | --- | --- |
 | `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | 載せる ASCII の範囲（英数字と記号）。空白は範囲の外でも描ける |
-| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 で特殊記号 32 字（0x80〜0x9F、`TGFX_SYM_*`）を載せる |
+| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 で特殊記号 32 字（0x80〜0x9F、`TGFX_SYM_*`）を載せる。`TinyGFXText16` と共通 |
+
+### `TinyGFXText16<Panel>`（`TinyGFX/Text16.h`）
+
+`TinyGFXText` の高さを 2 倍にしたもの。7x14 のフォントを 7x16 のセルで内蔵し、128x64 なら 18 文字 × 4 行。
+メンバは `TinyGFXText` と同じで、違うのは次の点だけ。
+使い方は [GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md#大きい文字-tinygfxtext16)。
+
+| | |
+| --- | --- |
+| `setCursor(uint8_t col, uint8_t row)` | 列は 7 px 単位。行は `TinyGFXText` と同じ 8 px 単位で、1 行が 2 行ぶんを使う |
+| `clearLine(row)` / `clearToEndOfLine()` | 2 行ぶんを消す |
+| `'\n'` | 2 行下の先頭へ |
+| `kRows` | 8 px 単位の行数（128x64 なら 8）。1 行の始まりに使えるのは `kRows - 2` まで |
+
+| マクロ | 既定 | |
+| --- | --- | --- |
+| `TINYGFX_TEXT16_FIRST` / `TINYGFX_TEXT16_LAST` | `0x20` / `0x7E` | 載せる ASCII の範囲。`TinyGFXText` の範囲とは別 |
 
 ### `TinyGFXMemoryTarget`（`TinyGFX/MemoryTarget.h`）
 

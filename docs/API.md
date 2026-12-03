@@ -234,10 +234,12 @@ not use `TinyGFX`. See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tiny
 | | |
 | --- | --- |
 | `TinyGFXText<Panel>(TinyGFXBus& bus)` | The panel is given as a type (`TinyGFXText<TINYGFX_PANEL>` and so on) |
-| `begin()` | Initialises the panel and clears it |
+| `begin()` | Initialises the panel and clears it. With two on one panel, call it on one only |
 | `clear()` / `clearLine(uint8_t row)` | Clears everything / one row. The cursor goes to its start |
 | `clearToEndOfLine()` | Clears from the cursor to the end of the row. The cursor stays. Fills lit while inverted |
 | `setCursor(uint8_t col, uint8_t row)` | Column (5 px) and row (8 px), in characters |
+| `setCursorPixel(uint8_t x, uint8_t row)` | Column in pixels, row (8 px) |
+| `getCursorX()` / `getCursorY()` | The pixel column and the row of the next character |
 | `setInverted(bool)` | Dark-on-lit text |
 | `setFlip(bool)` | Upside down (the panel turns it). Clears the screen |
 | `setContrast(uint8_t)` | Brightness |
@@ -247,7 +249,24 @@ not use `TinyGFX`. See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tiny
 | Macro | Default | |
 | --- | --- | --- |
 | `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | The ASCII range compiled in (letters, digits, punctuation). A space draws even outside it |
-| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 compiles in the 32 special symbols (0x80-0x9F, `TGFX_SYM_*`) |
+| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 compiles in the 32 special symbols (0x80-0x9F, `TGFX_SYM_*`). Shared with `TinyGFXText16` |
+
+### `TinyGFXText16<Panel>` (`TinyGFX/Text16.h`)
+
+`TinyGFXText` at twice the height: a 7x14 font built in, in a 7x16 cell; 18 characters x 4 lines on a
+128x64. The members are those of `TinyGFXText`; only the following differ.
+See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#big-text-with-tinygfxtext16).
+
+| | |
+| --- | --- |
+| `setCursor(uint8_t col, uint8_t row)` | Columns of 7 px. Rows of 8 px, as in `TinyGFXText`; a line takes two |
+| `clearLine(row)` / `clearToEndOfLine()` | Clear both rows of the line |
+| `'\n'` | Goes down two rows, to the start |
+| `kRows` | Rows of 8 px (8 on a 128x64). A line can start at up to `kRows - 2` |
+
+| Macro | Default | |
+| --- | --- | --- |
+| `TINYGFX_TEXT16_FIRST` / `TINYGFX_TEXT16_LAST` | `0x20` / `0x7E` | The ASCII range compiled in. Separate from `TinyGFXText`'s |
 
 ### `TinyGFXMemoryTarget` (`TinyGFX/MemoryTarget.h`)
 
