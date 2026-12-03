@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+
+## 0.3.0
 - (EN) `TinyGFXText`: the characters of one `print` go out in one bus transaction, and the I2C buses join consecutive data writes into full transmissions (as they already did for commands) - about a fifth less traffic for text. Added `clearToEndOfLine()`. `TGFX_SYM_*` (the special symbols) are now defined only with `TINYGFX_TEXT_SYMBOLS 1`, so using one without it stops the build with a message saying what to add, instead of drawing nothing. With `TINYGFX_TEXT_FIRST` above 0x20, a space still draws as five blank columns.
 - (JA) `TinyGFXText`: 1 回の `print` の文字を 1 つのバスのトランザクションで送り、I2C のバスは続くデータの書き込みを（コマンドと同じく）1 回の送信につなげるようにした。文字の転送量が約 2 割減る。`clearToEndOfLine()` を追加。特殊記号の `TGFX_SYM_*` は `TINYGFX_TEXT_SYMBOLS 1` のときだけ定義するようにし、設定せずに使うと、黙って何も出ないのではなく、足すべき 1 行を示すメッセージでコンパイルが止まる。`TINYGFX_TEXT_FIRST` が 0x20 より大きくても、空白は 5 列の空きとして描く。
 
