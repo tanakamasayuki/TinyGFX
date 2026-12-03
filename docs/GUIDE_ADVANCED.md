@@ -218,8 +218,9 @@ text.clearToEndOfLine();   // clear what the old value left behind
 **ASCII punctuation** (`!` `.` `:` `-` `%` and so on) is part of the ASCII range, so you just write it.
 
 **Special symbols** (°, →, ✓, a battery and so on - things ASCII does not have) are an extra block at
-0x80-0x9F with `TGFX_SYM_*` names. Without `TINYGFX_TEXT_SYMBOLS` set to 1, the `TGFX_SYM_*` names are
-not defined and using one is a compile error. The names are string literals, so keep
+0x80-0x9F with `TGFX_SYM_*` names. Without `TINYGFX_TEXT_SYMBOLS` set to 1, using one stops the build
+with a message that names the line to add: `TGFX_SYM_DEG is a special symbol: add #define
+TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>`. The names are string literals, so keep
 them **separate from the surrounding text**, as in `"23" TGFX_SYM_DEG "C"` (written together as
 `"\x80C"`, it would be read as the single code 0x80C).
 

@@ -220,11 +220,16 @@ def render():
     o("")
     o("// The special symbols, as string literals. Keep each one a literal of its own:")
     o('// "23" TGFX_SYM_DEG "C" works; "\\x80C" would read as the code 0x80C.')
-    o("// Defined only when the special symbols are compiled in, so that using one without")
-    o("// TINYGFX_TEXT_SYMBOLS is a compile error rather than a blank on the screen.")
+    o("// Without TINYGFX_TEXT_SYMBOLS each name stops the build with a message")
+    o("// saying what to add (#pragma GCC error - GCC and clang both honour it),")
+    o("// rather than drawing nothing, or failing as an unexplained syntax error.")
     o("#if TINYGFX_TEXT_SYMBOLS")
     for i, (name, desc, _) in enumerate(SYMBOLS):
         o(f'#define TGFX_SYM_{name} "\\x{0x80 + i:02X}"   // {desc}')
+    o("#else")
+    for name, _, _ in SYMBOLS:
+        o(f'#define TGFX_SYM_{name} _Pragma("GCC error \\"TGFX_SYM_{name} is a special symbol: '
+          f'add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>\\"") ""')
     o("#endif")
     o("")
     o("static const uint8_t tinygfxTextFont5x8[] TINYGFX_FONT_PROGMEM = {")

@@ -213,7 +213,9 @@ text.clearToEndOfLine();   // 前の値の残りを消す
 **ASCII の記号**（`!` `.` `:` `-` `%` など）は ASCII の範囲に入っているので、普通に書けば出ます。
 
 **特殊記号**（° → ✓ 電池など、ASCII に無いもの）は 0x80〜0x9F に追加で入っていて、`TGFX_SYM_*` の名前で
-書けます。`TINYGFX_TEXT_SYMBOLS` を 1 にしていないと `TGFX_SYM_*` は定義されず、コンパイルエラーになります。名前は文字列リテラルなので、
+書けます。`TINYGFX_TEXT_SYMBOLS` を 1 にしていないと、使ったところでコンパイルが止まり、
+「`TGFX_SYM_DEG is a special symbol: add #define TINYGFX_TEXT_SYMBOLS 1 before #include <TinyGFX/Text.h>`」
+のように、足すべき 1 行が表示されます。名前は文字列リテラルなので、
 `"23" TGFX_SYM_DEG "C"` のように**ほかの文字列と分けて**書きます（`"\x80C"` と続けて書くと
 0x80C という 1 つの文字コードとして読まれます）。
 
