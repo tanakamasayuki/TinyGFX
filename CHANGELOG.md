@@ -1,8 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
-- (EN) `TinyGFXText`: the characters of one `print` go out in one bus transaction, and the I2C buses join consecutive data writes into full transmissions (as they already did for commands) - about a fifth less traffic for text. Added `clearToEndOfLine()`. `TGFX_SYM_*` are now defined only with `TINYGFX_TEXT_SYMBOLS 1`, so using one without it is a compile error instead of a blank.
-- (JA) `TinyGFXText`: 1 回の `print` の文字を 1 つのバスのトランザクションで送り、I2C のバスは続くデータの書き込みを（コマンドと同じく）1 回の送信につなげるようにした。文字の転送量が約 2 割減る。`clearToEndOfLine()` を追加。`TGFX_SYM_*` は `TINYGFX_TEXT_SYMBOLS 1` のときだけ定義するようにし、設定せずに使うと黙って出ないのではなくコンパイルエラーになる。
+- (EN) `TinyGFXText`: the characters of one `print` go out in one bus transaction, and the I2C buses join consecutive data writes into full transmissions (as they already did for commands) - about a fifth less traffic for text. Added `clearToEndOfLine()`. `TGFX_SYM_*` (the special symbols) are now defined only with `TINYGFX_TEXT_SYMBOLS 1`, so using one without it is a compile error instead of a blank. With `TINYGFX_TEXT_FIRST` above 0x20, a space still draws as five blank columns.
+- (JA) `TinyGFXText`: 1 回の `print` の文字を 1 つのバスのトランザクションで送り、I2C のバスは続くデータの書き込みを（コマンドと同じく）1 回の送信につなげるようにした。文字の転送量が約 2 割減る。`clearToEndOfLine()` を追加。特殊記号の `TGFX_SYM_*` は `TINYGFX_TEXT_SYMBOLS 1` のときだけ定義するようにし、設定せずに使うと黙って出ないのではなくコンパイルエラーになる。`TINYGFX_TEXT_FIRST` が 0x20 より大きくても、空白は 5 列の空きとして描く。
 
 ## 0.2.0
 - (EN) Added `TinyGFXText` (`TinyGFX/Text.h`): text only on an SSD1306 / SH1106, with no framebuffer and no font to prepare. A 5x8 font is built in (from X11 misc-fixed, CC0), stored the way the panel takes it, with ASCII and 32 symbols at 0x80-0x9F (`TGFX_SYM_*`); `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` / `TINYGFX_TEXT_SYMBOLS` choose what is compiled in. About +1.5 KB flash and +40 B RAM on a CH32V003. New example: `OledText`.

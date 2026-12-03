@@ -4,7 +4,7 @@
 // CH32V003: no framebuffer, no TinyGFX object, no font to make. Characters go
 // straight from flash to the controller's memory.
 //
-//   #define TINYGFX_TEXT_SYMBOLS 1   // for TGFX_SYM_*; without it they are not defined
+//   #define TINYGFX_TEXT_SYMBOLS 1   // special symbols, TGFX_SYM_*; without it they are not defined
 //   #include <TinyGFX.h>
 //   #include <TinyGFX/BusI2C.h>
 //   #include <TinyGFX/panels/SH1106_128x64.h>
@@ -19,10 +19,13 @@
 //   text.print("23.5" TGFX_SYM_DEG "C");
 //
 // What it gives up, on purpose - the ordinary TinyGFX drawing does all of it:
-//   - one font, 5x8, built in (TextFont5x8.h): ASCII and 32 symbols
+//   - one font, 5x8, built in (TextFont5x8.h): ASCII (letters, digits,
+//     punctuation) and 32 special symbols
 //   - lines on 8-pixel rows (a panel page); characters 5 pixels apart
 //   - characters overwrite what was there; no shapes, no images
-//   - no UTF-8: bytes are characters. The symbols live at 0x80-0x9F
+//   - no UTF-8: bytes are characters. The special symbols live at 0x80-0x9F
+//   - TINYGFX_TEXT_FIRST / LAST cut the ASCII range; a space draws even when
+//     the range leaves it out
 //
 // Why it is small: the font is stored the way the panel takes it - one byte a
 // column, eight pixels tall - so a character is "set the position, send five
@@ -146,11 +149,22 @@ class TinyGFXText : public Print {
       return;
     }
     const uint8_t* g = glyph(c);
+#if TINYGFX_TEXT_FIRST > 0x20
+    // The range was cut above the space, but a space is still a space: five
+    // columns of background. Spacing numbers apart should not need 0x20..
+    // in the table.
+    if (g == nullptr && c != ' ') return;
+#else
     if (g == nullptr) return;
+#endif
     if (_x + 5 > Panel::kWidth) setCursor(0, (uint8_t)(_row + 1));
     if (_row >= kRows) return;
     uint8_t cols[5];
+#if TINYGFX_TEXT_FIRST > 0x20
+    for (uint8_t i = 0; i < 5; ++i) cols[i] = (uint8_t)((g ? tinygfx_rd8(g + i) : 0) ^ _invert);
+#else
     for (uint8_t i = 0; i < 5; ++i) cols[i] = (uint8_t)(tinygfx_rd8(g + i) ^ _invert);
+#endif
     if (!_synced) {
       Panel::setPosition(*_bus, _row, column(_x));
       _synced = true;
@@ -160,7 +174,7 @@ class TinyGFXText : public Print {
   }
 
   /// The glyph's five bytes, or nullptr. Two ranges, so two subtractions: the
-  /// ASCII part that was compiled in, then the symbols after it.
+  /// ASCII part that was compiled in, then the special symbols after it.
   static const uint8_t* glyph(uint8_t c) {
     if (c >= TINYGFX_TEXT_FIRST && c <= TINYGFX_TEXT_LAST) {
       return &tinygfxTextFont5x8[(uint16_t)(c - TINYGFX_TEXT_FIRST) * 5];

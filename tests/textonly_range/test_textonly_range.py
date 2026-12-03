@@ -16,3 +16,5 @@ def test_textonly_range(dut):
     assert r["zero_sent"] == 5 and r["zero_bad"] == 0, "'0' is not the zero glyph"
     assert r["colon_sent"] == 5, "':' (the last code) is not there"
     assert r["outside_sent"] == 0, "a code outside the range drew something"
+    assert r["space_sent"] == 5 and r["space_not_blank"] == 0, (
+        "with the range cut above 0x20, a space must still draw five blank columns")

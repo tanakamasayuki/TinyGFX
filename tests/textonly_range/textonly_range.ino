@@ -50,6 +50,15 @@ void setup() {
   text.print("A/;");
   tgfxReport("outside_sent", (long)n);
 
+  // The space is below the range, yet it still draws: five blank columns
+  n = 0;
+  for (int i = 0; i < 5; ++i) sent[i] = 0xAA;
+  text.print(" ");
+  long notBlank = 0;
+  for (int i = 0; i < 5; ++i) notBlank += sent[i] != 0;
+  tgfxReport("space_sent", (long)n);
+  tgfxReport("space_not_blank", notBlank);
+
   tgfxTestDone();
 }
 

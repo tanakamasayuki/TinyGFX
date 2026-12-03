@@ -177,7 +177,7 @@ font to prepare. It sends characters one at a time straight to an SSD1306 / SH11
 deliberately limited entry point for small MCUs such as the CH32V003.
 
 ```cpp
-#define TINYGFX_TEXT_SYMBOLS 1           // if you want the symbols (0 B when not)
+#define TINYGFX_TEXT_SYMBOLS 1           // if you want the special symbols (0 B when not)
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
@@ -196,7 +196,7 @@ void setup() {
 
 | | |
 | --- | --- |
-| Font | One built-in 5x8 font (from X11 misc-fixed, CC0): 95 ASCII characters and 32 symbols |
+| Font | One built-in 5x8 font (from X11 misc-fixed, CC0): the 95 ASCII characters (letters, digits and punctuation) and 32 special symbols |
 | Position | `setCursor(column, row)`. Columns are 5 pixels, rows 8 pixels (one panel page) |
 | Drawing | Overwrites the background. `setInverted(true)` for dark-on-lit |
 | Also | `clear()` / `clearLine(row)` / `clearToEndOfLine()` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
@@ -215,12 +215,15 @@ text.print(count);
 text.clearToEndOfLine();   // clear what the old value left behind
 ```
 
-**Symbols** live at 0x80-0x9F and have `TGFX_SYM_*` names. Without `TINYGFX_TEXT_SYMBOLS` set to 1,
-the `TGFX_SYM_*` names are not defined and using one is a compile error. The names are string literals, so keep
+**ASCII punctuation** (`!` `.` `:` `-` `%` and so on) is part of the ASCII range, so you just write it.
+
+**Special symbols** (°, →, ✓, a battery and so on - things ASCII does not have) are an extra block at
+0x80-0x9F with `TGFX_SYM_*` names. Without `TINYGFX_TEXT_SYMBOLS` set to 1, the `TGFX_SYM_*` names are
+not defined and using one is a compile error. The names are string literals, so keep
 them **separate from the surrounding text**, as in `"23" TGFX_SYM_DEG "C"` (written together as
 `"\x80C"`, it would be read as the single code 0x80C).
 
-| Name | Symbol | Name | Symbol |
+| Name | Special symbol | Name | Special symbol |
 | --- | --- | --- | --- |
 | `DEG` | ° | `UP` / `DOWN` / `LEFT` / `RIGHT` | ↑ ↓ ← → |
 | `PLUSMINUS` | ± | `TRI_UP` / `TRI_DOWN` / `TRI_LEFT` / `TRI_RIGHT` | ▲ ▼ ◀ ▶ |
@@ -230,13 +233,18 @@ them **separate from the surrounding text**, as in `"23" TGFX_SYM_DEG "C"` (writ
 | `LE` / `GE` / `NE` | ≤ ≥ ≠ | `BATTERY_EMPTY` / `_HALF` / `_FULL` | battery (empty, half, full) |
 | `SQRT` / `INFINITY` / `MIDDOT` | √ ∞ · | `SIGNAL_LOW` / `SIGNAL_FULL` | signal (one bar, three bars) |
 
-**To compile in only the characters you use**, set the range before the include. Characters outside
-it are dropped, data and all.
+**To compile in only the characters you use**, set the ASCII range before the include. Characters
+outside it are dropped, data and all. There is one range, so choose its ends to take in the punctuation
+you use too.
 
 ```cpp
-#define TINYGFX_TEXT_FIRST '0'   // default ' ' (0x20)
+#define TINYGFX_TEXT_FIRST '+'   // default ' ' (0x20)
 #define TINYGFX_TEXT_LAST  ':'   // default '~' (0x7E)
+// -> + , - . / 0-9 : - 16 characters (80 B), just right for numbers
 ```
+
+**A space always draws, whatever the range.** When the range leaves out 0x20, a space still fills five
+columns with the background and moves on.
 
 Size (CH32V003, added on top of a sketch that only uses `Wire`):
 
@@ -245,7 +253,7 @@ Size (CH32V003, added on top of a sketch that only uses `Wire`):
 | `TinyGFXText` (all of ASCII) | about +1.5 KB | +40 B |
 | The same screen with `TinyGFX` and a one-page band | about +4.0 KB | +240 B |
 
-The font data is 475 B for all of ASCII, 55 B for digits and `:` only, and the symbols add 160 B.
+The font data is 475 B for all of ASCII, 55 B for digits and `:` only, and the special symbols add 160 B.
 
 ## 6. Drawing off screen
 

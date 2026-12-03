@@ -246,8 +246,8 @@ not use `TinyGFX`. See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tiny
 
 | Macro | Default | |
 | --- | --- | --- |
-| `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | The ASCII range compiled in |
-| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 compiles in the 32 symbols (0x80-0x9F, `TGFX_SYM_*`) |
+| `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | The ASCII range compiled in (letters, digits, punctuation). A space draws even outside it |
+| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 compiles in the 32 special symbols (0x80-0x9F, `TGFX_SYM_*`) |
 
 ### `TinyGFXMemoryTarget` (`TinyGFX/MemoryTarget.h`)
 

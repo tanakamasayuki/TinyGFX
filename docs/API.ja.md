@@ -244,8 +244,8 @@ lcd.println(123);
 
 | マクロ | 既定 | |
 | --- | --- | --- |
-| `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | 載せる ASCII の範囲 |
-| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 で記号 32 字（0x80〜0x9F、`TGFX_SYM_*`）を載せる |
+| `TINYGFX_TEXT_FIRST` / `TINYGFX_TEXT_LAST` | `0x20` / `0x7E` | 載せる ASCII の範囲（英数字と記号）。空白は範囲の外でも描ける |
+| `TINYGFX_TEXT_SYMBOLS` | 0 | 1 で特殊記号 32 字（0x80〜0x9F、`TGFX_SYM_*`）を載せる |
 
 ### `TinyGFXMemoryTarget`（`TinyGFX/MemoryTarget.h`）
 

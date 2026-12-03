@@ -162,8 +162,8 @@ it, regenerate, and commit once the tests pass.
 ### TinyGFXText's built-in font
 
 `src/TinyGFX/TextFont5x8.h` is written by `tools/gen_text_font.py` from the X11 misc-fixed 5x8 BDF
-(public domain), which it fetches into `tools/cache/` on first use. The symbol assignments and the
-drawings of the symbols the source lacks (check, battery, signal) live in the generator. The output
+(public domain), which it fetches into `tools/cache/` on first use. The special-symbol assignments and
+the drawings of the special symbols the source lacks (check, battery, signal) live in the generator. The output
 is CC0-1.0.
 
 ```sh

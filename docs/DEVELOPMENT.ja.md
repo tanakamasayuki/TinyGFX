@@ -159,8 +159,8 @@ gfx-image-tool の版は `regen_images.py` の `TOOL_VERSION` で固定してい
 ### TinyGFXText の内蔵フォント
 
 `src/TinyGFX/TextFont5x8.h` は `tools/gen_text_font.py` が、X11 misc-fixed 5x8（パブリックドメイン）の
-BDF から作ります。BDF は初回に `tools/cache/` へ取ってきます。記号の割り当てと、元のフォントに無い
-記号（✓・電池・電波）の絵は生成器の中にあります。生成物は CC0-1.0 です。
+BDF から作ります。BDF は初回に `tools/cache/` へ取ってきます。特殊記号の割り当てと、元のフォントに無い
+特殊記号（✓・電池・電波）の絵は生成器の中にあります。生成物は CC0-1.0 です。
 
 ```sh
 python3 tools/gen_text_font.py           # 書き直す
