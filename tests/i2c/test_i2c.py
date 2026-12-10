@@ -80,12 +80,14 @@ def test_i2c(dut):
     #
     # Text from TinyGFXText is on the panel, not in the buffer: the pages
     # outside the range must not be sent. It needs a one-page buffer; with a
-    # whole-screen buffer or a 2-page band it must send nothing at all.
+    # whole-screen buffer or a 2-page band it must send nothing and return false.
     for case, pages in [("band1", 5), ("whole", 0), ("band2", 0), ("clamped", 2),
                         ("negative", 2)]:
         assert r[f"range_{case}_wrong"] == 0, (
             f"render over a page range ({case}): {r[f'range_{case}_wrong']} bytes "
-            "wrong - a page outside the range was sent, or one inside was not")
+            "wrong - a page outside the range was sent, one inside was not, or the "
+            "return value was wrong (100000 or more: true without a one-page buffer, "
+            "or false with one)")
         assert r[f"range_{case}_bytes"] == PAGE_BYTES * pages, (
             f"render over a page range ({case}) sent {r[f'range_{case}_bytes']} bytes "
             f"(should be {PAGE_BYTES * pages})")

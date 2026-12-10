@@ -300,7 +300,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | --- | --- |
 | `display()` | 変わったページをパネルに送る。呼ぶまで画面は変わらない |
 | `render(gfx, draw)` | 帯ごとに消す → `draw(gfx)` → 送る、をくり返して 1 画面描く。`draw` はラムダか関数 |
-| `render(gfx, draw, firstPage, pageCount)` | 同じことを `firstPage` から `pageCount` ページ（8 行単位）だけ。範囲の外は送らないので、`TinyGFXText` の文字が残る。1 ページのバッファ専用（ほかのバッファでは何もしない） |
+| `render(gfx, draw, firstPage, pageCount)` | 同じことを `firstPage` から `pageCount` ページ（8 行単位）だけ。範囲の外は送らないので、`TinyGFXText` の文字が残る。1 ページのバッファ専用（ほかのバッファでは何もせず `false` を返す）。画面全体のバッファなら、描いて `display()` で足りる |
 | `clearBuffer(bool on = false)` | バッファを消す |
 | `setBandPage(int16_t page)` | 帯で描くとき、バッファがどのページを表すか |
 | `pushVBitmap(x, y, w, h, const uint8_t* data)` | 縦詰め 1bpp をバッファへそのまま写す。できなければ `false` |

@@ -270,14 +270,15 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   /// without a range costs exactly what it did.
   ///
   /// **Only with a one-page buffer** (bufferPages 1); with any other it draws
-  /// and sends nothing. That is what keeps it as small as the loop a sketch
-  /// would write: one page drawn, one page sent, so nothing can spill past the
-  /// range and there is no dirty range to cut back. A range past the bottom
-  /// stops at the last page, and a negative first page starts at 0.
+  /// and sends nothing and returns false. That is what keeps it as small as
+  /// the loop a sketch would write: one page drawn, one page sent, so nothing
+  /// can spill past the range and there is no dirty range to cut back. A range
+  /// past the bottom stops at the last page, and a negative first page starts
+  /// at 0. The bool costs nothing when the caller ignores it.
   template <class Panel, class G, class F>
-  static void renderPageRange(Panel& panel, G& gfx, F& draw, int16_t first, int16_t count) {
+  static bool renderPageRange(Panel& panel, G& gfx, F& draw, int16_t first, int16_t count) {
     TinyGFXDriverPaged& self = panel;
-    if (self._bandPages != 1) return;
+    if (self._bandPages != 1) return false;
     const int16_t end = (int16_t)(first + count);
     if (first < 0) first = 0;
     for (int16_t p = first; p < end && p < self._pages; ++p) {
@@ -286,6 +287,7 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
       draw(gfx);
       panel.display();
     }
+    return true;
   }
 
   /// `buffer` normally holds the whole screen: w * h / 8 bytes.

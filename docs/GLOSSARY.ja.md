@@ -149,6 +149,6 @@ TinyGFX の文書とコードで使う言葉の意味です。コードのクラ
 | **描画（コア）** | `TinyGFX` クラス。仮想関数を持たない |
 | **帯描画** | `TinyGFXTileCanvas`。画面を横帯に分け、小さな RAM バッファに 1 帯ずつ描いて送る。ちらつき対策 |
 | **値札** | ある API を使うと増えるフラッシュのバイト数。基準機での実測 |
-| **基準機** | CH32V003（フラッシュ 16KB / RAM 2KB）。大きさを判断するときの基準。コアは ch32-riscv-ug の ArduinoCore-CH32RV（`ch32-riscv-ug:ch32rv:CH32V003`） |
+| **基準機** | CH32V003（フラッシュ 16KB / RAM 2KB）。大きさを判断するときの基準。コアは ch32-riscv-ug の ArduinoCore-CH32RV（`ch32-riscv-ug:ch32rv:CH32V003`、メニューは既定のまま） |
 | **CellFont** | TinyGFX が主に使うフォント形式。仕様は LGFXFontToolJs にある |
 | **読み手（デコーダ）** | フォントや画像のデータを読んで描くコード。形式ごとに 1 つ |

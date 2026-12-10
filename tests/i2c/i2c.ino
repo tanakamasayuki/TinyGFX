@@ -103,9 +103,9 @@ static long rangeCase(TinyGFXDriverSSD1306& p, TinyGFX& g, int16_t first, int16_
   const uint8_t kText = 0xA5;
   for (int i = 0; i < W * H / 8; ++i) model[i] = kText;
   dataBytes = 0;
-  p.render(g, [](TinyGFX& gg) { gg.fillScreen(TFT_WHITE); }, first, count);
+  const bool ok = p.render(g, [](TinyGFX& gg) { gg.fillScreen(TFT_WHITE); }, first, count);
   *sent = (long)dataBytes;
-  long wrong = 0;
+  long wrong = (ok == drawn) ? 0 : 100000;   // the return value says whether it ran
   for (int pg = 0; pg < H / 8; ++pg) {
     const uint8_t want = (drawn && pg >= first && pg < first + count) ? 0xFF : kText;
     for (int x = 0; x < W; ++x) {

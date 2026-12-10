@@ -96,15 +96,17 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   /// The same, over `pageCount` pages (8 rows each) from `firstPage` only. The
   /// pages outside are not touched, so text written there with TinyGFXText
   /// stays. **Needs a one-page buffer** (bufferPages 1), whatever the range;
-  /// with any other buffer it does nothing:
+  /// with any other buffer it does nothing and returns false. A whole-screen
+  /// buffer has no need of it: draw, then display() sends only the pages that
+  /// changed.
   ///
-  ///   panel.render(lcd, drawGraph, 3, 5);   // pages 3-7; rows 0-2 keep their text
+  ///   panel.render(lcd, [](TinyGFX& g) { drawGraph(g); }, 3, 5);   // pages 3-7
   ///
   /// Pages count in the panel's own memory: at rotation 0, page p is rows
   /// 8p to 8p + 7.
   template <class G, class F>
-  void render(G& gfx, F draw, int16_t firstPage, int16_t pageCount) {
-    renderPageRange(*this, gfx, draw, firstPage, pageCount);
+  bool render(G& gfx, F draw, int16_t firstPage, int16_t pageCount) {
+    return renderPageRange(*this, gfx, draw, firstPage, pageCount);
   }
 
   // Deliberately not virtual - not worth charging everyone for
