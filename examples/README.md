@@ -11,6 +11,7 @@
 | [OledI2C](OledI2C) | An I2C monochrome OLED (SSD1306) | +4.0 KB / +1.1 KB |
 | [OledText](OledText) | Text only on a monochrome OLED. No buffer, font built in (`TinyGFXText`) | +1.8 KB / +40 B |
 | [OledText16](OledText16) | Big digits and small labels on one screen (`TinyGFXText16` with `TinyGFXText`) | +3.1 KB / +56 B |
+| [OledTextGraph](OledTextGraph) | Text above (`TinyGFXText`), a graph below (`TinyGFX` with a 5-page band) | +4.3 KB / +0.9 KB |
 | [M5StackBasic](M5StackBasic) | M5Stack Core / BASIC only. Try it with no wiring | — |
 
 Features you don't use are not put in flash, so the cost differs from example to example.
