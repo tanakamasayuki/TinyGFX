@@ -76,6 +76,20 @@ def test_i2c(dut):
     assert r["fillrect_fastpath_diff"] == 0, (
         f"the fillRect fast path differs by {r['fillrect_fastpath_diff']} bytes")
 
+    # --- render over a page range leaves the other pages alone ---------------
+    #
+    # Text from TinyGFXText is on the panel, not in the buffer: the pages
+    # outside the range must not be sent. A 2-page band over 3 pages and a
+    # whole-screen buffer can both draw outside the range; neither may send it.
+    for case, pages in [("band1", 5), ("whole", 5), ("band2", 3), ("clamped", 2),
+                        ("negative", 2)]:
+        assert r[f"range_{case}_wrong"] == 0, (
+            f"render over a page range ({case}): {r[f'range_{case}_wrong']} bytes "
+            "wrong - a page outside the range was sent, or one inside was not")
+        assert r[f"range_{case}_bytes"] == PAGE_BYTES * pages, (
+            f"render over a page range ({case}) sent {r[f'range_{case}_bytes']} bytes "
+            f"(should be {PAGE_BYTES * pages})")
+
     # --- the multiplex ratio must follow the height (P1 of the 2026-08-29
     # review) -----------------------------------------------------------------
     #

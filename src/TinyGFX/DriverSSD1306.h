@@ -81,8 +81,8 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   void display();
 
   /// Draw a whole frame and push it: `draw(gfx)` is called once per band (once
-  /// with a whole-screen buffer), in whole-screen coordinates, with the clip
-  /// set to the band. The loop of setBandPage / clearBuffer / setClipRect /
+  /// with a whole-screen buffer), in whole-screen coordinates; whatever falls
+  /// outside the band is dropped. The loop of setBandPage / clearBuffer /
   /// display() a sketch would otherwise write.
   ///
   ///   panel.render(lcd, [&](TinyGFX& g) { g.drawString("Hello", 0, 0); });
@@ -92,6 +92,19 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   /// and call display() yourself.
   template <class G, class F>
   void render(G& gfx, F draw) { renderBands(*this, gfx, draw); }
+
+  /// The same, over `pageCount` pages (8 rows each) from `firstPage` only. The
+  /// pages outside are not touched, so text written there with TinyGFXText
+  /// stays. A one-page buffer is enough, whatever the range:
+  ///
+  ///   panel.render(lcd, drawGraph, 3, 5);   // pages 3-7; rows 0-2 keep their text
+  ///
+  /// Pages count in the panel's own memory: at rotation 0, page p is rows
+  /// 8p to 8p + 7.
+  template <class G, class F>
+  void render(G& gfx, F draw, int16_t firstPage, int16_t pageCount) {
+    renderPageRange(*this, gfx, draw, firstPage, pageCount);
+  }
 
   // Deliberately not virtual - not worth charging everyone for
   void invertDisplay(bool invert) { cmd(invert ? 0xA7 : 0xA6); }

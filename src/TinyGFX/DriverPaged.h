@@ -246,12 +246,12 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
 
  protected:
   /// The loop behind render() in SSD1306 / SH1106: once per band, point the
-  /// buffer at it, clear it, clip `gfx` to it, call `draw(gfx)`, push it. With
-  /// a whole-screen buffer that is one round. A template, so a sketch that
-  /// never calls render() pays nothing for it.
+  /// buffer at it, clear it, call `draw(gfx)`, push it. With a whole-screen
+  /// buffer that is one round. A template, so a sketch that never calls
+  /// render() pays nothing for it.
   ///
-  /// The sketch's own clip rectangle is kept: each band is clipped to the
-  /// overlap of the two, and the sketch's is put back at the end.
+  /// `gfx`'s clip rectangle is left alone: there is no need to clip to the
+  /// band, because the panel itself drops whatever falls outside it.
   template <class Panel, class G, class F>
   static void renderBands(Panel& panel, G& gfx, F& draw) {
     TinyGFXDriverPaged& self = panel;
@@ -260,6 +260,34 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
       self.setBandPage(p);
       self.clearBuffer();
       draw(gfx);
+      panel.display();
+    }
+  }
+
+  /// renderBands(), over pages [first, first + count) of the screen only.
+  /// Nothing outside them is sent, so what is there stays - text from
+  /// TinyGFXText, say. Separate from renderBands() so that render() without
+  /// a range costs exactly what it did.
+  ///
+  /// A band that runs past the range (a 2-page band over 3 pages), or a
+  /// whole-screen buffer, can be drawn into outside it; the dirty range is cut
+  /// back to the range before each push, so none of that is sent.
+  template <class Panel, class G, class F>
+  static void renderPageRange(Panel& panel, G& gfx, F& draw, int16_t first, int16_t count) {
+    TinyGFXDriverPaged& self = panel;
+    int16_t end = (int16_t)(first + count);
+    if (end > self._pages) end = self._pages;
+    if (first < 0) first = 0;
+    const int16_t step = (self._bandPages != 0) ? self._bandPages : self._pages;
+    for (int16_t p = first; p < end; p = (int16_t)(p + step)) {
+      self.setBandPage(p);
+      self.clearBuffer();
+      draw(gfx);
+      // Dirty pages are in buffer space; the band starts at p, a whole-screen
+      // buffer at 0.
+      const int16_t base = (self._bandPages != 0) ? p : 0;
+      if (self._dirtyLo < first - base) self._dirtyLo = (int16_t)(first - base);
+      if (self._dirtyHi > end - 1 - base) self._dirtyHi = (int16_t)(end - 1 - base);
       panel.display();
     }
   }

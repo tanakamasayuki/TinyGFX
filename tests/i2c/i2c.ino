@@ -94,6 +94,25 @@ static void monoScene(TinyGFX& g) {
   g.drawString("12345", 70, 4);
 }
 
+/// One case of render(gfx, draw, first, count): returns how many bytes of the
+/// model are wrong, and puts what was sent in *sent. Pages that end up past
+/// the bottom are left out of the range, as render() does.
+static long rangeCase(TinyGFXDriverSSD1306& p, TinyGFX& g, int16_t first, int16_t count, long* sent) {
+  const uint8_t kText = 0xA5;
+  for (int i = 0; i < W * H / 8; ++i) model[i] = kText;
+  dataBytes = 0;
+  p.render(g, [](TinyGFX& gg) { gg.fillScreen(TFT_WHITE); }, first, count);
+  *sent = (long)dataBytes;
+  long wrong = 0;
+  for (int pg = 0; pg < H / 8; ++pg) {
+    const uint8_t want = (pg >= first && pg < first + count) ? 0xFF : kText;
+    for (int x = 0; x < W; ++x) {
+      if (model[pg * W + x] != want) ++wrong;
+    }
+  }
+  return wrong;
+}
+
 static uint16_t image[W * H];
 static void shot(const char* name) {
   for (int y = 0; y < H; ++y) {
@@ -231,6 +250,32 @@ void setup() {
       if (whole[i] != model[i]) ++diff;
     }
     tgfxReport("banded_diff", diff);
+  }
+
+  // --- render over a page range leaves the other pages alone ---------------
+  //
+  // Text from TinyGFXText lives on the panel, not in the buffer, so the pages
+  // outside the range must not be sent at all. The model is filled with a
+  // pattern first; everything in the range must come back lit, everything
+  // outside must still hold the pattern. A 2-page band over 3 pages runs a
+  // page past the range, and a whole-screen buffer covers all of it - neither
+  // may leak.
+  {
+    static uint8_t band2Buf[W * 2];
+    TinyGFXDriverSSD1306 band2Panel(bus, band2Buf, W, H, 2);
+    TinyGFX band2Lcd(band2Panel);
+    band2Lcd.resetClipRect();   // what begin() would do, without sending the init again
+    long sent = 0;
+    tgfxReport("range_band1_wrong", rangeCase(bandPanel, bandLcd, 3, 5, &sent));
+    tgfxReport("range_band1_bytes", sent);
+    tgfxReport("range_whole_wrong", rangeCase(panel, lcd, 3, 5, &sent));
+    tgfxReport("range_whole_bytes", sent);
+    tgfxReport("range_band2_wrong", rangeCase(band2Panel, band2Lcd, 0, 3, &sent));
+    tgfxReport("range_band2_bytes", sent);
+    tgfxReport("range_clamped_wrong", rangeCase(bandPanel, bandLcd, 6, 5, &sent));
+    tgfxReport("range_clamped_bytes", sent);
+    tgfxReport("range_negative_wrong", rangeCase(bandPanel, bandLcd, -1, 3, &sent));
+    tgfxReport("range_negative_bytes", sent);
   }
 
   // --- the multiplex ratio must follow the height ---------------------------
