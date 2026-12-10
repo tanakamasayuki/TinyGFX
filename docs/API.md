@@ -302,7 +302,7 @@ To use a driver directly: `TinyGFXDriverST7789(bus, w, h, rst)` and so on.
 | --- | --- |
 | `display()` | Sends changed pages to the panel. The screen doesn't change until you call it |
 | `render(gfx, draw)` | Draws a whole screen by repeating clear → `draw(gfx)` → send for each band. `draw` is a lambda or a function |
-| `render(gfx, draw, firstPage, pageCount)` | The same over `pageCount` pages (8 rows each) from `firstPage` only. Nothing outside is sent, so `TinyGFXText` text stays. A one-page buffer is enough |
+| `render(gfx, draw, firstPage, pageCount)` | The same over `pageCount` pages (8 rows each) from `firstPage` only. Nothing outside is sent, so `TinyGFXText` text stays. One-page buffer only (does nothing with any other) |
 | `clearBuffer(bool on = false)` | Clears the buffer |
 | `setBandPage(int16_t page)` | When drawing in bands, which page the buffer represents |
 | `pushVBitmap(x, y, w, h, const uint8_t* data)` | Copies vertically packed 1bpp data straight into the buffer. Returns `false` if it can't |

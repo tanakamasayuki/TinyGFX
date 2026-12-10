@@ -106,7 +106,8 @@ class TinyGFXDriverSH1106 : public TinyGFXDriverPaged {
 
   /// The same, over `pageCount` pages (8 rows each) from `firstPage` only. The
   /// pages outside are not touched, so text written there with TinyGFXText
-  /// stays. A one-page buffer is enough, whatever the range:
+  /// stays. **Needs a one-page buffer** (bufferPages 1), whatever the range;
+  /// with any other buffer it does nothing:
   ///
   ///   panel.render(lcd, drawGraph, 3, 5);   // pages 3-7; rows 0-2 keep their text
   ///

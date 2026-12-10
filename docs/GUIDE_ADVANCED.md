@@ -316,7 +316,7 @@ The panel is written a page at a time, full width, so text and shapes cannot sha
 does not help: the whole page is overwritten when it is sent).
 
 Draw the graph with `render` and **a range of pages**. It draws and sends those pages one at a time and sends nothing outside them,
-so the text rows stay. One page of buffer (128 B) is enough, whatever the range.
+so the text rows stay. **Give it a one-page buffer (128 B)**, whatever the range; with any other buffer it draws nothing.
 
 ```cpp
 static const int16_t GRAPH_PAGE = 3;    // pages 3-7 the graph, rows 0-2 text
@@ -340,7 +340,7 @@ panel.render(lcd, [](TinyGFX& g) { drawGraph(g); }, GRAPH_PAGE, GRAPH_PAGES);
 ```
 
 - Do not use `panel.render(lcd, draw)` without a range: it walks every page of the screen and clears the text rows too.
-- Wrapping the function in a lambda is smaller than passing its name (about 40 B on a CH32V003).
+- Wrapping the function in a lambda is smaller than passing its name (about 70 B on a CH32V003).
 - Keep rotation 0. For upside down use `text.setFlip(true)` (the panel turns it, so it applies to both).
 - The whole sketch: [OledTextGraph](../examples/OledTextGraph).
 

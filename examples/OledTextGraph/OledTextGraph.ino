@@ -11,8 +11,8 @@
 //   pages 3-7  graph   render() over those pages, a page at a time
 //
 // render(gfx, draw, firstPage, pageCount) draws and sends only its pages, so
-// the text rows are never touched. One page of buffer (128 B) is enough
-// whatever the range. Plain render(gfx, draw) would walk every page of the
+// the text rows are never touched. It needs a one-page buffer (128 B),
+// whatever the range; with any other it draws nothing. Plain render(gfx, draw) would walk every page of the
 // screen and clear the text too.
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
@@ -102,7 +102,7 @@ void loop() {
   text.clearToEndOfLine();
 
   // Pages 3-7 only. A lambda rather than the bare function name lets the
-  // compiler inline the drawing (about 40 B smaller on a CH32V003).
+  // compiler inline the drawing (about 70 B smaller on a CH32V003).
   panel.render(lcd, [](TinyGFX& g) { drawGraph(g); }, GRAPH_PAGE, GRAPH_PAGES);
   delay(200);
 }

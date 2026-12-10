@@ -264,30 +264,26 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
     }
   }
 
-  /// renderBands(), over pages [first, first + count) of the screen only.
-  /// Nothing outside them is sent, so what is there stays - text from
-  /// TinyGFXText, say. Separate from renderBands() so that render() without
-  /// a range costs exactly what it did.
+  /// renderBands(), over pages [first, first + count) of the screen only, a
+  /// page at a time. Nothing outside them is sent, so what is there stays -
+  /// text from TinyGFXText, say. Separate from renderBands() so that render()
+  /// without a range costs exactly what it did.
   ///
-  /// A band that runs past the range (a 2-page band over 3 pages), or a
-  /// whole-screen buffer, can be drawn into outside it; the dirty range is cut
-  /// back to the range before each push, so none of that is sent.
+  /// **Only with a one-page buffer** (bufferPages 1); with any other it draws
+  /// and sends nothing. That is what keeps it as small as the loop a sketch
+  /// would write: one page drawn, one page sent, so nothing can spill past the
+  /// range and there is no dirty range to cut back. A range past the bottom
+  /// stops at the last page, and a negative first page starts at 0.
   template <class Panel, class G, class F>
   static void renderPageRange(Panel& panel, G& gfx, F& draw, int16_t first, int16_t count) {
     TinyGFXDriverPaged& self = panel;
-    int16_t end = (int16_t)(first + count);
-    if (end > self._pages) end = self._pages;
+    if (self._bandPages != 1) return;
+    const int16_t end = (int16_t)(first + count);
     if (first < 0) first = 0;
-    const int16_t step = (self._bandPages != 0) ? self._bandPages : self._pages;
-    for (int16_t p = first; p < end; p = (int16_t)(p + step)) {
+    for (int16_t p = first; p < end && p < self._pages; ++p) {
       self.setBandPage(p);
       self.clearBuffer();
       draw(gfx);
-      // Dirty pages are in buffer space; the band starts at p, a whole-screen
-      // buffer at 0.
-      const int16_t base = (self._bandPages != 0) ? p : 0;
-      if (self._dirtyLo < first - base) self._dirtyLo = (int16_t)(first - base);
-      if (self._dirtyHi > end - 1 - base) self._dirtyHi = (int16_t)(end - 1 - base);
       panel.display();
     }
   }
