@@ -45,8 +45,9 @@
 // it takes to clear and push a 128x64 frame - the I2C transfer is the bigger
 // half and this does not touch it.
 //
-// Set to 0 to get the flash back: 428 bytes on a CH32V003, 596 on AVR
-// (measured 2026-08-29). Drawing then goes back to one bit at a time.
+// Set to 0 to get the flash back: 192 bytes on a CH32V003 (measured
+// 2026-12-10), 596 on AVR (measured 2026-08-29). Drawing then goes back to
+// one bit at a time.
 #ifndef TINYGFX_MONO_FAST_FILL
 #define TINYGFX_MONO_FAST_FILL 1
 #endif

@@ -122,7 +122,7 @@ void loop() {
 - You can pass a function pointer instead of a lambda: `canvas.render(fn, &ctx)`
   (`void fn(TinyGFX&, void*)`). The size is the same.
 
-It costs about +950 bytes of flash, plus RAM for the band buffer.
+It costs about +1,050 bytes of flash, plus RAM for the band buffer.
 
 ## 5. Monochrome OLEDs with less RAM
 
@@ -152,7 +152,7 @@ The picture is the same either way. What differs is RAM and the amount transferr
 
 | | Full-screen buffer | One-page buffer |
 | --- | --- | --- |
-| RAM (CH32V003, with text) | 1,616 B (79%) | **720 B (35%)** |
+| RAM (CH32V003, with text) | 1,272 B (62%) | **376 B (18%)** |
 | Transfer when redrawing everything | 1,024 B | 1,024 B |
 | Transfer when changing part of the screen | **Only changed pages** (128 B for one page) | Always 1,024 B |
 
@@ -247,12 +247,12 @@ you use too.
 **A space always draws, whatever the range.** When the range leaves out 0x20, a space still fills five
 columns with the background and moves on.
 
-Size (CH32V003, added on top of a sketch that only uses `Wire`):
+Size (CH32V003, added on top of a sketch that only sends something over `Wire`):
 
 | | Flash | RAM |
 | --- | ---: | ---: |
 | `TinyGFXText` (all of ASCII) | about +1.5 KB | +40 B |
-| The same screen with `TinyGFX` and a one-page band | about +4.0 KB | +240 B |
+| The same screen with `TinyGFX` and a one-page band | about +3.2 KB | +224 B |
 
 The font data is 475 B for all of ASCII, 55 B for digits and `:` only, and the special symbols add 160 B.
 
@@ -299,13 +299,13 @@ void setup() {
 - The special symbols have the same codes (0x80-0x9F) and the same `TGFX_SYM_*` names, and the one `TINYGFX_TEXT_SYMBOLS` puts them in both fonts.
 - Each character is positioned twice, once per row, so the same text takes more bus traffic than with `TinyGFXText`.
 
-Size (CH32V003, added on top of a sketch that only uses `Wire`; RAM +40 B, or +56 B for the two mixed):
+Size (CH32V003, added on top of a sketch that only sends something over `Wire`; RAM +40 B, or +56 B for the two mixed):
 
 | | Flash |
 | --- | ---: |
-| `TinyGFXText16` (all of ASCII) | about +2.5 KB |
-| `TinyGFXText16` (`'0'`-`':'` only) | about +1.3 KB |
-| `TinyGFXText` (all of ASCII and the special symbols) mixed with `TinyGFXText16` (`'-'`-`':'`) | about +3.0 KB |
+| `TinyGFXText16` (all of ASCII) | about +2.4 KB |
+| `TinyGFXText16` (`'0'`-`':'` only) | about +1.2 KB |
+| `TinyGFXText` (all of ASCII and the special symbols) mixed with `TinyGFXText16` (`'-'`-`':'`) | about +2.8 KB |
 
 The font data is 1330 B for all of ASCII, 196 B for `'-'`-`':'`, and the special symbols add 448 B.
 
@@ -377,8 +377,8 @@ whole-screen flicker, band rendering (§4) needs less RAM.
 need. The cost of each API is listed in [API.md](API.md). Worth remembering:
 
 - `drawRoundRect` (outline) is larger than `fillRoundRect` (filled): 868 B vs 612 B.
-- Drawing even one character costs about 1.2KB. Further text functions add very little after that.
-- `print(float)` doesn't fit on a CH32V003 (floating-point formatting alone is about 8KB).
+- Drawing even one character costs about 1KB. Further text functions add very little after that.
+- `print(float)` costs about +0.8KB on top of text (`print(long)` about +0.45KB). Converting decimals to an integer and drawing that is smaller.
   Convert to an integer and print `v / 100` and `v % 100`.
 - Indexing the image list (`images_file_refs[n]`) with a runtime variable pulls in every image
   ([IMAGES.md](IMAGES.md)).
@@ -390,14 +390,14 @@ option. If you define nothing, the defaults apply.
 
 | Macro | Default | When changed | Saving on CH32V003 |
 | --- | --- | --- | ---: |
-| `TINYGFX_FONT_UTF8` | 1 | 0: strings are read as one byte per character (Latin-1) | −148 B (−292 B if you also use `TinyGFXPrint`) |
-| `TINYGFX_FONT_BG` | 1 | 0: the background in `setTextColor(fg, bg)` has no effect | −104 B |
-| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` and above have no effect | −100 B |
-| `TINYGFX_FONT_CHAIN` | 1 | 0: only the first font in a chain is searched | −8 B |
+| `TINYGFX_FONT_UTF8` | 1 | 0: strings are read as one byte per character (Latin-1) | −176 B (−328 B if you also use `TinyGFXPrint`) |
+| `TINYGFX_FONT_BG` | 1 | 0: the background in `setTextColor(fg, bg)` has no effect | −112 B |
+| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` and above have no effect | −144 B |
+| `TINYGFX_FONT_CHAIN` | 1 | 0: only the first font in a chain is searched | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: fonts with gaps in their characters (sparse index) can't be drawn | Depends on font |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width fonts can't be drawn | Depends on font |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −408 B |
-| `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +164 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −192 B |
+| `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` fills use bulk writes (§8) | Speed only |
 
 Only set `TINYGFX_FONT_SPARSE` or `TINYGFX_FONT_RECORDS` to 0 when you know none of your fonts

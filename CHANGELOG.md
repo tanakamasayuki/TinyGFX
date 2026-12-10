@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- (EN) The reference board's core is now ch32-riscv-ug's ArduinoCore-CH32RV (`ch32-riscv-ug:ch32rv:CH32V003`, 0.34.0) instead of ch32-riscv-arduino 1.4.0: the examples' `ch32v003` profile, the tests and CI. Every CH32V003 figure in the docs is measured again on it (an empty sketch is 812 B instead of 5,892 B; everything, shapes to images, is +5.1 KB / +80 B instead of +6.7 KB / +72 B). On this core `print(float)` fits (+784 B over text) and `HardwareSPI` builds, so both are now documented and built instead of recorded as failing. `OledTextGraph` uses `random()` again.
+- (JA) 基準機のコアを ch32-riscv-arduino 1.4.0 から ch32-riscv-ug の ArduinoCore-CH32RV（`ch32-riscv-ug:ch32rv:CH32V003`、0.34.0）に変えた。examples の `ch32v003` プロファイル、テスト、CI が対象。ドキュメントの CH32V003 の数字はすべてこのコアで測り直した（空のスケッチは 5,892 B → 812 B、図形から画像まで全部で +6.7 KB / +72 B → +5.1 KB / +80 B）。このコアでは `print(float)` が載り（文字の上に +784 B）、`HardwareSPI` もビルドできるので、失敗の記録をやめてドキュメントとビルドの対象にした。`OledTextGraph` は `random()` に戻した。
 - (EN) New example `OledTextGraph`: text above with `TinyGFXText`, a graph below with `TinyGFX`, split by page; the buffer is a band over the graph's pages only, so drawing cannot reach the text. `GUIDE_ADVANCED` explains how.
 - (JA) サンプル `OledTextGraph` を追加。上に `TinyGFXText` の文字、下に `TinyGFX` のグラフを、ページ単位で分けて出す。バッファはグラフのページだけの帯なので、描画が文字に届かない。やり方は `GUIDE_ADVANCED` に追記。
 

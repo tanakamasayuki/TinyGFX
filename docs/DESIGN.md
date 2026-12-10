@@ -18,15 +18,15 @@ and that the cost of each feature is predictable.
   an empty sketch**. The library's size on its own is not measured.
 - No optimization or configuration switch goes in without being measured.
 
-Results (CH32V003, increase over an empty sketch of 5,892 B):
+Results (CH32V003, increase over an empty sketch of 812 B):
 
 | What you use | Flash | RAM |
 | --- | ---: | ---: |
-| Bus + panel + `fillScreen` | +1,792 | +72 |
-| + all shapes | +4,840 | +72 |
-| + text | +6,100 | +72 |
-| + `pushImage` | +6,688 | +72 |
-| + tiled drawing (240 wide × 1 row) | +7,632 | +628 |
+| Bus + panel + `fillScreen` | +1,432 | +52 |
+| + all shapes | +3,256 | +56 |
+| + text | +4,504 | +80 |
+| + `pushImage` | +5,136 | +80 |
+| + tiled drawing (240 wide × 1 row) | +6,192 | +632 |
 
 ## 2. What you don't use isn't linked
 
@@ -64,7 +64,7 @@ their measured cost published.
 | Feature | Where it lives | Why |
 | --- | --- | --- |
 | `print` / `println` | `TinyGFX/Print.h` | Inheriting `Print` costs a vtable even if unused |
-| Wrapping at the right edge | `TINYGFX_TEXT_WRAP=1` | Wrapping needs the width before drawing, adding +164 B to every print |
+| Wrapping at the right edge | `TINYGFX_TEXT_WRAP=1` | Wrapping needs the width before drawing, adding +160 B to every print |
 | Tiled drawing | `TinyGFX/TileCanvas.h` | |
 | Each image format | Only the decoders for formats you use are linked | |
 
@@ -197,7 +197,7 @@ The contract between generator and renderers is kept in one place, and TinyGFX i
 
 The Arduino IDE saves sketches as UTF-8, so `"25°C"` is 5 bytes as soon as you type it. Reading one
 byte as one character turns the degree sign into two characters. So strings are read as UTF-8 by
-default (+164 B; `TINYGFX_FONT_UTF8=0` brings the size back to what it was before).
+default (+176 B; `TINYGFX_FONT_UTF8=0` brings the size back to what it was before).
 
 ### `y` is the top of the line
 

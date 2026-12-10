@@ -10,49 +10,49 @@ TinyGFX の公開 API と、それぞれを使うと増えるフラッシュの�
 **呼ばなかった API は 1 バイトも載りません。** ヘッダだけのライブラリで、描画のクラスに
 仮想関数が無いので、呼ばれなかった関数はコンパイラが消します。
 
-CH32V003（`-Os`）で、バス・パネル・`fillRect` まで載った状態（7,772 B）からの増分です。
+CH32V003（`-Os`）で、バス・パネル・`fillRect` まで載った状態（2,228 B）からの増分です。
 
 | API | 増分（B） | |
 | --- | ---: | --- |
-| `fillScreen` / `clear` | 48 | `fillRect` の別名 |
-| `drawPixel` | 56 | 1x1 の `fillRect` |
-| `drawFastHLine` / `drawFastVLine` | 60 | |
-| `setRotation` | 72 | パネルの設定を変えるだけ |
-| `setClipRect` / `resetClipRect` | 152 | |
-| `drawRect` | 284 | |
-| `drawBitmap`（1bpp） | 284 | |
-| `fillCircle` | 388 | |
-| `pushImage` | 392 | |
-| `drawLine` | 436 | |
-| `drawCircle` | 472 | |
-| `drawTriangle` | 520 | |
-| `pushImage`（透過色あり） | 608 | |
-| `fillRoundRect` | 612 | |
-| `fillTriangle` | 832 | |
-| `drawRoundRect` | 868 | 角を 4 つ別々に描くので、塗りより大きい |
-| 文字（`drawChar` / `drawString` / `textWidth`） | 1,192〜1,296 | UTF-8 の読み取り 164 B を含む |
-| `TinyGFXPrint` の `print(long)` | +404 | 文字の上に |
-| `print(float)` | **載らない** | 下記 |
+| `setRotation` | 32 | パネルの設定を変えるだけ |
+| `setClipRect` / `resetClipRect` | 80 | |
+| `drawPixel` | 96 | 1x1 の `fillRect` |
+| `drawFastHLine` / `drawFastVLine` | 96 | |
+| `fillScreen` / `clear` | 112 | `fillRect` の別名 |
+| `drawRect` | 112 | |
+| `drawLine` | 192 | |
+| `drawBitmap`（1bpp） | 256 | |
+| `pushImage` | 280 | |
+| `fillCircle` | 288 | |
+| `drawCircle` | 288 | |
+| `fillTriangle` | 288 | |
+| `fillRoundRect` | 320 | |
+| `drawRoundRect` | 368 | 角を 4 つ別々に描くので、塗りより大きい |
+| `drawTriangle` | 496 | |
+| `pushImage`（透過色あり） | 504 | |
+| 文字（`drawChar` / `drawString` / `textWidth`） | 992〜1,472 | UTF-8 の読み取り 176 B を含む |
+| `TinyGFXPrint` の `print(long)` | +448 | 文字の上に |
+| `print(float)` | +784 | 文字の上に。下記 |
 
 **足し算にはなりません。** どれも `fillRect` の上に作られていて、互いにコードを共有します。
-`drawCircle` と `fillCircle` の両方を使っても 472 + 388 にはならず、`drawString` は
-`drawChar` の +92 B で済みます。
+`drawCircle` と `fillCircle` の両方を使っても 288 + 288 にはならず、`drawString` は
+`drawChar` の +256 B で済みます。
 
-**`print(float)` は CH32V003 のフラッシュに収まりません**（2,724 B 溢れます）。浮動小数点の
-書式化だけで約 8KB あるためです。AVR や ESP32 では載ります。小数を出すなら、整数に直して
-`v / 100` と `v % 100` を描くほうがどのボードでも小さく済みます。
+**`print(float)` は文字の上に +784 B です**（`print(long)` は +448 B）。小数を出すなら、整数に直して
+`v / 100` と `v % 100` を描くほうが小さく済みます。
 
 全部入りの大きさ（空のスケッチからの増分、CH32V003）:
 
 | 使うもの | フラッシュ | RAM |
 | --- | ---: | ---: |
-| バス + パネル + `fillScreen` | +1,792 | +72 |
-| + 矩形・点・水平垂直線 | +1,952 | +72 |
-| + 全部の図形 | +4,840 | +72 |
-| + 文字 | +6,100 | +72 |
-| + `pushImage` | +6,688 | +72 |
-| + 帯描画（幅 240 × 1 行） | +7,632 | +628 |
-| 文字 + `print`（小数なし） | +6,504 | +88 |
+| バス + パネル + `fillScreen` | +1,432 | +52 |
+| + 矩形・点・水平垂直線 | +1,576 | +52 |
+| + 全部の図形 | +3,256 | +56 |
+| + 文字 | +4,504 | +80 |
+| + `pushImage` | +5,136 | +80 |
+| + 帯描画（幅 240 × 1 行） | +6,192 | +632 |
+| 文字 + `print`（小数なし） | +5,080 | +96 |
+| 文字 + `print`（小数あり） | +5,512 | +96 |
 
 ## 約束ごと
 
@@ -206,7 +206,7 @@ lcd.println(123);
 | --- | --- |
 | `print` / `println` | Arduino の `Print` と同じ。`'\n'` で次の行の左端（`setCursor` の x）へ |
 | `setTextSize(float)` | 四捨五入して整数倍にする |
-| `setTextWrap(bool)` / `getTextWrap()` | `TINYGFX_TEXT_WRAP=1` のときだけ。右端で折り返す（+164 B） |
+| `setTextWrap(bool)` / `getTextWrap()` | `TINYGFX_TEXT_WRAP=1` のときだけ。右端で折り返す（+160 B） |
 
 `printf` は、ボードのコアの `Print` が持っていれば使えます。
 
@@ -338,14 +338,14 @@ RAM の RGB565 バッファをパネルとして見せます。
 
 | マクロ | 既定 | 変えると | CH32V003 での差 |
 | --- | --- | --- | ---: |
-| `TINYGFX_FONT_UTF8` | 1 | 0: 文字列を 1 バイト 1 文字（Latin-1）で読む | −148 B（`TinyGFXPrint` も使うと −292 B） |
-| `TINYGFX_FONT_BG` | 1 | 0: `setTextColor` の背景色が効かない | −104 B |
-| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` 以上が効かない | −100 B |
-| `TINYGFX_FONT_CHAIN` | 1 | 0: 連鎖したフォントの 2 本目以降を探さない | −8 B |
+| `TINYGFX_FONT_UTF8` | 1 | 0: 文字列を 1 バイト 1 文字（Latin-1）で読む | −176 B（`TinyGFXPrint` も使うと −328 B） |
+| `TINYGFX_FONT_BG` | 1 | 0: `setTextColor` の背景色が効かない | −112 B |
+| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` 以上が効かない | −144 B |
+| `TINYGFX_FONT_CHAIN` | 1 | 0: 連鎖したフォントの 2 本目以降を探さない | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: 疎索引の CellFont が描けない | フォント次第 |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: 可変幅の CellFont が描けない | フォント次第 |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −408 B |
-| `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +164 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −192 B |
+| `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B） | 速さのみ |
 | `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | モノクロの初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
@@ -359,7 +359,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 
 | 無いもの | 代わりに |
 | --- | --- |
-| `print(float)` / `drawFloat` | 整数に直して描く。`TinyGFXPrint` の `print(float)` は AVR / ESP32 なら使える |
+| `drawFloat` | 整数に直して描く。`TinyGFXPrint` の `print(float)` も使える（CH32V003 で文字の上に +784 B） |
 | `drawJpg` / `drawPng` / `drawBmp` | 変換ツールで `drawImage` 用に変換する |
 | 回転・拡大して貼る（`pushImageRotateZoom`） | — |
 | `drawArc` / `drawEllipse` / `drawBezier` | — |

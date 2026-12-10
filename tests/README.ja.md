@@ -109,5 +109,4 @@ tests/
 `-s` を付けて増分を眺めるのが正しい使い方。予算は
 [../docs/DEVELOPMENT.ja.md](../docs/DEVELOPMENT.ja.md#サイズの予算) にある。
 
-`test_float_does_not_fit_on_the_reference_board` は「`println(float)` が CH32V003 に
-**載らない**こと」を記録するテスト。載るようになったら skip して、値を採り直せと言う。
+p1（`print(long)`）と p2（`print(float)`）は予算の外で、値札として数値だけを出す。

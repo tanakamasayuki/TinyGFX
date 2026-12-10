@@ -4,17 +4,18 @@
 
 | 例 | 内容 | CH32V003 での増分（フラッシュ / RAM） |
 | --- | --- | --- |
-| [HelloWorld](HelloWorld) | 矩形と文字。最初に見るならこれ | +3.3 KB / +76 B |
-| [Shapes](Shapes) | 図形を一通りとクリップ | +5.0 KB / +76 B |
-| [FlickerFree](FlickerFree) | 帯描画でちらつきを消す | +3.3 KB / +612 B |
-| [HardwareSPI](HardwareSPI) | ハードウェア SPI を使う版 | （SPI ライブラリの無いコアでは使えない） |
-| [OledI2C](OledI2C) | I2C のモノクロ OLED（SSD1306） | +4.0 KB / +1.1 KB |
-| [OledText](OledText) | モノクロ OLED に文字だけ。バッファなし・フォント内蔵（`TinyGFXText`） | +1.8 KB / +40 B |
-| [OledText16](OledText16) | 大きな数字と小さなラベルを 1 画面に（`TinyGFXText16` と `TinyGFXText`） | +3.1 KB / +56 B |
-| [OledTextGraph](OledTextGraph) | 上に文字（`TinyGFXText`）、下にグラフ（`TinyGFX` と 5 ページの帯） | +4.3 KB / +0.9 KB |
+| [HelloWorld](HelloWorld) | 矩形と文字。最初に見るならこれ | +2.8 KB / +80 B |
+| [Shapes](Shapes) | 図形を一通りとクリップ | +3.4 KB / +56 B |
+| [FlickerFree](FlickerFree) | 帯描画でちらつきを消す | +2.7 KB / +616 B |
+| [HardwareSPI](HardwareSPI) | ハードウェア SPI を使う版 | +2.7 KB / +112 B |
+| [OledI2C](OledI2C) | I2C のモノクロ OLED（SSD1306） | +5.6 KB / +1.2 KB |
+| [OledText](OledText) | モノクロ OLED に文字だけ。バッファなし・フォント内蔵（`TinyGFXText`） | +4.5 KB / +180 B |
+| [OledText16](OledText16) | 大きな数字と小さなラベルを 1 画面に（`TinyGFXText16` と `TinyGFXText`） | +5.8 KB / +200 B |
+| [OledTextGraph](OledTextGraph) | 上に文字（`TinyGFXText`）、下にグラフ（`TinyGFX` と 5 ページの帯） | +6.2 KB / +1.0 KB |
 | [M5StackBasic](M5StackBasic) | M5Stack Core / BASIC 専用。配線なしで試せる | — |
 
-使っていない機能はフラッシュに載らないので、増分は例によって違います。
+使っていない機能はフラッシュに載らないので、増分は例によって違います。増分は空のスケッチからで、
+I2C の例（Oled〜）には `Wire` で送る処理のぶん（約 2.5 KB）も入っています。
 
 ## 配線
 

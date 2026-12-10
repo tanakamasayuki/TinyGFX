@@ -205,11 +205,11 @@ Reader (decoder) sizes in bytes. Any you don't use cost 0 bytes.
 
 | | CH32V003 | AVR | ESP32 |
 | --- | ---: | ---: | ---: |
-| Raw RGB565 | 400 | 638 | 492 |
-| RLE | 387 | 663 | 467 |
-| RLE + palette | 395 | 679 | 483 |
-| 1bpp | 392–400 | 654–690 | 592 |
-| `drawBitmap` | 308 | 368 | — |
+| Raw RGB565 | 310 | 638 | 492 |
+| RLE | 220 | 663 | 467 |
+| RLE + palette | 220 | 679 | 483 |
+| 1bpp | 220–240 | 654–690 | 592 |
+| `drawBitmap` | 250 | 368 | — |
 
 A single image can be up to 64KB with the RLE encodings; otherwise it is limited only by flash
 size.

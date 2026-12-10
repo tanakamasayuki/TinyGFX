@@ -4,17 +4,18 @@
 
 | Example | What it shows | Added on CH32V003 (flash / RAM) |
 | --- | --- | --- |
-| [HelloWorld](HelloWorld) | A rectangle and some text. Start here | +3.3 KB / +76 B |
-| [Shapes](Shapes) | Every shape, plus clipping | +5.0 KB / +76 B |
-| [FlickerFree](FlickerFree) | Strip drawing to get rid of flicker | +3.3 KB / +612 B |
-| [HardwareSPI](HardwareSPI) | The hardware SPI version | (not usable on cores without an SPI library) |
-| [OledI2C](OledI2C) | An I2C monochrome OLED (SSD1306) | +4.0 KB / +1.1 KB |
-| [OledText](OledText) | Text only on a monochrome OLED. No buffer, font built in (`TinyGFXText`) | +1.8 KB / +40 B |
-| [OledText16](OledText16) | Big digits and small labels on one screen (`TinyGFXText16` with `TinyGFXText`) | +3.1 KB / +56 B |
-| [OledTextGraph](OledTextGraph) | Text above (`TinyGFXText`), a graph below (`TinyGFX` with a 5-page band) | +4.3 KB / +0.9 KB |
+| [HelloWorld](HelloWorld) | A rectangle and some text. Start here | +2.8 KB / +80 B |
+| [Shapes](Shapes) | Every shape, plus clipping | +3.4 KB / +56 B |
+| [FlickerFree](FlickerFree) | Strip drawing to get rid of flicker | +2.7 KB / +616 B |
+| [HardwareSPI](HardwareSPI) | The hardware SPI version | +2.7 KB / +112 B |
+| [OledI2C](OledI2C) | An I2C monochrome OLED (SSD1306) | +5.6 KB / +1.2 KB |
+| [OledText](OledText) | Text only on a monochrome OLED. No buffer, font built in (`TinyGFXText`) | +4.5 KB / +180 B |
+| [OledText16](OledText16) | Big digits and small labels on one screen (`TinyGFXText16` with `TinyGFXText`) | +5.8 KB / +200 B |
+| [OledTextGraph](OledTextGraph) | Text above (`TinyGFXText`), a graph below (`TinyGFX` with a 5-page band) | +6.2 KB / +1.0 KB |
 | [M5StackBasic](M5StackBasic) | M5Stack Core / BASIC only. Try it with no wiring | — |
 
-Features you don't use are not put in flash, so the cost differs from example to example.
+Features you don't use are not put in flash, so the cost differs from example to example. The cost is over an empty
+sketch, and the I2C examples (Oled...) include what sending over `Wire` takes (about 2.5 KB).
 
 ## Wiring
 

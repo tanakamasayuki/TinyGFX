@@ -11,49 +11,49 @@ For how to use it, see [GUIDE_BEGINNER.md](GUIDE_BEGINNER.md) and [GUIDE_ADVANCE
 class has no virtual functions, so the compiler removes every function you never call.
 
 Figures are the increase on CH32V003 (`-Os`) over a sketch that already has the bus, the panel
-and `fillRect` (7,772 B).
+and `fillRect` (2,228 B).
 
 | API | Added (B) | |
 | --- | ---: | --- |
-| `fillScreen` / `clear` | 48 | Alias of `fillRect` |
-| `drawPixel` | 56 | A 1x1 `fillRect` |
-| `drawFastHLine` / `drawFastVLine` | 60 | |
-| `setRotation` | 72 | Only changes panel settings |
-| `setClipRect` / `resetClipRect` | 152 | |
-| `drawRect` | 284 | |
-| `drawBitmap` (1bpp) | 284 | |
-| `fillCircle` | 388 | |
-| `pushImage` | 392 | |
-| `drawLine` | 436 | |
-| `drawCircle` | 472 | |
-| `drawTriangle` | 520 | |
-| `pushImage` (with transparent color) | 608 | |
-| `fillRoundRect` | 612 | |
-| `fillTriangle` | 832 | |
-| `drawRoundRect` | 868 | Larger than the filled version because it draws the four corners separately |
-| Text (`drawChar` / `drawString` / `textWidth`) | 1,192–1,296 | Includes 164 B for UTF-8 decoding |
-| `print(long)` of `TinyGFXPrint` | +404 | On top of text |
-| `print(float)` | **does not fit** | See below |
+| `setRotation` | 32 | Only changes panel settings |
+| `setClipRect` / `resetClipRect` | 80 | |
+| `drawPixel` | 96 | A 1x1 `fillRect` |
+| `drawFastHLine` / `drawFastVLine` | 96 | |
+| `fillScreen` / `clear` | 112 | Alias of `fillRect` |
+| `drawRect` | 112 | |
+| `drawLine` | 192 | |
+| `drawBitmap` (1bpp) | 256 | |
+| `pushImage` | 280 | |
+| `fillCircle` | 288 | |
+| `drawCircle` | 288 | |
+| `fillTriangle` | 288 | |
+| `fillRoundRect` | 320 | |
+| `drawRoundRect` | 368 | Larger than the filled version because it draws the four corners separately |
+| `drawTriangle` | 496 | |
+| `pushImage` (with transparent color) | 504 | |
+| Text (`drawChar` / `drawString` / `textWidth`) | 992–1,472 | Includes 176 B for UTF-8 decoding |
+| `print(long)` of `TinyGFXPrint` | +448 | On top of text |
+| `print(float)` | +784 | On top of text. See below |
 
 **The numbers don't add up.** Everything is built on `fillRect` and they share code with each
-other. Using both `drawCircle` and `fillCircle` costs less than 472 + 388, and `drawString`
-costs only 92 B more than `drawChar`.
+other. Using both `drawCircle` and `fillCircle` costs less than 288 + 288, and `drawString`
+costs only 256 B more than `drawChar`.
 
-**`print(float)` does not fit in CH32V003's flash** (it overflows by 2,724 B), because
-floating-point formatting alone is about 8KB. It fits on AVR and ESP32. To show decimals,
-converting to an integer and drawing `v / 100` and `v % 100` is smaller on every board.
+**`print(float)` costs +784 B on top of text** (`print(long)` costs +448 B). To show decimals,
+converting to an integer and drawing `v / 100` and `v % 100` is smaller.
 
 Size with everything (increase over an empty sketch, CH32V003):
 
 | What you use | Flash | RAM |
 | --- | ---: | ---: |
-| Bus + panel + `fillScreen` | +1,792 | +72 |
-| + rectangles, pixels, horizontal/vertical lines | +1,952 | +72 |
-| + all shapes | +4,840 | +72 |
-| + text | +6,100 | +72 |
-| + `pushImage` | +6,688 | +72 |
-| + tiled drawing (240 wide × 1 row) | +7,632 | +628 |
-| Text + `print` (no decimals) | +6,504 | +88 |
+| Bus + panel + `fillScreen` | +1,432 | +52 |
+| + rectangles, pixels, horizontal/vertical lines | +1,576 | +52 |
+| + all shapes | +3,256 | +56 |
+| + text | +4,504 | +80 |
+| + `pushImage` | +5,136 | +80 |
+| + tiled drawing (240 wide × 1 row) | +6,192 | +632 |
+| Text + `print` (no decimals) | +5,080 | +96 |
+| Text + `print` (with decimals) | +5,512 | +96 |
 
 ## Conventions
 
@@ -208,7 +208,7 @@ lcd.println(123);
 | --- | --- |
 | `print` / `println` | Same as Arduino's `Print`. `'\n'` moves to the left edge (the `setCursor` x) of the next line |
 | `setTextSize(float)` | Rounded to an integer scale |
-| `setTextWrap(bool)` / `getTextWrap()` | Only with `TINYGFX_TEXT_WRAP=1`. Wraps at the right edge (+164 B) |
+| `setTextWrap(bool)` / `getTextWrap()` | Only with `TINYGFX_TEXT_WRAP=1`. Wraps at the right edge (+160 B) |
 
 `printf` works if the board core's `Print` has it.
 
@@ -340,14 +340,14 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 
 | Macro | Default | When changed | Difference on CH32V003 |
 | --- | --- | --- | ---: |
-| `TINYGFX_FONT_UTF8` | 1 | 0: strings are read one byte per character (Latin-1) | −148 B (−292 B if you also use `TinyGFXPrint`) |
-| `TINYGFX_FONT_BG` | 1 | 0: the background color of `setTextColor` has no effect | −104 B |
-| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` and above have no effect | −100 B |
-| `TINYGFX_FONT_CHAIN` | 1 | 0: the second and later fonts in a chain are not searched | −8 B |
+| `TINYGFX_FONT_UTF8` | 1 | 0: strings are read one byte per character (Latin-1) | −176 B (−328 B if you also use `TinyGFXPrint`) |
+| `TINYGFX_FONT_BG` | 1 | 0: the background color of `setTextColor` has no effect | −112 B |
+| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` and above have no effect | −144 B |
+| `TINYGFX_FONT_CHAIN` | 1 | 0: the second and later fonts in a chain are not searched | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: CellFonts with a sparse index can't be drawn | Depends on the font |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width CellFonts can't be drawn | Depends on the font |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −408 B |
-| `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +164 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −192 B |
+| `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack) | Speed only |
 | `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Monochrome init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |
@@ -361,7 +361,7 @@ Things that don't fit on small MCUs, or that would make people who don't use the
 
 | Missing | Instead |
 | --- | --- |
-| `print(float)` / `drawFloat` | Convert to an integer and draw that. `TinyGFXPrint`'s `print(float)` works on AVR / ESP32 |
+| `drawFloat` | Convert to an integer and draw that. `TinyGFXPrint`'s `print(float)` also works (+784 B on top of text on a CH32V003) |
 | `drawJpg` / `drawPng` / `drawBmp` | Convert with the converter for use with `drawImage` |
 | Rotated / scaled blitting (`pushImageRotateZoom`) | — |
 | `drawArc` / `drawEllipse` / `drawBezier` | — |

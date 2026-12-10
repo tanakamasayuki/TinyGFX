@@ -150,6 +150,6 @@ Most values can be computed from the dimensions or are fine at the controller's 
 | **Drawing (core)** | The `TinyGFX` class. Has no virtual functions |
 | **Tiled drawing** | `TinyGFXTileCanvas`. Splits the screen into horizontal bands and draws and sends them one at a time through a small RAM buffer. Prevents flicker |
 | **Price tag** | How many bytes of flash an API adds when you use it. Measured on the reference board |
-| **Reference board** | CH32V003 (16KB flash / 2KB RAM). The yardstick for size decisions |
+| **Reference board** | CH32V003 (16KB flash / 2KB RAM). The yardstick for size decisions. The core is ch32-riscv-ug's ArduinoCore-CH32RV (`ch32-riscv-ug:ch32rv:CH32V003`) |
 | **CellFont** | TinyGFX's main font format. The spec lives in LGFXFontToolJs |
 | **Decoder** | Code that reads font or image data and draws it. One per format |

@@ -98,7 +98,7 @@ The configuration sketches are in `tests/constructs/`.
 | Test | What it protects |
 | --- | --- |
 | `linkprune/` | Unused features, font formats and images don't remain in the final binary |
-| `footprint/` | Each configuration's increase is within budget. Also records that `print(float)` doesn't fit on CH32V003 |
+| `footprint/` | Each configuration's increase is within budget. Also prints the price of `print(long)` and `print(float)` |
 | `clip/` | Inside the clip, the picture is the same as without clipping; outside is untouched |
 | `tile/` | Changing the band height gives a picture identical, pixel for pixel, to drawing directly |
 | `text/`, `fontchain/`, `utf8/` | Text drawing, chaining, U+FFFD, UTF-8 decoding |

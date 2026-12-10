@@ -119,7 +119,7 @@ void loop() {
 - ラムダの代わりに関数ポインタも渡せます: `canvas.render(fn, &ctx)`（`void fn(TinyGFX&, void*)`）。
   大きさは同じです。
 
-フラッシュは約 +950 バイト、RAM は帯バッファのぶんだけ増えます。
+フラッシュは約 +1,050 バイト、RAM は帯バッファのぶんだけ増えます。
 
 ## 5. モノクロ OLED の RAM を減らす
 
@@ -148,7 +148,7 @@ void loop() {
 
 | | 画面全体のバッファ | 1 ページのバッファ |
 | --- | --- | --- |
-| RAM（CH32V003 で文字まで使った場合） | 1,616 B（79%） | **720 B（35%）** |
+| RAM（CH32V003 で文字まで使った場合） | 1,272 B（62%） | **376 B（18%）** |
 | 全体を描き直したときの転送 | 1,024 B | 1,024 B |
 | 一部だけ変えたときの転送 | **変わったページだけ**（1 ページなら 128 B） | いつも 1,024 B |
 
@@ -240,12 +240,12 @@ text.clearToEndOfLine();   // 前の値の残りを消す
 
 **空白は範囲に関係なく描けます。** 範囲が 0x20 を含まないときも、空白は背景で 5 列埋めて進みます。
 
-大きさ（CH32V003、`Wire` だけのスケッチからの増分）:
+大きさ（CH32V003、`Wire` で送るだけのスケッチからの増分）:
 
 | | フラッシュ | RAM |
 | --- | ---: | ---: |
 | `TinyGFXText`（ASCII 全部） | 約 +1.5 KB | +40 B |
-| 同じ表示を `TinyGFX` と 1 ページの帯で | 約 +4.0 KB | +240 B |
+| 同じ表示を `TinyGFX` と 1 ページの帯で | 約 +3.2 KB | +224 B |
 
 フォントのデータは ASCII 全部で 475 B、数字と `:` だけなら 55 B、特殊記号を足すと +160 B です。
 
@@ -292,13 +292,13 @@ void setup() {
 - 特殊記号は同じ 0x80〜0x9F、同じ `TGFX_SYM_*` の名前で、`TINYGFX_TEXT_SYMBOLS` 1 つで両方に入ります。
 - 1 文字ごとに上下 2 回の位置指定を送るので、同じ文字数なら `TinyGFXText` より転送が多くなります。
 
-大きさ（CH32V003、`Wire` だけのスケッチからの増分。RAM は +40 B、混ぜると +56 B）:
+大きさ（CH32V003、`Wire` で送るだけのスケッチからの増分。RAM は +40 B、混ぜると +56 B）:
 
 | | フラッシュ |
 | --- | ---: |
-| `TinyGFXText16`（ASCII 全部） | 約 +2.5 KB |
-| `TinyGFXText16`（`'0'`〜`':'` だけ） | 約 +1.3 KB |
-| `TinyGFXText`（ASCII 全部と特殊記号）と `TinyGFXText16`（`'-'`〜`':'`）を混ぜる | 約 +3.0 KB |
+| `TinyGFXText16`（ASCII 全部） | 約 +2.4 KB |
+| `TinyGFXText16`（`'0'`〜`':'` だけ） | 約 +1.2 KB |
+| `TinyGFXText`（ASCII 全部と特殊記号）と `TinyGFXText16`（`'-'`〜`':'`）を混ぜる | 約 +2.8 KB |
 
 フォントのデータは ASCII 全部で 1330 B、`'-'`〜`':'` で 196 B、特殊記号を足すと +448 B です。
 
@@ -369,8 +369,8 @@ void setup() {
 API ごとの増分は [API.ja.md](API.ja.md) にあります。覚えておくとよいのは次の点です。
 
 - `drawRoundRect`（枠）は `fillRoundRect`（塗り）より大きい（868 B と 612 B）。
-- 文字は 1 文字でも描くと約 1.2KB。そこから先の文字関数はほとんど増えません。
-- `print(float)` は CH32V003 に載りません（浮動小数点の書式化だけで約 8KB）。
+- 文字は 1 文字でも描くと約 1KB。そこから先の文字関数はほとんど増えません。
+- `print(float)` は文字の上に約 +0.8KB（`print(long)` は約 +0.45KB）。小数は整数に直して描くほうが小さく済みます。
   小数は整数に直して `v / 100` と `v % 100` で出します。
 - 画像の索引配列（`images_file_refs[n]`）を実行時の変数で引くと、全画像が載ります
   （[IMAGES.ja.md](IMAGES.ja.md)）。
@@ -382,14 +382,14 @@ API ごとの増分は [API.ja.md](API.ja.md) にあります。覚えておく�
 
 | マクロ | 既定 | 変えると | CH32V003 での差 |
 | --- | --- | --- | ---: |
-| `TINYGFX_FONT_UTF8` | 1 | 0: 文字列を 1 バイト 1 文字（Latin-1）で読む | −148 B（`TinyGFXPrint` も使うと −292 B） |
-| `TINYGFX_FONT_BG` | 1 | 0: `setTextColor(fg, bg)` の背景が効かない | −104 B |
-| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` 以上が効かない | −100 B |
-| `TINYGFX_FONT_CHAIN` | 1 | 0: 連鎖したフォントの 2 本目以降を探さない | −8 B |
+| `TINYGFX_FONT_UTF8` | 1 | 0: 文字列を 1 バイト 1 文字（Latin-1）で読む | −176 B（`TinyGFXPrint` も使うと −328 B） |
+| `TINYGFX_FONT_BG` | 1 | 0: `setTextColor(fg, bg)` の背景が効かない | −112 B |
+| `TINYGFX_FONT_SCALE` | 1 | 0: `setTextSize(2)` 以上が効かない | −144 B |
+| `TINYGFX_FONT_CHAIN` | 1 | 0: 連鎖したフォントの 2 本目以降を探さない | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: 文字が飛び飛びのフォント（疎索引）が描けない | フォント次第 |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: 可変幅のフォントが描けない | フォント次第 |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −408 B |
-| `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` が使える | +164 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −192 B |
+| `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` が使える | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` の塗りをまとめ書きにする（§8） | 速さのみ |
 
 `TINYGFX_FONT_SPARSE` と `TINYGFX_FONT_RECORDS` を 0 にしてよいのは、使うフォントが

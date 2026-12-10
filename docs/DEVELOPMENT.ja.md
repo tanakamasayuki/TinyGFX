@@ -95,7 +95,7 @@ uv run pytest linkprune -v   # 1 つだけ
 | テスト | 守っているもの |
 | --- | --- |
 | `linkprune/` | 使っていない機能・フォント形式・画像が最終バイナリに残らない |
-| `footprint/` | 構成ごとの増分が予算内。`print(float)` が CH32V003 に載らないことも記録している |
+| `footprint/` | 構成ごとの増分が予算内。`print(long)` と `print(float)` の値札も出す |
 | `clip/` | クリップの内側はクリップ無しと同じ絵、外側は無傷 |
 | `tile/` | 帯の行数を変えても、直接描いた絵と 1 画素も違わない |
 | `text/`・`fontchain/`・`utf8/` | 文字の描画、連鎖、U+FFFD、UTF-8 の読み取り |

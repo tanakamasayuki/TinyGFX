@@ -31,7 +31,7 @@ void loop() {}
 | | |
 | --- | --- |
 | **Features you don't use cost 0 bytes** | A sketch that only calls `fillScreen` contains no circle or text code. Tests check this by inspecting the symbols in the binary |
-| **Small** | On a CH32V003, using everything — shapes, text and images — adds **+6.7 KB / +72 B RAM** over an empty sketch |
+| **Small** | On a CH32V003, using everything — shapes, text and images — adds **+5.1 KB / +80 B RAM** over an empty sketch |
 | **No framebuffer needed** | Drawing goes straight to the screen. A small strip buffer is there only for when you want to get rid of flicker |
 | **No dynamic allocation** | No `malloc`, `new` or `String`. Your sketch supplies the buffers |
 | **Never initialises the bus for you** | It calls neither `SPI.begin()` nor `Wire.begin()`. The pins and speed you set are left alone, and the bus can be shared with an SD card or other devices |
