@@ -302,6 +302,39 @@ void setup() {
 
 フォントのデータは ASCII 全部で 1330 B、`'-'`〜`':'` で 196 B、特殊記号を足すと +448 B です。
 
+### 文字と図形を 1 画面に（上に文字、下にグラフ）
+
+文字は `TinyGFXText`、グラフは普通の `TinyGFX`、と分けて使えます。分けるのは**ページ（8 ピクセルの行）単位の上下**です。
+パネルにはページ単位で横幅いっぱいに送るので、同じページに文字と図形は置けません（`setClipRect` で描く範囲を
+絞っても、送るときにはページ全体が上書きされます）。
+
+バッファは**グラフのページだけ**の帯にして、`setBandPage()` でグラフの位置に合わせます。帯の外に描いたものは
+捨てられ、`display()` も帯のページしか送らないので、文字の行には何も届きません。
+
+```cpp
+static const int16_t GRAPH_PAGE = 3;    // ページ 3〜7 がグラフ、行 0〜2 が文字
+static const int16_t GRAPH_PAGES = 5;
+static uint8_t band[128 * GRAPH_PAGES];   // 640 B（画面全体なら 1024 B）
+
+TINYGFX_PANEL panel(bus, band, GRAPH_PAGES);
+TinyGFX lcd(panel);
+TinyGFXText<TINYGFX_PANEL> text(bus);
+
+// setup()
+lcd.begin();                     // 初期化は 1 回。text.begin() は呼ばない
+panel.setBandPage(GRAPH_PAGE);   // 以後、バッファはページ 3〜7 を表す
+text.clear();                    // 画面全体を消す
+
+// グラフを描き直すとき
+panel.clearBuffer();
+lcd.drawLine(0, 63, 127, 24, TFT_WHITE);   // 座標は画面全体のまま
+panel.display();                           // ページ 3〜7 だけが送られる
+```
+
+- `panel.render()` は使わない。画面の全ページを回るので、文字の行も消します。
+- 回転は 0 のまま。上下を逆にするなら `text.setFlip(true)`（パネル側で返すので両方に効く）。
+- 全体のサンプルは [OledTextGraph](../examples/OledTextGraph)。
+
 ## 6. オフスクリーンに描く
 
 `TinyGFXMemoryTarget` は RAM のバッファをパネルとして見せます。そこに `TinyGFX` を作れば、

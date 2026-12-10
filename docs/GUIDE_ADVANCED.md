@@ -309,6 +309,39 @@ Size (CH32V003, added on top of a sketch that only uses `Wire`; RAM +40 B, or +5
 
 The font data is 1330 B for all of ASCII, 196 B for `'-'`-`':'`, and the special symbols add 448 B.
 
+### Text and drawing on one screen (text above, a graph below)
+
+Text can go through `TinyGFXText` and a graph through ordinary `TinyGFX`. They split the screen **by page (8-pixel row), top and bottom**.
+The panel is written a page at a time, full width, so text and shapes cannot share a page (narrowing the drawing with `setClipRect`
+does not help: the whole page is overwritten when it is sent).
+
+Make the buffer a band of **the graph's pages only**, and point it at the graph with `setBandPage()`. Whatever is drawn outside the band
+is dropped, and `display()` sends only the band's pages, so nothing reaches the text rows.
+
+```cpp
+static const int16_t GRAPH_PAGE = 3;    // pages 3-7 the graph, rows 0-2 text
+static const int16_t GRAPH_PAGES = 5;
+static uint8_t band[128 * GRAPH_PAGES];   // 640 B (1024 B for the whole screen)
+
+TINYGFX_PANEL panel(bus, band, GRAPH_PAGES);
+TinyGFX lcd(panel);
+TinyGFXText<TINYGFX_PANEL> text(bus);
+
+// setup()
+lcd.begin();                     // initialise once; do not call text.begin()
+panel.setBandPage(GRAPH_PAGE);   // the buffer stands for pages 3-7 from now on
+text.clear();                    // clears the whole screen
+
+// redrawing the graph
+panel.clearBuffer();
+lcd.drawLine(0, 63, 127, 24, TFT_WHITE);   // whole-screen coordinates
+panel.display();                           // only pages 3-7 are sent
+```
+
+- Do not use `panel.render()`: it walks every page of the screen and clears the text rows too.
+- Keep rotation 0. For upside down use `text.setFlip(true)` (the panel turns it, so it applies to both).
+- The whole sketch: [OledTextGraph](../examples/OledTextGraph).
+
 ## 6. Drawing off screen
 
 `TinyGFXMemoryTarget` makes a RAM buffer look like a panel. Create a `TinyGFX` on it and you can
