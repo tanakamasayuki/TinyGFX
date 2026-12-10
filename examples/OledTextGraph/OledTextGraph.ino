@@ -5,15 +5,15 @@
 // drawing.
 //
 // The two split the screen by page - an 8-pixel row - because that is how
-// the panel is written: display() sends whole pages, full width. So the
-// buffer here covers only the graph's pages, not the screen:
+// the panel is written: whole pages, full width.
 //
 //   rows 0-2   text    TinyGFXText writes them straight to the panel
-//   pages 3-7  graph   a 5-page band buffer (640 B instead of 1 KB)
+//   pages 3-7  graph   render() over those pages, a page at a time
 //
-// Nothing drawn through `lcd` can reach the text: the band drops whatever
-// falls outside it, and display() sends only the band's pages. Do not call
-// panel.render() - it walks every page of the screen, the text rows too.
+// render(gfx, draw, firstPage, pageCount) draws and sends only its pages, so
+// the text rows are never touched. One page of buffer (128 B) is enough
+// whatever the range. Plain render(gfx, draw) would walk every page of the
+// screen and clear the text too.
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>   // or panels/SH1106_128x64.h
@@ -27,11 +27,11 @@ static const int16_t GRAPH_Y = GRAPH_PAGE * 8;    // 24
 static const int16_t GRAPH_H = GRAPH_PAGES * 8;   // 40
 static const int16_t WIDTH = TINYGFX_PANEL::kWidth;
 
-// The buffer holds the graph's pages only.
-static uint8_t band[WIDTH * GRAPH_PAGES];
+// One page of buffer: render() reuses it for each page of the graph.
+static uint8_t band[WIDTH];
 
 TinyGFXBusI2C bus(Wire, /*address*/ 0x3C);
-TINYGFX_PANEL panel(bus, band, GRAPH_PAGES);
+TINYGFX_PANEL panel(bus, band, /*bufferPages*/ 1);
 TinyGFX lcd(panel);                        // the graph
 TinyGFXText<TINYGFX_PANEL> text(bus);      // the text: 25 characters x 8 rows
 
@@ -54,22 +54,20 @@ static int16_t levelToY(uint8_t v) {
   return (int16_t)(GRAPH_Y + GRAPH_H - 2 - (int16_t)v * (GRAPH_H - 3) / 100);
 }
 
-// Redraw the whole graph into the band and send it: pages 3-7 only.
-static void drawGraph() {
-  panel.clearBuffer();
+// The whole graph, in whole-screen coordinates. render() calls it once per
+// page and keeps only what lands on that page.
+static void drawGraph(TinyGFX& lcd) {
   lcd.drawRect(0, GRAPH_Y, WIDTH, GRAPH_H, TFT_WHITE);
   const int16_t x0 = (int16_t)(1 + SAMPLES - count);   // newest at the right edge
   for (int16_t i = 1; i < count; ++i) {
     lcd.drawLine((int16_t)(x0 + i - 1), levelToY(samples[i - 1]),
                  (int16_t)(x0 + i), levelToY(samples[i]), TFT_WHITE);
   }
-  panel.display();
 }
 
 void setup() {
   Wire.begin();             // the sketch owns the bus; TinyGFX never begins it
   lcd.begin();              // initialises the panel - once, for both
-  panel.setBandPage(GRAPH_PAGE);   // the band stands for pages 3-7 from now on
   text.clear();             // the whole screen, text rows and graph alike
 
   text.setCursor(0, 0);     // column, row - rows are 8 pixels
@@ -103,6 +101,8 @@ void loop() {
   text.print(hi);
   text.clearToEndOfLine();
 
-  drawGraph();
+  // Pages 3-7 only. A lambda rather than the bare function name lets the
+  // compiler inline the drawing (about 40 B smaller on a CH32V003).
+  panel.render(lcd, [](TinyGFX& g) { drawGraph(g); }, GRAPH_PAGE, GRAPH_PAGES);
   delay(200);
 }

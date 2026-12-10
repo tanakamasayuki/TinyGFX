@@ -308,30 +308,32 @@ void setup() {
 パネルにはページ単位で横幅いっぱいに送るので、同じページに文字と図形は置けません（`setClipRect` で描く範囲を
 絞っても、送るときにはページ全体が上書きされます）。
 
-バッファは**グラフのページだけ**の帯にして、`setBandPage()` でグラフの位置に合わせます。帯の外に描いたものは
-捨てられ、`display()` も帯のページしか送らないので、文字の行には何も届きません。
+グラフは `render` に**ページの範囲**を渡して描きます。そのページだけを 1 ページずつ描いて送り、範囲の外には
+何も送らないので、文字の行はそのまま残ります。バッファは範囲によらず 1 ページ（128 B）で足ります。
 
 ```cpp
 static const int16_t GRAPH_PAGE = 3;    // ページ 3〜7 がグラフ、行 0〜2 が文字
 static const int16_t GRAPH_PAGES = 5;
-static uint8_t band[128 * GRAPH_PAGES];   // 640 B（画面全体なら 1024 B）
+static uint8_t band[128];               // 1 ページ
 
-TINYGFX_PANEL panel(bus, band, GRAPH_PAGES);
+TINYGFX_PANEL panel(bus, band, /*bufferPages*/ 1);
 TinyGFX lcd(panel);
 TinyGFXText<TINYGFX_PANEL> text(bus);
 
+void drawGraph(TinyGFX& g) {
+  g.drawLine(0, 63, 127, 24, TFT_WHITE);   // 座標は画面全体のまま
+}
+
 // setup()
 lcd.begin();                     // 初期化は 1 回。text.begin() は呼ばない
-panel.setBandPage(GRAPH_PAGE);   // 以後、バッファはページ 3〜7 を表す
 text.clear();                    // 画面全体を消す
 
-// グラフを描き直すとき
-panel.clearBuffer();
-lcd.drawLine(0, 63, 127, 24, TFT_WHITE);   // 座標は画面全体のまま
-panel.display();                           // ページ 3〜7 だけが送られる
+// グラフを描き直すとき: ページ 3〜7 だけが送られる
+panel.render(lcd, [](TinyGFX& g) { drawGraph(g); }, GRAPH_PAGE, GRAPH_PAGES);
 ```
 
-- `panel.render()` は使わない。画面の全ページを回るので、文字の行も消します。
+- 範囲を渡さない `panel.render(lcd, draw)` は使わない。画面の全ページを回るので、文字の行も消します。
+- 関数名をそのまま渡すより、ラムダで包むほうが小さくなります（CH32V003 で約 40 B）。
 - 回転は 0 のまま。上下を逆にするなら `text.setFlip(true)`（パネル側で返すので両方に効く）。
 - 全体のサンプルは [OledTextGraph](../examples/OledTextGraph)。
 

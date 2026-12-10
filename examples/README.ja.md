@@ -11,7 +11,7 @@
 | [OledI2C](OledI2C) | I2C のモノクロ OLED（SSD1306） | +5.6 KB / +1.2 KB |
 | [OledText](OledText) | モノクロ OLED に文字だけ。バッファなし・フォント内蔵（`TinyGFXText`） | +4.5 KB / +180 B |
 | [OledText16](OledText16) | 大きな数字と小さなラベルを 1 画面に（`TinyGFXText16` と `TinyGFXText`） | +5.8 KB / +200 B |
-| [OledTextGraph](OledTextGraph) | 上に文字（`TinyGFXText`）、下にグラフ（`TinyGFX` と 5 ページの帯） | +6.2 KB / +1.0 KB |
+| [OledTextGraph](OledTextGraph) | 上に文字（`TinyGFXText`）、下にグラフ（`TinyGFX` をページの範囲を指定して `render`） | +6.4 KB / +496 B |
 | [M5StackBasic](M5StackBasic) | M5Stack Core / BASIC 専用。配線なしで試せる | — |
 
 使っていない機能はフラッシュに載らないので、増分は例によって違います。増分は空のスケッチからで、

@@ -315,30 +315,32 @@ Text can go through `TinyGFXText` and a graph through ordinary `TinyGFX`. They s
 The panel is written a page at a time, full width, so text and shapes cannot share a page (narrowing the drawing with `setClipRect`
 does not help: the whole page is overwritten when it is sent).
 
-Make the buffer a band of **the graph's pages only**, and point it at the graph with `setBandPage()`. Whatever is drawn outside the band
-is dropped, and `display()` sends only the band's pages, so nothing reaches the text rows.
+Draw the graph with `render` and **a range of pages**. It draws and sends those pages one at a time and sends nothing outside them,
+so the text rows stay. One page of buffer (128 B) is enough, whatever the range.
 
 ```cpp
 static const int16_t GRAPH_PAGE = 3;    // pages 3-7 the graph, rows 0-2 text
 static const int16_t GRAPH_PAGES = 5;
-static uint8_t band[128 * GRAPH_PAGES];   // 640 B (1024 B for the whole screen)
+static uint8_t band[128];               // one page
 
-TINYGFX_PANEL panel(bus, band, GRAPH_PAGES);
+TINYGFX_PANEL panel(bus, band, /*bufferPages*/ 1);
 TinyGFX lcd(panel);
 TinyGFXText<TINYGFX_PANEL> text(bus);
 
+void drawGraph(TinyGFX& g) {
+  g.drawLine(0, 63, 127, 24, TFT_WHITE);   // whole-screen coordinates
+}
+
 // setup()
 lcd.begin();                     // initialise once; do not call text.begin()
-panel.setBandPage(GRAPH_PAGE);   // the buffer stands for pages 3-7 from now on
 text.clear();                    // clears the whole screen
 
-// redrawing the graph
-panel.clearBuffer();
-lcd.drawLine(0, 63, 127, 24, TFT_WHITE);   // whole-screen coordinates
-panel.display();                           // only pages 3-7 are sent
+// redrawing the graph: only pages 3-7 are sent
+panel.render(lcd, [](TinyGFX& g) { drawGraph(g); }, GRAPH_PAGE, GRAPH_PAGES);
 ```
 
-- Do not use `panel.render()`: it walks every page of the screen and clears the text rows too.
+- Do not use `panel.render(lcd, draw)` without a range: it walks every page of the screen and clears the text rows too.
+- Wrapping the function in a lambda is smaller than passing its name (about 40 B on a CH32V003).
 - Keep rotation 0. For upside down use `text.setFlip(true)` (the panel turns it, so it applies to both).
 - The whole sketch: [OledTextGraph](../examples/OledTextGraph).
 
