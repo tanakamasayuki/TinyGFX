@@ -41,12 +41,9 @@ static uint8_t samples[SAMPLES];
 static int16_t count = 0;
 
 // A reading to plot, 0-100. Stands in for a sensor: replace it with yours.
-// (A random walk, by hand: not every core has random().)
 static uint8_t readLevel() {
   static int16_t level = 50;
-  static uint16_t seed = 1;
-  seed = (uint16_t)(seed * 25173u + 13849u);
-  level += (int16_t)((seed >> 8) % 13) - 6;   // -6 .. +6
+  level += (int16_t)random(-6, 7);   // -6 .. +6
   if (level < 0) level = 0;
   if (level > 100) level = 100;
   return (uint8_t)level;

@@ -22,15 +22,14 @@ BOARD_ONLY = [("m5stack", "M5StackBasic")]
 # Profile name -> its FQBN. The profile in each sketch.yaml pins and fetches
 # the platform itself; no core is installed globally.
 PROFILE_CORE = {
-    "ch32v003": "ch32-riscv-arduino:ch32riscv:CH32V003_EVT",
+    "ch32v003": "ch32-riscv-ug:ch32rv:CH32V003",
     "uno": "arduino:avr:uno",
     "esp32": "esp32:esp32:esp32",
     "m5stack": "esp32:esp32:m5stack_core",
 }
 
-# The CH32V003 core has no SPI library, so HardwareSPI is left out.
 CASES = (
-    [("ch32v003", e) for e in ALL if e != "HardwareSPI"]
+    [("ch32v003", e) for e in ALL]
     + [("uno", e) for e in ALL]
     # esp32 builds are slow and rarely catch anything the others miss: one only.
     + [("esp32", "HelloWorld")]
@@ -111,22 +110,6 @@ def test_bringup_sketch_builds_both_branches():
                   f"ram={build['ram']}")
 
 
-def test_hardware_spi_still_fails_on_ch32():
-    """**Records** that HardwareSPI does not build on the CH32V003 core.
-
-    Not a TinyGFX defect - the state of the core.
-    When it starts building, add it to CASES and delete this test.
-    """
-    if not tb.can_build(PROFILE_CORE["ch32v003"]):
-        pytest.skip("no pinned platform for the CH32 FQBN")
-    try:
-        tb.compile_profile(EXAMPLES / "HardwareSPI", "ch32v003")
-    except tb.BuildError as exc:
-        assert "SPI.h" in str(exc), f"failed for an unexpected reason: {exc}"
-        return
-    pytest.skip("SPI works on the CH32 core now. Add it to CASES and delete this test")
-
-
 # The text drop macros (src/TinyGFX/FontCell.h and src/TinyGFX/Gfx.h).
 # All default to on. The off path is never built unless a sketch asks for it,
 # so without compiling it here it rots quietly.
@@ -181,4 +164,4 @@ def test_text_wrap_macro():
     cost = on["flash"] - off["flash"]
     print(f"  TINYGFX_TEXT_WRAP=1                                        +{cost} B")
     assert cost > 0, "setting it to 1 added nothing; the wrapping path is not being built"
-    assert cost <= 260, f"wrapping costs {cost} B, far from the 164 B in the docs"
+    assert cost <= 260, f"wrapping costs {cost} B, far from the 160 B in the docs"

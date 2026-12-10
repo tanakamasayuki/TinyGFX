@@ -24,7 +24,7 @@ FONTS = [REPO / "tests" / "common_libs" / "tgfx_font" / "src",
 # gets measured:
 #   TINYGFX_FQBN='<package>:<arch>:<board>' uv run pytest footprint -s
 # The FQBN's platform must be pinned in PLATFORMS below.
-DEFAULT_FQBN = "ch32-riscv-arduino:ch32riscv:CH32V003_EVT"
+DEFAULT_FQBN = "ch32-riscv-ug:ch32rv:CH32V003"
 CH32V003 = os.environ.get("TINYGFX_FQBN", DEFAULT_FQBN)
 
 # The constructs (docs/DEVELOPMENT.md).
@@ -49,7 +49,7 @@ PLATFORMS = {
         "1.4.0",
         "https://raw.githubusercontent.com/ch32-riscv-ug/arduino_core_ch32_riscv_arduino/main/package_ch32-riscv-arduino.json"),
     "ch32-riscv-ug:ch32rv": (
-        "0.28.0",
+        "0.34.0",
         "https://ch32-riscv-ug.github.io/ArduinoCore-CH32RV/package_ch32-riscv-ug_index.json"),
     "arduino:avr": ("1.8.8", None),
     "esp32:esp32": (
