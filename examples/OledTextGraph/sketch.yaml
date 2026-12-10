@@ -5,19 +5,19 @@ profiles:
       - platform: ch32-riscv-ug:ch32rv (0.34.0)
         platform_index_url: https://ch32-riscv-ug.github.io/ArduinoCore-CH32RV/package_ch32-riscv-ug_index.json
     libraries:
-      - dir: ../../
+      - TinyGFX (1.0.0)
   uno:
     fqbn: arduino:avr:uno
     platforms:
       - platform: arduino:avr (1.8.8)
     libraries:
-      - dir: ../../
+      - TinyGFX (1.0.0)
   esp32:
     fqbn: esp32:esp32:esp32
     platforms:
       - platform: esp32:esp32 (3.3.11)
         platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
     libraries:
-      - dir: ../../
+      - TinyGFX (1.0.0)
 
 default_profile: ch32v003
