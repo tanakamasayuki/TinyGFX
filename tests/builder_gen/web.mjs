@@ -23,7 +23,7 @@ const server = createServer((req, res) => {
   } catch { res.writeHead(404).end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const url = `http://127.0.0.1:${server.address().port}/builder/`;
+const url = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 const context = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1360, height: 860 }, acceptDownloads: true });
@@ -49,9 +49,7 @@ const header = () => downloaded(() => page.locator('#top button.primary').click(
 const committed = (n) => readFileSync(new URL(`../common_libs/tgfx_builder/src/${n}.h`, import.meta.url), 'utf8');
 
 try {
-  await page.goto(url.replace('builder/', ''));  // the top of the site leads here
-await page.waitForURL(url);
-await page.goto(url);
+  await page.goto(url);
   await page.getByRole('tab', { name: 'パネル' }).waitFor();
   await shot('panel');
 

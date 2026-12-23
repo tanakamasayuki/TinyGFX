@@ -3,7 +3,7 @@
 // A screen laid out in TinyGFXBuilder. ColorDisplay.h is what the page wrote:
 // the panel, two fonts with only the characters in use, and the screen. Open
 // "Examples > Colour" in the page to change it.
-// https://tanakamasayuki.github.io/TinyGFX/builder/
+// https://tanakamasayuki.github.io/TinyGFX/
 //
 // The page places things; this sketch supplies the values, and draws the graph
 // itself inside the area reserved for it.

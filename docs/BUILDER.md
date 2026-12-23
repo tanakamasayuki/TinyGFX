@@ -2,7 +2,7 @@
 
 > 日本語: [BUILDER.ja.md](BUILDER.ja.md)
 
-**<https://tanakamasayuki.github.io/TinyGFX/builder/>**
+**<https://tanakamasayuki.github.io/TinyGFX/>**
 
 A browser tool: set up the panel, choose fonts, lay out screens, and export one header for TinyGFX.
 Nothing to install, and each of the three works without the others.

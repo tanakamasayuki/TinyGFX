@@ -6,7 +6,7 @@
 
 It also rewrites the catalogue table in README.md and README.ja.md, and the
 panel entries in keywords.txt, between their markers, and the list of panels
-TinyGFXBuilder offers (web/builder/src/panels.js). **A hand-maintained list of two dozen panels goes stale on
+TinyGFXBuilder offers (web/src/panels.js). **A hand-maintained list of two dozen panels goes stale on
 the first addition**, so it is generated from the same table as the headers.
 
 **A panel is a preset - the product someone bought.** The library ships the
@@ -50,7 +50,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "src" / "TinyGFX" / "panels"
-BUILDER = REPO / "web" / "builder" / "src" / "panels.js"
+BUILDER = REPO / "web" / "src" / "panels.js"
 
 SEQUENTIAL = 0x02  # COM lines wired in order
 ALTERNATIVE = 0x12  # COM lines interleaved (the datasheet reset)

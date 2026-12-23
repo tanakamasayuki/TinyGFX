@@ -12,7 +12,7 @@ import * as fontTool from 'lgfx-font-tool';
 import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
-const SRC = new URL('web/builder/src/', ROOT);
+const SRC = new URL('web/src/', ROOT);
 const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }] = await Promise.all(
   ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, imageTool };
@@ -152,7 +152,7 @@ async function variant(name, dir) {
 }
 
 const HEADERS = new URL('tests/common_libs/tgfx_builder/src/', ROOT);
-const PROJECTS = new URL('web/builder/samples/', ROOT);
+const PROJECTS = new URL('web/samples/', ROOT);
 
 async function samples(checkOnly) {
   let stale = 0;
@@ -236,7 +236,7 @@ async function unit() {
   assert(exampleSketch(color, await compile(color, deps)).includes('ColorDisplay::Main::temp(lcd, "-12.5");'));
 
   // The page and these tests load the same libraries.
-  const page = readFileSync(new URL('web/builder/index.html', ROOT), 'utf8');
+  const page = readFileSync(new URL('web/index.html', ROOT), 'utf8');
   const { dependencies } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
   for (const lib of ['lgfx-font-tool', 'gfx-image-tool']) assert(page.includes(`${lib}@${dependencies[lib]}/`), `${lib} version differs`);
   console.log('ok');

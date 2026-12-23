@@ -2,7 +2,7 @@
 
 > English: [BUILDER.md](BUILDER.md)
 
-**<https://tanakamasayuki.github.io/TinyGFX/builder/>**
+**<https://tanakamasayuki.github.io/TinyGFX/>**
 
 パネルの設定、フォント、画面の配置をブラウザで決めて、TinyGFX 用のヘッダを 1 つ書き出すツールです。
 インストールは要りません。3 つの機能は、どれか 1 つだけでも使えます。

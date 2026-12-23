@@ -51,7 +51,7 @@ void loop() {}
 with [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs) and put it in
 your sketch ([docs/FONTS.md](docs/FONTS.md)).
 
-**[TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/builder/)** sets up the panel, the fonts and the screen layout in your browser and
+**[TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/)** sets up the panel, the fonts and the screen layout in your browser and
 puts them in one header. It is useful for the panel and fonts alone, too ([how to use it](docs/BUILDER.md)).
 
 ## Supported hardware
