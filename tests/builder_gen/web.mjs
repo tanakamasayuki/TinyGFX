@@ -27,7 +27,21 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 
 const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 const context = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1360, height: 860 }, acceptDownloads: true });
+// Google Fonts, played by two packages: Roboto has Latin only, and every other
+// family is DotGothic16. Weights but 400 and 500 do not exist.
+const woff = (family, subset, weight) => readFileSync(join(MODULES, `@fontsource/${family}/files/${family}-${subset}-${weight}-normal.woff2`));
+const googleFont = (url) => {
+  if (url.hostname === 'fonts.gstatic.com') return { body: woff(...url.pathname.slice(1).split('/')), contentType: 'font/woff2' };
+  if (url.searchParams.has('text')) return { body: '', contentType: 'text/css' };  // the catalogue's cards
+  const [, name, weight] = /^(.+):ital,wght@0,(\d+)$/.exec(url.searchParams.get('family'));
+  const roboto = name === 'Roboto';
+  if (weight !== '400' && !(roboto && weight === '500')) return { status: 400, body: '' };
+  const face = (subset, range) => `@font-face { src: url(https://fonts.gstatic.com/${roboto ? 'roboto' : 'dotgothic16'}/${subset}/${weight}) format('woff2'); unicode-range: ${range}; }`;
+  return { body: face('latin', 'U+0-FF') + (roboto ? '' : face('japanese', 'U+3000-9FFF, U+2103')), contentType: 'text/css' };
+};
 await context.route((u) => u.hostname !== '127.0.0.1', (route) => {
+  const from = new URL(route.request().url());
+  if (/^fonts\./.test(from.hostname)) return route.fulfill({ ...googleFont(from), headers: { 'access-control-allow-origin': '*' } });
   const m = /^https:\/\/cdn\.jsdelivr\.net\/npm\/([a-z-]+)@[\d.]+\/(.+)$/.exec(route.request().url());
   if (!m) return route.abort();
   try {
@@ -57,18 +71,59 @@ try {
   let h = await header();
   assert.equal(h.name, 'MyDisplay.h');
   assert(h.text.includes('static inline bool begin()') && !h.text.includes('FontCell'));
-  await page.locator('[data-k=board]').selectOption({ label: 'M5Stack Core / BASIC' });
+  await page.locator('[data-k=panel]').selectOption({ label: 'M5Stack Core / BASIC' });
   await settle();
-  await tab('フォントと画像');
-  await page.locator('[data-k=add-family]').selectOption({ label: 'FreeSans' });
+  await tab('フォント');
+  const stats = (text) => page.locator('[data-k=font-stats]').filter({ hasText: text }).waitFor();
+  await page.locator('.face').filter({ hasText: 'Silkscreen' }).first().waitFor();
+  await shot('catalogue');
+  await page.locator('[data-k=face-query]').pressSequentially('robo');  // drawn again at every key
   await settle();
-  await page.getByRole('button', { name: '追加', exact: true }).click();
-  await page.getByText('95 文字').waitFor();
+  assert.equal(await page.locator('[data-k=face-query]').inputValue(), 'robo');
+  await page.locator('.face').filter({ hasText: /Roboto(等幅|Apache|OFL)/ }).first().click();
+  await stats('95 文字');
+  await page.locator('[data-k=font-weight]').selectOption({ label: '900' });  // not there: 400 is used, and said
+  await page.getByText('ウェイト 900 は無い').waitFor();
+  await stats('95 文字');
+  assert.match(await page.locator('[data-k=font-weight] option:checked').textContent(), /^400/);
+
+  // Characters by purpose, a set, a range; what is missing from another typeface.
+  await page.getByRole('button', { name: '時計', exact: true }).click();
+  await stats('15 文字');
+  await page.locator('[data-k=set-hiragana]').check();
+  await page.getByText('文字がありません').waitFor();
+  await page.locator('[data-k=font-fallback]').selectOption({ label: 'Noto Sans JP' });
+  await page.getByText('Noto Sans JP から補いました').waitFor();
   await shot('fonts');
+  assert((await header()).text.includes('Typeface : Noto Sans JP'), 'the second typeface is not credited');
+  await page.locator('[data-k=set-hiragana]').uncheck();
+  await page.getByRole('button', { name: '英数字の画面' }).click();
+  await page.locator('[data-k=font-fallback]').selectOption({ label: '補わない' });
+  await page.locator('[data-k=font-ranges]').fill('41-43, zz, 1F600');
+  await page.keyboard.press('Tab');
+  await settle();
+  assert.equal(await page.locator('[data-k=font-ranges]').inputValue(), '41-43');
+  await page.getByText('作成中').waitFor({ state: 'detached' });
+
+  // A set that no CellFont holds is said to be too much, and does no harm.
+  await page.locator('.split details').filter({ hasText: '書体を変える' }).locator('summary').click();
+  await page.locator('.face').filter({ hasText: 'DotGothic16' }).last().click();
+  await page.locator('[data-k=font-em]').fill('40');
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: /^常用漢字/ }).click();
+  await page.locator('[data-k=font-stats]').filter({ hasText: '大きすぎて' }).waitFor({ timeout: 90000 });
+  assert(!(await header()).text.includes('namespace fonts'));
+  await page.getByRole('button', { name: '画面で使う字だけ' }).click();
+  await page.locator('.face').filter({ hasText: /Roboto(等幅|Apache|OFL)/ }).last().click();
+  await page.locator('[data-k=font-em]').fill('16');
+  await page.keyboard.press('Tab');
+  await page.locator('[data-k=set-ascii]').check();
+  await stats('95 文字');
   h = await header();
   assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('static const TinyGFXFontRef body') && !h.text.includes('namespace detail'));
 
   // A picture.
+  await tab('画像');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '画像を選ぶ' }).click()]);
   const png = await page.evaluate(() => {
     const c = Object.assign(document.createElement('canvas'), { width: 40, height: 20 });
@@ -100,11 +155,31 @@ try {
   await settle();
   const x = Number(await page.locator('[data-k=item-x]').inputValue());
   assert(x < 60, `dragging did not move the item (x ${x})`);
+  // Snapping to the grid and to the other items are apart.
+  const drag = async (dx) => {
+    const box = [Number(await page.locator('[data-k=item-x]').inputValue()), Number(await page.locator('[data-k=item-y]').inputValue())];
+    await page.mouse.move(...p(box[0] + 5, box[1] + 5));
+    await page.mouse.down();
+    await page.mouse.move(...p(box[0] + 5 + dx, box[1] + 5), { steps: 6 });
+    await page.mouse.up();
+    await settle();
+    return Number(await page.locator('[data-k=item-x]').inputValue());
+  };
+  await page.locator('[data-k=snap-items]').uncheck();
+  assert.equal(await drag(13) % 8, 0, 'not on the grid');
+  await page.locator('[data-k=snap-grid]').uncheck();
+  const loose = await drag(5);
+  assert.equal(loose % 8, 5, `still on the grid (x ${loose})`);
+  await page.locator('[data-k=grid]').uncheck();
+  await shot('no-grid');
+  await page.locator('[data-k=grid]').check();
+  await page.locator('[data-k=item-x]').fill(String(x));
+  await page.keyboard.press('Tab');
   await page.locator('[data-k=item-sample]').fill('あ12');
   await page.keyboard.press('Tab');
   await settle();
   assert.equal(await page.evaluate(() => document.activeElement.dataset.k), 'item-chars', 'the focus was lost');
-  await page.getByText('件（「コード」に表示）').waitFor();  // FreeSans has no kana
+  await page.getByText('件（「コード」に表示）').waitFor();  // Roboto has no kana
   await page.locator('[data-k=item-id]').fill('class');
   await page.keyboard.press('Enter');
   await settle();
@@ -156,7 +231,7 @@ try {
 
   // On a phone everything is still within the width.
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const t of ['Panel', 'Fonts and images', 'Screens', 'Code']) {
+  for (const t of ['Panel', 'Fonts', 'Images', 'Screens', 'Code']) {
     await tab(t);
     await settle();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

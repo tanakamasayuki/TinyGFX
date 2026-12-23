@@ -15,7 +15,7 @@ import tgfx_check as tc
 SKETCH = Path(__file__).parent
 
 # x, y, w, h of what the header declares
-BOXES = {"battery": (180, 6, 52, 16), "temp": (68, 50, 132, 40), "humidity": (68, 108, 132, 16)}
+BOXES = {"battery": (180, 6, 52, 16), "temp": (68, 50, 132, 29), "humidity": (68, 108, 132, 16)}
 GRAPH = (8, 140, 224, 92)
 
 

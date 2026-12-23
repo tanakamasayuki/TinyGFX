@@ -15,8 +15,8 @@ Graphs, anything that moves, and drawing that depends on state are drawn directl
 
 ## 1. First, some text
 
-1. Under **Panel**, choose your panel and enter the pin numbers under "Wiring". For an M5Stack Core / BASIC, choosing it under "Board" fills in the pins too
-2. Under **Fonts and images**, choose a typeface and size and press "Add". With no screens yet, it starts with ASCII
+1. Under **Panel**, choose your panel and enter the pin numbers under "Wiring". M5Stack Core / BASIC, at the top of the list, fills in the pins too
+2. Under **Fonts**, choose a card: by purpose, or by typeface
 3. Under **Code**, download the header (`MyDisplay.h`) and put it in the sketch folder
 4. Copy the "Example sketch" from the same place and upload it
 
@@ -40,17 +40,20 @@ under Panel. [PANEL_TUNING.md](PANEL_TUNING.md) tells you which one to change.
 
 ## 2. Fonts
 
-| From | Good for |
-| --- | --- |
-| Bitmap fonts | Small screens. Sharp; Japanese included |
-| Google Fonts | Large text. Many typefaces |
-| A file of mine | TTF / OTF / WOFF |
+- **Pick by purpose**: "Small Japanese", "Large sensor values", "Clock" and so on. Sets the typeface, the size and the characters together
+- **Pick a typeface**: about 30 Google Fonts families, shown in their real shapes. Filter by kind or name
+- **Use a file of mine**: TTF / OTF / WOFF
+
+Afterwards you can change all of it: typeface, size, weight, ink and characters. The preview is the very pixels the panel gets.
 
 - **Only the characters in use go in.** Text placed on a screen is added by itself. For text your sketch draws directly,
-  paste it into "Characters for your own drawing" or tick a set such as "Digits"
-- Each font shows its number of glyphs and its size in bytes. Whole sets of kanji are large; on a small MCU, keep to the ones you use
+  choose by purpose, by kind of character or by level of kanji, or paste in whole sentences
+- The number of glyphs and the size in bytes are always shown. Whole sets of kanji are large; on a small MCU, keep to the ones you use
+- **One font holds about 64 KB**: some 1,500 kanji at 16px, or 1,000 at 20px. Beyond that you are warned, and the font stays out of the header
+- For small Japanese text, a pixel-style face such as DotGothic16 at 16px reads best. Use that one at multiples of 16
+- Characters a typeface lacks can be **filled in from another** ("Fill in what is missing from"). Every typeface used is credited in the header
 - For a font made from your own file, **check that the licence lets you pass it on.** The glyphs are in both the project
-  file and the header. For the other two, the licence is written into the header for you
+  file and the header. For Google Fonts, the licence is written into the header for you
 
 ## 3. Screens
 
@@ -76,10 +79,12 @@ lcd.drawRect(a.x, a.y, a.w, a.h, TFT_WHITE);
 - Turning numbers into text is up to the sketch. [BuilderDisplay](../examples/BuilderDisplay) shows one way
 - The screen functions leave their font, text size and text colour set. Set your own again before drawing on
 
+Below the screen, **showing the grid** and **snapping** (to the grid / to items and the screen) are switched separately.
+
 | Action | Keys |
 | --- | --- |
 | Move by 1 / 8 pixels | Arrow / Shift + arrow |
-| Turn snapping off for a moment | Alt while dragging |
+| Stop snapping for a moment | Alt while dragging |
 | Duplicate / delete | Ctrl + D / Delete |
 | Undo / redo | Ctrl + Z / Ctrl + Y |
 | Save the project | Ctrl + S |
@@ -118,14 +123,15 @@ canvas.setRotation(MyDisplay::lcd.getRotation());
 - Work in progress is also kept in the browser, but is lost if you clear the browser's data
 - Your font files and the pictures before shrinking are not included. You choose them again to add characters or to resize a picture
 - Your project, font files and pictures are not sent anywhere. The page loads its libraries from a CDN (jsDelivr) and
-  fonts from where they are published, so opening the page and adding fonts need a connection
+  typefaces from Google Fonts, so opening the page and making fonts need a connection. Only the parts of a typeface that hold
+  your characters are fetched, so Google can tell roughly which kinds of characters you use
 
 ## 7. Troubleshooting
 
 | Symptom | Where to look |
 | --- | --- |
 | `multiple definition of ...` | The header is included from more than one file. Include it from one only; in another `.cpp`, write `#include <TinyGFX.h>` and `namespace MyDisplay { extern TinyGFX lcd; }` |
-| Some characters do not appear | The font does not have them. See the warnings under Code, and add them to the characters in use |
+| Some characters do not appear | The font does not have them. See the warnings under Code, and add them to the characters in use. If a decimal point or the like was too thin to show, raise the ink |
 | Part of the old value stays | The value is longer than its box. Widen the box, and check with the longest value as the example |
 | It stops working together with a sensor or an SD card | Turn off "Start SPI (Wire) here" and start it yourself before `MyDisplay::begin()`. Put the CS of an SD card on the same bus in "Other CS pins to hold high" |
 | Nothing on screen | "Troubleshooting" in [GUIDE_BEGINNER.md](GUIDE_BEGINNER.md) |

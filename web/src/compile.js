@@ -30,11 +30,18 @@ function packFont(project, f, needed, fontTool) {
   const absent = needed.filter((c) => !font.glyphs.has(c));
   if (font.glyphs.size === 0) return { empty: true, needed, absent };
   const name = symbolOf(project, f.id);
-  const source = fontTool.encodeCSource(font, { format: 'cellfont', symbolName: name, attribution: f.attribution });
-  // Where the text sits comes from the packed head font, not from the typeface:
+  let source;
+  try {
+    // One font, not a chain: TinyGFX places a line by the first of a chain, and
+    // the tool may put a short one there ("-" and "." before the digits).
+    source = fontTool.encodeCSource(font, { format: 'cellfont', symbolName: name, attribution: f.attribution, maxChain: 1 });
+  } catch (e) {
+    if (!JSON.stringify(Object.values(e)).includes('CELLFONT_TOO_LARGE')) throw e;  // the class name is lost in the minified build
+    return { empty: true, tooBig: true, needed, absent };  // more than a CellFont holds
+  }
+  // Where the text sits comes from the packed font, not from the typeface:
   // `width, height, xAdvance, yAdvance, xOffset, yOffset` in the CellFont.
-  const head = source.slice(source.lastIndexOf(`static const CellFont ${name} `));
-  const m = /\n {2}\d+, \d+, \d+, (\d+),\n {2}-?\d+, (-?\d+),\n/.exec(head);
+  const m = /\n {2}\d+, \d+, \d+, (\d+),\n {2}-?\d+, (-?\d+),\n/.exec(source.slice(source.lastIndexOf(`static const CellFont ${name} `)));
   if (!m) throw new Error('the font tool wrote a CellFont this tool cannot read');
   const bytes = Number(/^\/\/ Data {5}: (\d+) bytes$/m.exec(source)[1]);
   return {

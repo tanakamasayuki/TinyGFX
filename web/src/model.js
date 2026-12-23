@@ -149,7 +149,7 @@ export const codesOf = (text) => [...String(text ?? '')].map((c) => c.codePointA
 export function neededCodes(project, id, resolveCharset) {
   const f = project.fonts.find((x) => x.id === id);
   const set = new Set(codesOf(f.chars));
-  for (const c of resolveCharset({ sets: f.sets ?? [] })) if (c <= 0xffff) set.add(c);
+  for (const c of resolveCharset({ sets: f.sets ?? [], customRanges: f.ranges ?? '' })) if (c <= 0xffff) set.add(c);
   for (const s of project.screens) {
     for (const it of s.items) {
       if (it.font !== id) continue;
@@ -171,6 +171,12 @@ const oneLine = (v, max) => str(v, max).replace(/[\u0000-\u001f\u007f\u2028\u202
 const oneOf = (v, list, d) => (list.includes(v) ? v : d);
 const pin = (v, d) => int(v, d, -1, 255);
 const color = (v, d) => int(v, d, 0, 0xffff);
+
+/** Hex ranges within the BMP, "2190-21FF, 2603"; anything else is dropped. */
+export const rangesOf = (v) => str(v, 2000).split(',').map((x) => /^\s*(?:U\+)?([0-9a-f]{1,4})(?:\s*-\s*(?:U\+)?([0-9a-f]{1,4}))?\s*$/i.exec(x)).filter(Boolean)
+  .map((m) => (m[2] ? `${m[1]}-${m[2]}` : m[1]).toUpperCase()).join(', ');
+const creditOf = (a) => Object.fromEntries(['typeface', 'author', 'license', 'licenseUrl', 'origin', 'sourceHash']
+  .filter((k) => a?.[k]).map((k) => [k, oneLine(a[k], 300)]));
 
 function normalizePanel(p = {}) {
   if (p.id === 'custom') {
@@ -246,17 +252,15 @@ export function normalize(raw) {
   for (const f of raw.fonts ?? []) {
     const id = makeName(f.id, 'font', project.fonts.map((x) => x.id));
     const s = f.source ?? {};
-    const source = { kind: oneOf(s.kind, ['bundled', 'google', 'file'], 'file'), name: oneLine(s.name, 120) };
-    if (source.kind !== 'bundled') {
-      source.em = int(s.em, 16, 6, 200);
-      source.threshold = int(s.threshold, 128, 1, 255);
-    }
+    const source = { kind: oneOf(s.kind, ['google', 'file'], 'file'), name: oneLine(s.name, 120),
+      em: int(s.em, 16, 6, 200), threshold: int(s.threshold, 128, 1, 255) };
     if (source.kind === 'google') source.weight = int(s.weight, 400, 100, 900);
-    const attribution = {};
-    for (const k of ['typeface', 'author', 'license', 'licenseUrl', 'origin', 'sourceHash']) {
-      if (f.attribution?.[k]) attribution[k] = oneLine(f.attribution[k], 300);
-    }
+    source.fallback = oneLine(s.fallback, 120);  // '', 'auto' or a family, for what the typeface lacks
+    const attribution = creditOf(f.attribution);
+    const others = Array.isArray(f.attribution?.fallbacks) ? f.attribution.fallbacks : [];
+    if (others.length) attribution.fallbacks = others.slice(0, 40).map((a) => ({ ...creditOf(a), filled: int(a?.filled, 0, 0) }));
     project.fonts.push({ id, source, sets: (f.sets ?? []).filter((x) => /^[A-Za-z0-9]+$/.test(x)), chars: oneLine(f.chars, 20000),
+      ranges: rangesOf(f.ranges),
       attribution, missing: (f.missing ?? []).map(Number).filter(Number.isInteger), data: f.data ?? null });
   }
   for (const m of raw.images ?? []) {

@@ -5,7 +5,16 @@ import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
 import { L, button, checkField, colorField, h, numField, paint, selectField, textField } from './ui.js';
 
-const ui = { screen: 0, item: -1, zoom: 0, snap: 4, magnet: true };
+const ui = { screen: 0, item: -1, zoom: 0 };
+
+/** How the editor behaves: the browser's, not the project's. */
+const PREFS = 'tinygfx-builder.editor';
+const prefs = { grid: true, step: 8, snapGrid: true, snapItems: true };
+try {
+  const saved = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+  for (const k of ['grid', 'snapGrid', 'snapItems']) if (typeof saved[k] === 'boolean') prefs[k] = saved[k];
+  if ([2, 4, 8, 16, 32].includes(saved.step)) prefs.step = saved.step;
+} catch { /* the defaults */ }
 
 const typeName = (t) => ({ rect: L('矩形', 'Rectangle'), circle: L('円', 'Circle'), line: L('線', 'Line'), text: L('文字', 'Text'),
   value: L('値の文字', 'Value'), image: L('画像', 'Image'), area: L('予約', 'Reserved') }[t]);
@@ -89,6 +98,11 @@ export function editorView(app) {
     paint(picture, s);
     const c = marks.getContext('2d');
     c.clearRect(0, 0, marks.width, marks.height);
+    if (prefs.grid && prefs.step * zoom >= 4) {
+      c.fillStyle = '#8c8c8c60';
+      for (let x = prefs.step; x < W; x += prefs.step) c.fillRect(x * zoom, 0, 1, marks.height);
+      for (let y = prefs.step; y < H; y += prefs.step) c.fillRect(0, y * zoom, marks.width, 1);
+    }
     const frame = (b, color, dash) => {
       c.setLineDash(dash);
       c.strokeStyle = color;
@@ -119,7 +133,7 @@ export function editorView(app) {
   };
 
   const at = (e) => { const r = holder.getBoundingClientRect(); return [(e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom]; };
-  const grid = (v) => Math.round(v / ui.snap) * ui.snap;
+  const grid = (v, e) => (prefs.snapGrid && !e.altKey ? Math.round(v / prefs.step) * prefs.step : Math.round(v));
   let drag = null;
   holder.addEventListener('pointerdown', (e) => {
     if (e.button) return;
@@ -152,15 +166,15 @@ export function editorView(app) {
     const [x, y] = at(e);
     if (!drag.draft && Math.hypot(x - drag.from[0], y - drag.from[1]) * zoom < 4) return;
     if (drag.handle) {
-      drag.draft = drag.handle.drag(grid(x), grid(y));
+      drag.draft = drag.handle.drag(grid(x, e), grid(y, e));
       draw(drag.draft);
       return;
     }
     const b = boxOf(drag.it, ctx);
-    let dx = grid(b.x + x - drag.from[0]) - b.x;
-    let dy = grid(b.y + y - drag.from[1]) - b.y;
+    let dx = grid(b.x + x - drag.from[0], e) - b.x;
+    let dy = grid(b.y + y - drag.from[1], e) - b.y;
     let lines = null;
-    if (ui.magnet && !e.altKey) {
+    if (prefs.snapItems && !e.altKey) {
       const free = { ...b, x: b.x + x - drag.from[0], y: b.y + y - drag.from[1] };
       lines = magnet(free, screen.items.filter((it) => it !== drag.it).map((it) => boxOf(it, ctx)), W, H, Math.max(1, 5 / zoom));
       if (lines.x) dx = Math.round(free.x + lines.x.by) - b.x;
@@ -208,20 +222,28 @@ export function editorView(app) {
     h('p', { class: 'dim' }, L('値の文字は、ほかの部品を全部描いたあとに描かれます。', 'Values are drawn after everything else.')));
 
   // ---- the middle ----
+  const setPref = (patch) => {
+    Object.assign(prefs, patch);
+    try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* private mode */ }
+    app.render();
+  };
   const add = (type) => app.edit((p) => { const s = p.screens[ui.screen]; s.items.push(newItem(type, p, s)); ui.item = s.items.length - 1; });
   const stage = h('div', { class: 'stage' },
     h('div', { class: 'row' }, ITEM_TYPES.map((t) => button(`＋ ${typeName(t)}`, () => add(t), {
       disabled: ((t === 'text' || t === 'value') && !project.fonts.length) || (t === 'image' && !project.images.length),
-      title: t === 'image' ? L('先に「フォントと画像」で画像を追加します', 'Add a picture under "Fonts and images" first')
-        : t === 'text' || t === 'value' ? L('先に「フォントと画像」でフォントを追加します', 'Add a font under "Fonts and images" first')
+      title: t === 'image' ? L('先に「画像」で画像を追加します', 'Add a picture under "Images" first')
+        : t === 'text' || t === 'value' ? L('先に「フォント」でフォントを追加します', 'Add a font under "Fonts" first')
           : t === 'area' ? L('スケッチが直接描く場所。座標だけが出力されます', 'A place the sketch draws in; only its coordinates are written') : undefined }))),
     h('div', { class: 'scroll' }, holder),
     h('div', { class: 'row', style: 'margin:8px 0 0' },
       button('−', () => { ui.zoom = Math.max(1, zoom - 1); app.render(); }, { 'aria-label': L('縮小', 'Zoom out') }), h('span', {}, `×${zoom}`),
       button('＋', () => { ui.zoom = Math.min(12, zoom + 1); app.render(); }, { 'aria-label': L('拡大', 'Zoom in') }),
-      h('label', { class: 'check' }, L('格子', 'Grid'), h('select', { 'data-k': 'snap', onchange: (e) => { ui.snap = Number(e.target.value); } },
-        [1, 2, 4, 8, 16].map((n) => h('option', { value: String(n), selected: n === ui.snap }, `${n}px`)))),
-      checkField(L('端と中央に吸着（Alt で切）', 'Snap to edges (Alt: off)'), 'magnet', ui.magnet, (v) => { ui.magnet = v; }),
+      h('span', { class: 'tools' }, checkField(L('グリッドを表示', 'Show grid'), 'grid', prefs.grid, (v) => setPref({ grid: v })),
+        h('select', { 'data-k': 'step', 'aria-label': L('グリッドの間隔', 'Grid step'), onchange: (e) => setPref({ step: Number(e.target.value) }) },
+          [2, 4, 8, 16, 32].map((n) => h('option', { value: String(n), selected: n === prefs.step }, `${n}px`)))),
+      h('span', { class: 'tools', title: L('Alt を押しながらドラッグすると、どちらにも吸着しません', 'Hold Alt while dragging to snap to neither') }, L('スナップ', 'Snap to'),
+        checkField(L('グリッド', 'grid'), 'snap-grid', prefs.snapGrid, (v) => setPref({ snapGrid: v })),
+        checkField(L('部品と画面の端・中央', 'items and screen'), 'snap-items', prefs.snapItems, (v) => setPref({ snapItems: v }))),
       h('span', { class: 'grow' }), where));
 
   // ---- right: the settings of the selected item ----

@@ -21,221 +21,212 @@
   {
    "id": "body",
    "source": {
-    "kind": "bundled",
-    "name": "lgfxJapanGothic_16"
+    "kind": "google",
+    "name": "Noto Sans JP",
+    "em": 16,
+    "threshold": 100,
+    "weight": 400,
+    "fallback": ""
    },
    "sets": [],
    "chars": "",
+   "ranges": "",
    "attribution": {
-    "typeface": "lgfxJapanGothic_16",
-    "license": "IPA Font License Agreement v1.0",
-    "origin": "bundled:lgfxJapanGothic_16"
+    "typeface": "Noto Sans JP",
+    "author": "Google",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: Noto Sans JP"
    },
    "missing": [],
    "data": {
     "format": "lgfx-font-tool/font",
     "version": 1,
-    "familyName": "lgfxJapanGothic_16",
+    "familyName": "",
     "styleName": "Regular",
     "ascent": 14,
     "descent": 2,
     "lineHeight": 16,
     "meta": {
      "issues": [],
-     "sourceFormat": "u8g2",
-     "drawProfile": "u8g2",
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
      "fallback": {
-      "advance": 16,
-      "width": 16,
-      "xOffset": 0
+      "advance": 0,
+      "width": 0,
+      "xOffset": 0,
+      "drawBox": false
      },
      "format": {
-      "u8g2": {
-       "glyphCnt": 73,
-       "bbxMode": 0,
-       "bitsPer0": 3,
-       "bitsPer1": 2,
-       "bitsPerCharWidth": 5,
-       "bitsPerCharHeight": 5,
-       "bitsPerCharX": 5,
-       "bitsPerCharY": 5,
-       "bitsPerDeltaX": 6,
-       "maxCharWidth": 16,
-       "maxCharHeight": 16,
-       "xOffset": 0,
-       "yOffset": -2,
-       "ascentA": 12,
-       "descentG": -1,
-       "ascentPara": 13,
-       "descentPara": -1,
-       "startPosUpperA": 479,
-       "startPosLowerA": 938,
-       "startPosUnicode": 2766
+      "gen": {
+       "em": 16,
+       "threshold": 100,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
       }
-     },
-     "license": "IPA Font License Agreement v1.0",
-     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+     }
     },
     "glyphs": [
      {
       "cp": 37,
       "xOffset": 0,
-      "yOffset": -13,
-      "xAdvance": 8,
-      "width": 8,
-      "height": 14,
+      "yOffset": -12,
+      "xAdvance": 15,
+      "width": 14,
+      "height": 12,
       "bpp": 1,
-      "data": "YlKSlJRYaBYaKSlJSkY="
+      "data": "eGBsYMzAzMDNuG3se0wCxAbEBEwMbBg4"
      },
      {
       "cp": 46,
       "xOffset": 1,
-      "yOffset": -2,
-      "xAdvance": 8,
+      "yOffset": -3,
+      "xAdvance": 4,
       "width": 3,
-      "height": 2,
+      "height": 3,
       "bpp": 1,
-      "data": "4OA="
+      "data": "QODA"
      },
      {
       "cp": 48,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "eEjMlJSkpMTMSHg="
+      "data": "Pn5jY2Pj42NjY34+"
      },
      {
       "cp": 49,
-      "xOffset": 2,
+      "xOffset": 1,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 3,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 7,
+      "height": 12,
       "bpp": 1,
-      "data": "YOAgICAgICAgICA="
+      "data": "eHgYGBgYGBgYGP7+"
      },
      {
       "cp": 50,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "eMSEBAwYMGDAgPw="
+      "data": "Pn5HAwMGBgwcOH//"
      },
      {
       "cp": 51,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "eIwEBAwwDASEzHg="
+      "data": "Pn8DAw48HwMDQ/9+"
      },
      {
       "cp": 52,
       "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 8,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 9,
+      "height": 12,
       "bpp": 1,
-      "data": "BAwcFCRkRP8EBAQ="
+      "data": "DgAOAB4AHgA2ADYAZgDmAP+A/wAGAAYA"
      },
      {
       "cp": 53,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "/MCAgLjMhAQEjHg="
+      "data": "f35gYH5/AwMDQ/9+"
      },
      {
       "cp": 54,
       "xOffset": 1,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "OESAgLjMhISETHg="
+      "data": "Pn7gwPz+xsfHxn58"
      },
      {
       "cp": 55,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "/AQMCAgQEDAgICA="
+      "data": "/38GBgwMDBwYGBgY"
      },
      {
       "cp": 56,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "eMyEhEh4hISEjHg="
+      "data": "Pn9jY3M+fmPD438+"
      },
      {
       "cp": 57,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -12,
-      "xAdvance": 8,
-      "width": 6,
-      "height": 11,
+      "xAdvance": 9,
+      "width": 8,
+      "height": 12,
       "bpp": 1,
-      "data": "eMyEhITMfAQEyHg="
+      "data": "PH5jw+NnfwMDB358"
      },
      {
       "cp": 8451,
-      "xOffset": 1,
-      "yOffset": -14,
+      "xOffset": 0,
+      "yOffset": -12,
       "xAdvance": 16,
-      "width": 13,
+      "width": 15,
       "height": 13,
       "bpp": 1,
-      "data": "4ACjwKYw7BAYGBgAEAAQABAAGAgIGAwwA+A="
+      "data": "eHzM/s3AeYADgAOAA4ADgAGAAcIA/gB+ABA="
      },
      {
       "cp": 12479,
-      "xOffset": 3,
+      "xOffset": 1,
       "yOffset": -13,
       "xAdvance": 16,
-      "width": 10,
-      "height": 13,
+      "width": 13,
+      "height": 14,
       "bpp": 1,
-      "data": "CAAYAB/AMMAggFiAjYAHAAIABgAMADgAYAA="
+      "data": "BwAGAA/4H/gYOHQw53BD4AHgAfAHsA4APAAQAA=="
      },
      {
       "cp": 12491,
-      "xOffset": 2,
-      "yOffset": -10,
+      "xOffset": 1,
+      "yOffset": -11,
       "xAdvance": 16,
-      "width": 12,
-      "height": 8,
+      "width": 13,
+      "height": 10,
       "bpp": 1,
-      "data": "f+AAAAAAAAAAAAAAAAD/8A=="
+      "data": "P/B/8AAAAAAAAAAAAAAAAP/4//g="
      },
      {
       "cp": 12514,
       "xOffset": 2,
-      "yOffset": -11,
+      "yOffset": -12,
       "xAdvance": 16,
-      "width": 12,
-      "height": 11,
+      "width": 13,
+      "height": 13,
       "bpp": 1,
-      "data": "f+AMAAwADAD/8AwADAAMAAwADAAH4A=="
+      "data": "f/B/8AwADAAMAP/4//gMAAwADAAOMAfwAeA="
      },
      {
       "cp": 12540,
@@ -243,59 +234,59 @@
       "yOffset": -7,
       "xAdvance": 16,
       "width": 14,
-      "height": 1,
+      "height": 2,
       "bpp": 1,
-      "data": "//w="
+      "data": "//z/+A=="
      },
      {
       "cp": 20869,
-      "xOffset": 2,
+      "xOffset": 1,
       "yOffset": -13,
       "xAdvance": 16,
-      "width": 12,
+      "width": 14,
       "height": 14,
       "bpp": 1,
-      "data": "BgAGAAYA//CEEIQQhhCNEIjQsFCgEIAQgBCA8A=="
+      "data": "AwADAP/8//zDDMMMw4zGzM5s/DzQHMAMwDzAfA=="
      },
      {
       "cp": 23460,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -13,
       "xAdvance": 16,
-      "width": 14,
+      "width": 15,
       "height": 14,
       "bpp": 1,
-      "data": "AwADAP/8wAz//ARACCB/8AMIAwB/+AMAAwD//A=="
+      "data": "AYB//mAGf/4//AYwD/g//AGEAYA//AGA//7//g=="
      },
      {
       "cp": 24230,
-      "xOffset": 1,
+      "xOffset": 0,
       "yOffset": -13,
       "xAdvance": 16,
-      "width": 14,
-      "height": 14,
+      "width": 15,
+      "height": 15,
       "bpp": 1,
-      "data": "AQB/+EAAREB//ERAR8BAAF/wRCBCQMGAhni4CA=="
+      "data": "AYA//j/+Ixg//iMYIxhj+GAAf/xnGGPwYfDf/lwO"
      },
      {
       "cp": 28201,
       "xOffset": 1,
-      "yOffset": -12,
+      "yOffset": -14,
       "xAdvance": 16,
-      "width": 14,
-      "height": 13,
+      "width": 15,
+      "height": 15,
       "bpp": 1,
-      "data": "Z/A0EAfwxBBn8CAAAAAP+ClIKUhpSElIn/w="
+      "data": "QAB3+D4YBhgH+MYY9/gn+AAAH/w9LD0sbSztLN/+"
      },
      {
       "cp": 28287,
       "xOffset": 1,
-      "yOffset": -12,
+      "yOffset": -14,
       "xAdvance": 16,
-      "width": 14,
-      "height": 13,
+      "width": 15,
+      "height": 15,
       "bpp": 1,
-      "data": "z/goCA/4yAhoCC/4AUAJTClIbVhFUEFAn/w="
+      "data": "QAD//DwMDAwP/MwM7/wn+AHgPext7Gf4Z/jB4N/+"
      }
     ]
    }
@@ -303,181 +294,172 @@
   {
    "id": "big",
    "source": {
-    "kind": "bundled",
-    "name": "lgfxJapanGothic_40"
+    "kind": "google",
+    "name": "Roboto",
+    "em": 40,
+    "threshold": 128,
+    "weight": 400,
+    "fallback": ""
    },
    "sets": [],
    "chars": "",
+   "ranges": "",
    "attribution": {
-    "typeface": "lgfxJapanGothic_40",
-    "license": "IPA Font License Agreement v1.0",
-    "origin": "bundled:lgfxJapanGothic_40"
+    "typeface": "Roboto",
+    "author": "Christian Robertson",
+    "license": "Apache License 2.0",
+    "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+    "origin": "Google Fonts: Roboto"
    },
    "missing": [],
    "data": {
     "format": "lgfx-font-tool/font",
     "version": 1,
-    "familyName": "lgfxJapanGothic_40",
+    "familyName": "",
     "styleName": "Regular",
-    "ascent": 35,
-    "descent": 5,
-    "lineHeight": 40,
+    "ascent": 29,
+    "descent": 0,
+    "lineHeight": 29,
     "meta": {
      "issues": [],
-     "sourceFormat": "u8g2",
-     "drawProfile": "u8g2",
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
      "fallback": {
-      "advance": 40,
-      "width": 40,
-      "xOffset": 0
+      "advance": 0,
+      "width": 0,
+      "xOffset": 0,
+      "drawBox": false
      },
      "format": {
-      "u8g2": {
-       "glyphCnt": 73,
-       "bbxMode": 0,
-       "bitsPer0": 4,
-       "bitsPer1": 3,
-       "bitsPerCharWidth": 6,
-       "bitsPerCharHeight": 6,
-       "bitsPerCharX": 7,
-       "bitsPerCharY": 7,
-       "bitsPerDeltaX": 7,
-       "maxCharWidth": 40,
-       "maxCharHeight": 40,
-       "xOffset": 0,
-       "yOffset": -5,
-       "ascentA": 30,
-       "descentG": -4,
-       "ascentPara": 33,
-       "descentPara": -3,
-       "startPosUpperA": 1332,
-       "startPosLowerA": 2631,
-       "startPosUnicode": 7813
+      "gen": {
+       "em": 40,
+       "threshold": 128,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
       }
-     },
-     "license": "IPA Font License Agreement v1.0",
-     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+     }
     },
     "glyphs": [
      {
       "cp": 45,
-      "xOffset": 2,
-      "yOffset": -17,
-      "xAdvance": 20,
-      "width": 16,
+      "xOffset": 0,
+      "yOffset": -14,
+      "xAdvance": 11,
+      "width": 11,
       "height": 3,
       "bpp": 1,
-      "data": "////////"
+      "data": "/+D/4P/g"
      },
      {
       "cp": 46,
-      "xOffset": 4,
+      "xOffset": 3,
       "yOffset": -5,
-      "xAdvance": 20,
+      "xAdvance": 11,
       "width": 5,
       "height": 5,
       "bpp": 1,
-      "data": "+Pj4+Pg="
+      "data": "YPD48PA="
      },
      {
       "cp": 48,
       "xOffset": 2,
-      "yOffset": -31,
-      "xAdvance": 20,
-      "width": 16,
-      "height": 30,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 19,
+      "height": 29,
       "bpp": 1,
-      "data": "B+AP8B/4PDw4HHgecB5wPnA+cC7wb/BP8M/wz/GP8Y/zD/MP8g/2D3QOfA58DngOeB44HDw8H/gP8Afg"
+      "data": "B/gAD/4AH/8APx+AfA+AeAfAeAPA+APA8APA8APA8APA8APA8APg8APg8APg8APg8APg8APA8APA8APA8APA+APAeAPAeAeAfA+APx+AH/8AD/4AB/gA"
      },
      {
       "cp": 49,
-      "xOffset": 5,
-      "yOffset": -30,
-      "xAdvance": 20,
-      "width": 7,
-      "height": 28,
+      "xOffset": 3,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 12,
+      "height": 29,
       "bpp": 1,
-      "data": "Dh5+/u6ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg=="
+      "data": "AHAD8B/wf/D/8P3w4fAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8AHwAfAB8A=="
      },
      {
       "cp": 50,
       "xOffset": 2,
-      "yOffset": -31,
-      "xAdvance": 20,
-      "width": 16,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 19,
       "height": 29,
       "bpp": 1,
-      "data": "B+AP+D/8PD54HnAOcA/gD+AP4A4ADgAOABwAPAB4APAB4APABwAOAB4APAA4AHgAcADwAP///////w=="
+      "data": "B/gAH/4AP/8Afz+AeA+A+AfA8APA8APA8APAAAPAAAeAAAeAAA+AAB8AAB4AAD4AAHwAAPgAAfAAA+AAB8AAD4AADwAAHgAAPAAAfAAA///g///g///g"
      },
      {
       "cp": 51,
       "xOffset": 2,
-      "yOffset": -31,
-      "xAdvance": 20,
-      "width": 16,
-      "height": 30,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 18,
+      "height": 29,
       "bpp": 1,
-      "data": "B+Af8D/4fDxwHvAO4A4ADgAOAA4ADgAeADwH+AfgB/gAPAAOAA8ABwAHAAfgB+AH8A9wD3g+P/wf+Afg"
+      "data": "B/gAH/4AP/8Afh+A+AeA8AeA8AfA8APAAAfAAAeAAA+AAD8AB/4AB/wAB/4AAH8AAA+AAAfAAAPAAAPAAAPA8APA8APA8AfA+AeAfj+AP/8AH/4AB/gA"
      },
      {
       "cp": 52,
       "xOffset": 1,
-      "yOffset": -30,
-      "xAdvance": 20,
-      "width": 18,
-      "height": 28,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 21,
+      "height": 29,
       "bpp": 1,
-      "data": "AB4AAD4AAD4AAH4AAP4AAO4AAc4AAc4AA44ABw4ABw4ADg4AHA4AHA4AOA4AOA4AcA4A4A4A///A///A///AAA4AAA4AAA4AAA4AAA4AAA4AAA4A"
+      "data": "AA+AAA+AAB+AAD+AAD+AAH+AAPeAAPeAAeeAA8eAA8eAB4eAD4eADweAHgeAHgeAPAeAeAeAeAeA///4///4///4AAeAAAeAAAeAAAeAAAeAAAeAAAeA"
      },
      {
       "cp": 53,
-      "xOffset": 2,
-      "yOffset": -30,
-      "xAdvance": 20,
-      "width": 16,
+      "xOffset": 3,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 18,
       "height": 29,
       "bpp": 1,
-      "data": "f/5//n/+cABwAHAAcABwAHAAceB3+H/8fD54HnAPMAcABwAHAAcABwAH4AfwB3AOeB48PD/8H/gH4A=="
+      "data": "P/+AP/+AP/+AP/+APAAAPAAAOAAAeAAAeAAAeMAAf/wAf/4Af/8Afj+AOA+AAAfAAAfAAAPAAAPAAAPAAAPA8APA8AfA+AeAeA+Afj8AP/8AH/4AB/gA"
      },
      {
       "cp": 54,
       "xOffset": 2,
-      "yOffset": -31,
-      "xAdvance": 20,
-      "width": 16,
-      "height": 30,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 19,
+      "height": 29,
       "bpp": 1,
-      "data": "A+AH+A/8Hh48DjgOcA9wAHAAYADgAOPg5/jv/Pw++A7wD/AH8AfwB+AH8AdwB3AHcA44Hjw8H/wP+APg"
+      "data": "AH4AAf4AB/4AD/gAH4AAHwAAPgAAPAAAfAAAeAAAefwAf/8Af/+A/x+A/AfA+APA+APA+APg+AHg+AHgeAHgeAPgeAPAfAPAPgfAH5+AH/8AB/4AA/wA"
      },
      {
       "cp": 55,
-      "xOffset": 2,
-      "yOffset": -30,
-      "xAdvance": 20,
-      "width": 16,
-      "height": 28,
+      "xOffset": 1,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 20,
+      "height": 29,
       "bpp": 1,
-      "data": "////////AA4ADgAOABwAHAA8ADgAOABwAHAAcADgAOAA4AHAAcABwAPAA4ADgAeABwAHAA8ADwA="
+      "data": "///w///w///wAAHgAAHgAAHgAAPAAAPAAAeAAAeAAA8AAA8AAB4AAB4AAD4AADwAADwAAHgAAHgAAPAAAPAAAfAAAeAAA+AAA8AAB8AAB4AAB4AADwAA"
      },
      {
       "cp": 56,
-      "xOffset": 1,
-      "yOffset": -31,
-      "xAdvance": 20,
-      "width": 18,
-      "height": 30,
+      "xOffset": 2,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 19,
+      "height": 29,
       "bpp": 1,
-      "data": "A/AAD/wAH/4AHh4APA8AOAcAOAcAOAcAOAcAOAcAOAcAHA4AHh4AB/gAD/wAH/4APg8AeAeAcAOAcAOA8APA8APA8APAcAOAcAOAeAeAPB8AH/4AD/wAA/AA"
+      "data": "B/gAD/4AP/8APx+AfA+AeAfAeAPAeAPAeAPAeAfAfAeAPg+AH/8AD/4AH/4AP/8AfA+AeAfA+APA8APA8APg8APg8APA+APAfAfAfx+AP/8AH/4AB/gA"
      },
      {
       "cp": 57,
       "xOffset": 2,
-      "yOffset": -31,
-      "xAdvance": 20,
-      "width": 16,
-      "height": 30,
+      "yOffset": -29,
+      "xAdvance": 22,
+      "width": 18,
+      "height": 29,
       "bpp": 1,
-      "data": "B+AP8D/4PDxwHHAO4A7gDuAH4AfgD/APcA94H3w/P/8f9wfHAAcABwAHAAbwDnAOcA54HDw8H/gP8AfA"
+      "data": "B/AAH/wAP/4Afz8AfA+A+AeA8AeA8AfA8APA8APA8APA8APA8APA+AfAfA/Afj/AP//AH/vAD/PAAAeAAAeAAAeAAA8AAB8AAD4AA/wAD/gAD/AAD8AA"
      }
     ]
    }

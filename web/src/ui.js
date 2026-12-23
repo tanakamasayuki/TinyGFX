@@ -22,7 +22,7 @@ export function h(tag, props = {}, ...children) {
     else if (k === 'value') el.value = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...children.flat(3).filter((c) => c !== null && c !== undefined && c !== false));
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return el;
 }
 
@@ -44,9 +44,21 @@ export const numField = (label, k, value, set, o = {}) => field(label,
       else set(Math.min(o.max ?? 32767, Math.max(o.min ?? -32768, n)));
     } }), o.class);
 
+/** Options are [value, text] or [value, text, group]; a group's options come together. */
 export const selectField = (label, k, value, options, set, o = {}) => field(label,
   h('select', { 'data-k': k, onchange: (e) => set(options[e.target.selectedIndex][0]) },
-    options.map(([v, text]) => h('option', { selected: v === value }, text))), o.class);
+    grouped(options).map(([group, list]) => {
+      const items = list.map(([v, text]) => h('option', { selected: v === value }, text));
+      return group ? h('optgroup', { label: group }, items) : items;
+    })), o.class);
+function grouped(options) {
+  const out = [];
+  for (const o of options) {
+    if (!out.length || out.at(-1)[0] !== o[2]) out.push([o[2], []]);
+    out.at(-1)[1].push(o);
+  }
+  return out;
+}
 
 export const checkField = (label, k, value, set, o = {}) => h('label', { class: `check ${o.class ?? ''}` },
   h('input', { type: 'checkbox', 'data-k': k, checked: !!value, onchange: (e) => set(e.target.checked) }), label);

@@ -23,77 +23,68 @@
   {
    "id": "body",
    "source": {
-    "kind": "bundled",
-    "name": "lgfxJapanGothic_12"
+    "kind": "google",
+    "name": "DotGothic16",
+    "em": 16,
+    "threshold": 176,
+    "weight": 400,
+    "fallback": ""
    },
    "sets": [],
    "chars": "",
+   "ranges": "",
    "attribution": {
-    "typeface": "lgfxJapanGothic_12",
-    "license": "IPA Font License Agreement v1.0",
-    "origin": "bundled:lgfxJapanGothic_12"
+    "typeface": "DotGothic16",
+    "author": "Fontworks",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: DotGothic16"
    },
    "missing": [],
    "data": {
     "format": "lgfx-font-tool/font",
     "version": 1,
-    "familyName": "lgfxJapanGothic_12",
+    "familyName": "",
     "styleName": "Regular",
-    "ascent": 11,
-    "descent": 2,
-    "lineHeight": 13,
+    "ascent": 14,
+    "descent": 0,
+    "lineHeight": 14,
     "meta": {
      "issues": [],
-     "sourceFormat": "u8g2",
-     "drawProfile": "u8g2",
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
      "fallback": {
-      "advance": 12,
-      "width": 12,
-      "xOffset": 0
+      "advance": 0,
+      "width": 0,
+      "xOffset": 0,
+      "drawBox": false
      },
      "format": {
-      "u8g2": {
-       "glyphCnt": 73,
-       "bbxMode": 0,
-       "bitsPer0": 3,
-       "bitsPer1": 3,
-       "bitsPerCharWidth": 4,
-       "bitsPerCharHeight": 4,
-       "bitsPerCharX": 5,
-       "bitsPerCharY": 5,
-       "bitsPerDeltaX": 5,
-       "maxCharWidth": 12,
-       "maxCharHeight": 13,
-       "xOffset": 0,
-       "yOffset": -2,
-       "ascentA": 9,
-       "descentG": -1,
-       "ascentPara": 10,
-       "descentPara": -1,
-       "startPosUpperA": 362,
-       "startPosLowerA": 698,
-       "startPosUnicode": 2081
+      "gen": {
+       "em": 16,
+       "threshold": 176,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
       }
-     },
-     "license": "IPA Font License Agreement v1.0",
-     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+     }
     },
     "glyphs": [
      {
       "cp": 45,
       "xOffset": 1,
       "yOffset": -5,
-      "xAdvance": 6,
-      "width": 4,
+      "xAdvance": 8,
+      "width": 6,
       "height": 1,
       "bpp": 1,
-      "data": "8A=="
+      "data": "/A=="
      },
      {
       "cp": 46,
       "xOffset": 1,
-      "yOffset": -2,
-      "xAdvance": 6,
+      "yOffset": -3,
+      "xAdvance": 8,
       "width": 2,
       "height": 2,
       "bpp": 1,
@@ -101,133 +92,133 @@
      },
      {
       "cp": 48,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "YJCw0NDQkGA="
+      "data": "PGbDw8PDw8PDw8NmPA=="
      },
      {
       "cp": 49,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 3,
-      "height": 8,
+      "xOffset": 2,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 4,
+      "height": 13,
       "bpp": 1,
-      "data": "YKAgICAgICA="
+      "data": "8DAwMDAwMDAwMDAwMA=="
      },
      {
       "cp": 50,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "cJCQECBAgPA="
+      "data": "PGbDw8MGDDhgwMDA/w=="
      },
      {
       "cp": 51,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "8JAQYBAQkPA="
+      "data": "PGbDwwMGPAYDw8NmPA=="
      },
      {
       "cp": 52,
       "xOffset": 0,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 6,
-      "height": 8,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "GBgoSEj8CAg="
+      "data": "AgYGCgoSEiIiQv8CAg=="
      },
      {
       "cp": 53,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "8ICA8JAQkPA="
+      "data": "/sDAwMD85sMDA8NmPA=="
      },
      {
       "cp": 54,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "cJCA8JCQkHA="
+      "data": "PGbDw8D85sPDw8NmPA=="
      },
      {
       "cp": 55,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "8BAQICAgQEA="
+      "data": "/wMGBgwMDBgYGDAwMA=="
      },
      {
       "cp": 56,
       "xOffset": 0,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 6,
-      "height": 8,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "eEhIMEiESHg="
+      "data": "PGbDw8NmPGbDw8NmPA=="
      },
      {
       "cp": 57,
-      "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 6,
-      "width": 4,
-      "height": 8,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
       "bpp": 1,
-      "data": "YJCQkPAQkGA="
+      "data": "PGbDw8PDw2c/A8NmPA=="
      },
      {
       "cp": 8451,
       "xOffset": 1,
-      "yOffset": -10,
-      "xAdvance": 12,
-      "width": 10,
-      "height": 9,
+      "yOffset": -14,
+      "xAdvance": 16,
+      "width": 15,
+      "height": 14,
       "bpp": 1,
-      "data": "zwDRgDCAIAAgACAAIMAQgA8A"
+      "data": "YACx+JYM5AZsAggCCAAIAAgACAAIAgQCBgQB+A=="
      },
      {
       "cp": 23460,
-      "xOffset": 1,
-      "yOffset": -10,
-      "xAdvance": 12,
-      "width": 10,
-      "height": 10,
+      "xOffset": 0,
+      "yOffset": -14,
+      "xAdvance": 16,
+      "width": 15,
+      "height": 14,
       "bpp": 1,
-      "data": "CAD/wIBA/8ATAH+ACAB/gAgA/8A="
+      "data": "AYB//mACYAIf+AMwBhAMeD/IAYA//AGAAYD//g=="
      },
      {
       "cp": 28201,
       "xOffset": 1,
-      "yOffset": -9,
-      "xAdvance": 12,
-      "width": 10,
-      "height": 9,
+      "yOffset": -14,
+      "xAdvance": 16,
+      "width": 15,
+      "height": 14,
       "bpp": 1,
-      "data": "34AfgJCAX4AAAB/AVUDVQL/A"
+      "data": "QABj+DIYA/hCGGIIM/gAABf8FaQkpCSkRKSf/g=="
      }
     ]
    }
@@ -259,7 +250,7 @@
     },
     {
      "type": "text",
-     "x": 116,
+     "x": 112,
      "y": 0,
      "color": 65535,
      "text": "℃",

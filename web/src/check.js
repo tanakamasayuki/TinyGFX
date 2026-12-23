@@ -43,7 +43,8 @@ export function check(project, ctx) {
 
   for (const f of project.fonts) {
     const c = ctx.fonts.get(f.id) ?? ctx.empty.get(f.id);
-    if (!c.needed.length) out.push({ code: 'fontUnused', font: f.id });
+    if (c.tooBig) out.push({ code: 'tooBig', font: f.id });
+    else if (!c.needed.length) out.push({ code: 'fontUnused', font: f.id });
     else if (c.absent.length) out.push({ code: 'glyphs', font: f.id, chars: String.fromCharCode(...c.absent.slice(0, 40)), count: c.absent.length });
   }
 

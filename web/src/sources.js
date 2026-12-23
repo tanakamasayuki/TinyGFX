@@ -25,39 +25,80 @@ export const canBuild = (f) => f.source.kind !== 'file' || files.has(f.attributi
 
 export const googleFonts = async () => (await import('lgfx-font-tool/googlefonts')).FONTS;
 
-/**
- * The glyphs of `codes`, from the font's source.
- * Returns { data, missing, attribution }: what to store in the project.
- */
-export async function buildFont(f, codes) {
-  const { kind, name, em, threshold, weight } = f.source;
-  if (!codes.length) return { data: null, missing: [], attribution: f.attribution };
-  if (kind === 'bundled') {
-    const all = await fontTool.loadFont(name);
-    const font = fontTool.subset(all, codes);
-    return { data: font.glyphs.size ? fontTool.serializeFont(font) : null, missing: codes.filter((c) => !font.glyphs.has(c)),
-      attribution: { typeface: name, license: all.meta.license, origin: `bundled:${name}` } };
+/** A Google Fonts family, with the parts of it that hold `codes` loaded. Null when it holds none. */
+async function loadGoogle(name, weight, codes) {
+  const { findFont, loadGoogleFont } = await import('lgfx-font-tool/googlefonts');
+  const entry = findFont(name);
+  if (!entry) throw new Error(`unknown Google Fonts family: ${name}`);
+  // Not every family has every weight, and the list does not say which it has.
+  for (const w of weight === 400 ? [400] : [weight, 400]) {
+    const key = `${name}/${w}`;
+    try {
+      const loaded = await loadGoogleFont(name, codes, { weight: w, into: google.get(key) ?? null });
+      google.set(key, loaded);
+      return { family: loaded.family, weight: w, credit: { typeface: name, author: entry.by, license: entry.license.name, licenseUrl: entry.license.url,
+        origin: `Google Fonts: ${name}` } };
+    } catch (e) {
+      if (/covers none/.test(e.message)) return null;
+      if (w === 400 || !/HTTP 400/.test(e.message)) throw e;
+    }
   }
-  let made;
-  let attribution;
-  const common = { em, codepoints: codes, bpp: 1, threshold, familyName: name };
+}
+
+/**
+ * The glyphs of `codes`, from the font's source and, for what it lacks, from
+ * the typefaces chosen to fill in. Returns what to store in the project:
+ * { data, missing, attribution } and, when the weight had to change, `source`.
+ */
+export async function buildFont(f, codes, onProgress) {
+  const { kind, name, em, threshold, fallback } = f.source;
+  if (!codes.length) return { data: null, missing: [], attribution: f.attribution };
+  const common = { em, bpp: 1, threshold, familyName: name, codepoints: codes, onProgress };
+  let from = null;
+  let font = null;
+  let missing = codes;
+  let attribution = f.attribution;
+  let source;
   if (kind === 'google') {
-    const { findFont, loadGoogleFont } = await import('lgfx-font-tool/googlefonts');
-    const entry = findFont(name);
-    if (!entry) throw new Error(`unknown Google Fonts family: ${name}`);
-    const key = `${name}/${weight}`;
-    const loaded = await loadGoogleFont(name, codes, { weight, into: google.get(key) ?? null });
-    google.set(key, loaded);
-    made = await fontTool.generateFont({ ...common, family: loaded.family, style: { weight } });
-    attribution = { typeface: name, author: entry.by, license: entry.license.name, licenseUrl: entry.license.url,
-      origin: `Google Fonts: ${name}` };
+    const g = await loadGoogle(name, f.source.weight, codes);
+    attribution = (g ?? await loadGoogle(name, 400, [0x20]))?.credit ?? { typeface: name, origin: `Google Fonts: ${name}` };
+    if (g) from = { family: g.family, style: { weight: g.weight } };
+    if (g && g.weight !== f.source.weight) source = { ...f.source, weight: g.weight };
   } else {
     const bytes = files.get(f.attribution.sourceHash);
     if (!bytes) throw new Error('the font file has to be chosen again');
-    made = await fontTool.generateFont({ ...common, source: bytes.slice(0) });
-    attribution = f.attribution;
+    from = { source: bytes.slice(0) };
   }
-  return { data: made.font.glyphs.size ? fontTool.serializeFont(made.font) : null, missing: made.missing, attribution };
+  if (from) ({ font, missing } = await fontTool.generateFont({ ...common, ...from }));
+  const { fallbacks: _, ...own } = attribution;
+  const fallbacks = [];
+  if (missing.length && fallback) {
+    const { FALLBACK_CHAIN } = await import('lgfx-font-tool/googlefonts');
+    const others = [];
+    for (const other of fallback === 'auto' ? FALLBACK_CHAIN : [fallback]) {
+      const g = other === name ? null : await loadGoogle(other, f.source.weight ?? 400, missing);
+      if (g) others.push(g);
+    }
+    if (others.length) {
+      // The tool joins the typefaces and works the line height out again.
+      const [first, ...rest] = [...(from ? [from] : []), ...others.map((g) => ({ family: g.family }))];
+      const made = await fontTool.generateFont({ ...common, ...first, fallbacks: rest });
+      ({ font, missing } = made);
+      const skipped = from ? 0 : 1;
+      if (skipped) fallbacks.push({ ...others[0].credit, filled: font.glyphs.size - made.filled.reduce((n, x) => n + x.codepoints.length, 0) });
+      for (const x of made.filled) if (x.codepoints.length) fallbacks.push({ ...others[x.index + skipped].credit, filled: x.codepoints.length });
+    }
+  }
+  return { data: font?.glyphs.size ? fontTool.serializeFont(font) : null, missing, attribution: { ...own, ...(fallbacks.length ? { fallbacks } : {}) },
+    ...(source ? { source } : {}) };
+}
+
+/** Just the preview's few characters, ready to draw - well before the whole font is. */
+export async function previewFont(f, codes) {
+  const { data } = await buildFont(f, codes);
+  if (!data) return null;
+  const font = fontTool.deserializeFont(data);
+  return { lineHeight: font.lineHeight, ascent: font.ascent, glyph: (c) => font.glyphs.get(c) };
 }
 
 export async function readImage(blob) {

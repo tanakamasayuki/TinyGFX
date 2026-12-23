@@ -3,17 +3,18 @@ import { BOARDS, BUS_TYPES, FILE_SUFFIX, busOf, makeName, neededCodes, newProjec
 import { PANELS } from './panels.js';
 import { compile } from './compile.js';
 import { exampleSketch, generate } from './generate.js';
-import { Surface, drawScreen, textWidth } from './raster.js';
+import { Surface } from './raster.js';
 import { check } from './check.js';
 import { Store } from './store.js';
-import { addFontFile, buildFont, canBuild, googleFonts, hasOriginal, keepOriginal, readImage, resized, tools } from './sources.js';
+import { fontsView, resetFonts } from './fonts.js';
+import { buildFont, canBuild, hasOriginal, keepOriginal, readImage, resized, tools } from './sources.js';
 import { editorView, showItem } from './editor.js';
 import { L, button, checkField, download, h, lang, numField, paint, pickFile, selectField, setLang, textField } from './ui.js';
 
 const { fontTool } = tools;
 const store = new Store(() => refresh());
 const app = { get project() { return store.project; }, ctx: { fonts: new Map(), empty: new Map(), images: new Map() },
-  edit: (f, key) => store.edit(f, key), render: () => render() };
+  edit: (f, key) => store.edit(f, key), render: () => render(), say: (t) => say(t), attempt: (w) => attempt(w), previewing: null };
 let tab = 'panel';
 let message = '';
 const say = (text) => { message = text; render(); };
@@ -23,29 +24,42 @@ const attempt = (work) => async (...a) => { try { await work(...a); } catch (e) 
 // ---- keeping the glyphs in step with the screens ---------------------------
 
 const failed = new Map();  // font id -> the request that failed, so it is not repeated forever
+const building = new Map();  // font id -> the request being made
+const requestOf = (f) => JSON.stringify([f.source, f.attribution.sourceHash, neededCodes(store.project, f.id, fontTool.resolveCharset)]);
 async function ensureFonts() {
   for (const f of store.project.fonts) {
     const codes = neededCodes(store.project, f.id, fontTool.resolveCharset);
     const have = new Set([...(f.data?.glyphs ?? []).map((g) => g.cp), ...f.missing]);
-    if (codes.every((c) => have.has(c)) || !canBuild(f)) continue;
-    const request = JSON.stringify([f.source, codes]);
-    if (failed.get(f.id) === request) continue;
-    message = L(`フォント ${f.id} を作っています…`, `Making font ${f.id}…`);
-    renderStatus();
+    if (codes.every((c) => have.has(c)) || !canBuild(f)) { building.delete(f.id); continue; }
+    const request = requestOf(f);
+    const asked = { ...f };  // the project may move on while this is made
+    if (failed.get(f.id) === request || building.get(f.id) === request) continue;
+    building.set(f.id, request);
+    const current = () => building.get(f.id) === request;
+    const tell = (text) => { message = text; renderStatus(); };
     try {
-      const made = await buildFont(f, codes);
-      const now = store.project.fonts.find((x) => x.id === f.id);
-      if (now && JSON.stringify(now.source) === JSON.stringify(f.source)) store.patch(() => Object.assign(now, made));
-      message = '';
+      await app.previewing;  // what the user is looking at comes first
+      if (!current()) continue;
+      tell(L(`フォント ${f.id} を作っています…`, `Making font ${f.id}…`));
+      const made = await buildFont(asked, codes, ({ done, total }) => {
+        if (!current()) throw new Superseded();
+        if (total > 300) tell(L(`フォント ${f.id} を作っています… ${done.toLocaleString()} / ${total.toLocaleString()}`, `Making font ${f.id}… ${done.toLocaleString()} / ${total.toLocaleString()}`));
+      });
+      const now = store.project.fonts.find((x) => x.id === asked.id);
+      if (!current() || !now || requestOf(now) !== request) continue;
+      message = made.source ? L(`${asked.source.name} にウェイト ${asked.source.weight} は無いので、${made.source.weight} にしました`, `${asked.source.name} has no weight ${asked.source.weight}; ${made.source.weight} is used`) : '';
+      building.delete(f.id);
+      store.patch(() => Object.assign(now, made));
     } catch (e) {
+      if (e instanceof Superseded) continue;
       console.error(e);
+      building.delete(f.id);
       failed.set(f.id, request);
-      message = L(`フォント ${f.id} を作れませんでした: ${e.message}`, `Could not make font ${f.id}: ${e.message}`);
-      renderStatus();
+      tell(L(`フォント ${f.id} を作れませんでした: ${e.message}`, `Could not make font ${f.id}: ${e.message}`));
     }
-    return;  // patch() came back here for the rest
   }
 }
+class Superseded extends Error {}
 
 let turn = 0;
 async function refresh() {
@@ -64,13 +78,15 @@ async function refresh() {
 
 // ---- files -----------------------------------------------------------------
 
-const open = (text) => { store.replace(normalize(JSON.parse(text))); failed.clear(); showItem(0, -1); message = ''; };
+const open = (text) => { store.replace(normalize(JSON.parse(text))); failed.clear(); building.clear(); showItem(0, -1); resetFonts(); message = ''; };
 const openFile = attempt(async () => { const f = await pickFile('.json,application/json'); if (f) open(await f.text()); });
 const openSample = attempt(async (name) => { open(await (await fetch(`samples/${name}${FILE_SUFFIX}`)).text()); });
 const save = () => { download(`${store.project.name}${FILE_SUFFIX}`, `${JSON.stringify(store.project)}\n`, 'application/json'); say(L('プロジェクトを保存しました', 'Project saved')); };
 const exportHeader = () => { download(`${store.project.name}.h`, generate(store.project, app.ctx)); say(L(`${store.project.name}.h を書き出しました`, `Exported ${store.project.name}.h`)); };
 
 // ---- the panel tab ---------------------------------------------------------
+
+const panelName = (x) => `${x.driver} ${x.width}×${x.height}${x.id.split('_')[2] ? ` ${x.id.split('_')[2]}` : ''}`;
 
 function panelView() {
   const p = store.project.panel;
@@ -86,15 +102,15 @@ function panelView() {
   const boardPins = L('ボードの既定', "board's own");
 
   const choose = h('section', { class: 'card' }, h('h2', {}, L('パネル', 'Panel')), h('div', { class: 'fields' },
-    selectField(L('ボード', 'Board'), 'board', board?.id ?? '', [['', L('自分で配線', 'Wired by hand')], ...BOARDS.map((b) => [b.id, b.label])], (v) => {
-      const b = BOARDS.find((x) => x.id === v);
-      if (b) app.edit((q) => { q.panel = normalize({ ...newProject(), panel: b.panel }).panel; });
-    }),
-    selectField(L('パネル', 'Panel'), 'panel', p.id, [...PANELS.map((x) => [x.id, `${x.driver} ${x.width}×${x.height}${x.id.split('_')[2] ? ` ${x.id.split('_')[2]}` : ''}${x.mono ? L('（モノクロ）', ' (mono)') : ''}`]),
-      ['custom', L('使わない（lcd は自分で用意）', 'None (I set up lcd myself)')]], (v) => app.edit((q) => {
+    selectField(L('パネル', 'Panel'), 'panel', board ? `board:${board.id}` : p.id, [
+      ...BOARDS.map((x) => [`board:${x.id}`, x.label, L('ボード（ピンも決まる）', 'Boards (pins included)')]),
+      ...PANELS.filter((x) => !x.mono).map((x) => [x.id, panelName(x), L('カラー', 'Colour')]),
+      ...PANELS.filter((x) => x.mono).map((x) => [x.id, panelName(x), L('モノクロ', 'Monochrome')]),
+      ['custom', L('使わない（lcd は自分で用意）', 'None (I set up lcd myself)'), L('その他', 'Other')]], (v) => app.edit((q) => {
       const { width, height, mono } = surfaceOf(q);
-      q.panel = v === 'custom' ? { id: 'custom', width, height, mono } : normalize({ ...newProject(), panel: panelDefaults(v) }).panel;
-    }), { class: '' }),
+      const preset = BOARDS.find((x) => `board:${x.id}` === v)?.panel;
+      q.panel = v === 'custom' ? { id: 'custom', width, height, mono } : normalize({ ...newProject(), panel: preset ?? panelDefaults(v) }).panel;
+    })),
     e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
     !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
       checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v }))]),
@@ -130,88 +146,7 @@ function panelView() {
 }
 let advanced = false;
 
-// ---- fonts and images ------------------------------------------------------
-
-const bundled = (() => {
-  const families = new Map();
-  for (const e of fontTool.fontCatalog) {
-    // The size is the number at the end, before any style: efontJA_16_b, FreeSans9pt7b.
-    const m = /^(.*?)_?(\d+)(pt7b|_bi|_b|_i)?$/.exec(e.name);
-    const style = { _b: ' Bold', _i: ' Italic', _bi: ' Bold Italic' }[m?.[3]] ?? '';
-    const family = (m && /^(lgfxJapan|efont|Free|DejaVu|Orbitron|Roboto)/.test(e.name) ? m[1] : L('その他', 'Others')) + style;
-    if (!families.has(family)) families.set(family, []);
-    families.get(family).push(e);
-  }
-  return families;
-});
-const adding = { kind: 'bundled', family: 'lgfxJapanGothic', name: 'lgfxJapanGothic_16', google: 'Noto Sans JP', weight: 400, em: 16 };
-let catalogue = null;
-
-const SETS = () => [['digits', L('数字', 'Digits')], ['ascii', L('英数字と記号', 'ASCII')], ['hiragana', L('ひらがな', 'Hiragana')], ['katakana', L('カタカナ', 'Katakana')],
-  ['jaPunct', L('、。「」など', 'Japanese punctuation')], ['symUnits', L('単位の記号', 'Units')], ['symArrows', L('矢印', 'Arrows')], ['latinExt', L('欧文の拡張', 'Latin extended')],
-  ['hanJa1', L('JIS 第一水準の漢字', 'Kanji, JIS level 1')]].filter(([id]) => fontTool.ALL_SET_IDS.includes(id));
-
-const addFont = attempt(async () => {
-  let source;
-  let attribution = {};
-  if (adding.kind === 'bundled') source = { kind: 'bundled', name: adding.name };
-  else if (adding.kind === 'google') source = { kind: 'google', name: adding.google, weight: adding.weight, em: adding.em, threshold: 128 };
-  else {
-    const file = await pickFile('.ttf,.otf,.woff,.woff2');
-    if (!file) return;
-    attribution = { typeface: file.name, origin: file.name, sourceHash: await addFontFile(file) };
-    source = { kind: 'file', name: file.name, em: adding.em, threshold: 128 };
-  }
-  app.edit((p) => {
-    const id = makeName(p.fonts.length ? 'font' : 'body', 'font', p.fonts.map((f) => f.id));
-    p.fonts.push({ id, source, sets: p.screens.length ? [] : ['ascii'], chars: '', attribution, missing: [], data: null });
-    for (const s of p.screens) for (const it of s.items) if ('font' in it && !it.font) it.font = id;
-  });
-});
-
-function fontCard(f, i) {
-  const c = app.ctx.fonts.get(f.id);
-  const change = (patch) => app.edit((p) => { Object.assign(p.fonts[i], patch); });
-  // Another source or size makes every glyph again.
-  const again = (patch) => change({ source: { ...f.source, ...patch }, data: null, missing: [] });
-  const strip = h('div', { class: 'strip' });
-  if (c) {
-    const sample = String.fromCharCode(...c.needed.filter((x) => c.glyph(x)).slice(0, 120));
-    const s = new Surface(Math.min(4000, Math.max(1, textWidth(c, sample, 1))), c.lineHeight);
-    s.drawText(c, sample, 0, 0, 1, 0xffff);
-    const k = c.lineHeight < 28 ? 2 : 1;
-    const canvas = paint(h('canvas'), s);
-    canvas.style.width = `${s.width * k}px`;
-    strip.append(canvas);
-  }
-  const lost = f.source.kind === 'file' && !canBuild(f);
-  return h('section', { class: 'card' },
-    h('div', { class: 'row' }, h('h3', {}, `fonts::${f.id}`), h('span', { class: 'dim' }, `${f.source.name}${f.source.em ? ` ${f.source.em}px` : ''}`), h('span', { class: 'grow' }),
-      h('strong', {}, c ? L(`${c.count} 文字・${c.bytes.toLocaleString()} B・高さ ${c.lineHeight}`, `${c.count} glyphs · ${c.bytes.toLocaleString()} B · ${c.lineHeight} high`) : L('まだ空です', 'empty')),
-      button(L('削除', 'Delete'), () => app.edit((p) => { p.fonts.splice(i, 1); for (const s of p.screens) for (const it of s.items) if (it.font === f.id) it.font = p.fonts[0]?.id ?? null; }))),
-    strip,
-    h('div', { class: 'fields', style: 'margin-top:10px' },
-      textField(L('名前', 'Name'), `f${i}-id`, f.id, (v) => app.edit((p) => {
-        const id = makeName(v, 'font', p.fonts.filter((x, k) => k !== i).map((x) => x.id));
-        for (const s of p.screens) for (const it of s.items) if (it.font === f.id) it.font = id;
-        p.fonts[i].id = id;
-      })),
-      f.source.kind === 'bundled' ? selectField(L('大きさ', 'Size'), `f${i}-size`, f.source.name, ([...bundled().values()].find((l) => l.some((e) => e.name === f.source.name)) ?? []).map((e) => [e.name, `${e.name}（${e.lineHeight}）`]), (v) => again({ name: v }))
-        : [numField(L('大きさ（px）', 'Size (px)'), `f${i}-em`, f.source.em, (v) => again({ em: v }), { min: 6, max: 200 }),
-          numField(L('太さの調整（1〜255、小さいほど太い）', 'Threshold (1–255, lower is bolder)'), `f${i}-th`, f.source.threshold, (v) => again({ threshold: v }), { min: 1, max: 255 })],
-      f.source.kind === 'google' && numField(L('ウェイト', 'Weight'), `f${i}-w`, f.source.weight, (v) => again({ weight: v }), { min: 100, max: 900, step: 100 }),
-      textField(L('直接描画でも使う文字（画面で使う字は自動で入る）', 'Characters for your own drawing (those on the screens go in by themselves)'), `f${i}-chars`, f.chars, (v) => change({ chars: [...new Set(v)].join('') }), { class: 'wide', rows: '2' }),
-      h('div', { class: 'row wide' }, SETS().map(([id, label]) => checkField(label, `f${i}-${id}`, f.sets.includes(id), (on) => change({ sets: on ? [...f.sets, id] : f.sets.filter((x) => x !== id) }))))),
-    lost && h('p', { class: 'warn', style: 'margin-top:8px' }, L('入っている文字はそのまま使えます。文字を増やすときや大きさを変えるときは、元のファイルが要ります。 ', 'The glyphs already here keep working. To add some or change the size, the original file is needed. '),
-      button(L('ファイルを選ぶ', 'Choose the file'), attempt(async () => {
-        const file = await pickFile('.ttf,.otf,.woff,.woff2');
-        if (!file) return;
-        const sourceHash = await addFontFile(file);
-        app.edit((p) => { const x = p.fonts[i]; if (sourceHash !== x.attribution.sourceHash) { x.data = null; x.missing = []; } x.attribution = { ...x.attribution, typeface: file.name, origin: file.name, sourceHash }; x.source.name = file.name; });
-      }))),
-    f.attribution.license ? h('p', { class: 'dim', style: 'margin:8px 0 0' }, L(`ライセンス: ${f.attribution.license}（ヘッダにも書かれます）`, `Licence: ${f.attribution.license} (also written in the header)`))
-      : f.source.kind === 'file' && h('p', { class: 'warn', style: 'margin:8px 0 0' }, L('このフォントを製品やファイルに埋め込んで配ってよいか、ライセンスを確かめてください。', 'Check that this font’s licence lets you embed it and pass it on.')));
-}
+// ---- fonts, and images ------------------------------------------------------
 
 const addImage = attempt(async () => {
   const file = await pickFile('image/*');
@@ -248,30 +183,10 @@ function imageCard(m, i) {
     !hasOriginal(m.id) && h('p', { class: 'dim', style: 'margin:0' }, L('大きさを変えるときは、元の画像を追加し直します。', 'To change the size, add the original picture again.')));
 }
 
-function assetsView() {
-  if (adding.kind === 'google' && !catalogue) {
-    catalogue = [];
-    googleFonts().then((l) => { catalogue = l; render(); }, () => say(L('Google Fonts の一覧を読めませんでした', 'Could not read the Google Fonts list')));
-  }
-  const families = bundled();
-  const redraw = (patch) => { Object.assign(adding, patch); render(); };
-  const family = families.has(adding.family) ? adding.family : [...families.keys()][0];
-  return h('div', { class: 'page' },
-    h('section', { class: 'card' }, h('h2', {}, L('フォントを追加', 'Add a font')),
-      h('p', { class: 'dim' }, L('使う文字だけがプロジェクトに入ります。小さな画面には、くっきり出るビットマップのフォントが向いています。', 'Only the characters in use go into the project. On small screens the bitmap fonts look sharpest.')),
-      h('div', { class: 'fields' },
-        selectField(L('種類', 'From'), 'add-kind', adding.kind, [['bundled', L('ビットマップ', 'Bitmap fonts')], ['google', 'Google Fonts'], ['file', L('手元のファイル', 'A file of mine')]], (v) => redraw({ kind: v })),
-        adding.kind === 'bundled' && [selectField(L('書体', 'Typeface'), 'add-family', family, [...families.keys()].map((x) => [x, x]), (v) => redraw({ family: v, name: (families.get(v).find((e) => e.lineHeight >= 16) ?? families.get(v)[0]).name })),
-          selectField(L('大きさ', 'Size'), 'add-name', adding.name, families.get(family).map((e) => [e.name, `${e.name}（${e.lineHeight}）`]), (v) => redraw({ name: v }))],
-        adding.kind === 'google' && [selectField(L('書体', 'Typeface'), 'add-google', adding.google, (catalogue ?? []).map((e) => [e.family, e.family]), (v) => redraw({ google: v })),
-          numField(L('ウェイト', 'Weight'), 'add-weight', adding.weight, (v) => redraw({ weight: v }), { min: 100, max: 900, step: 100 })],
-        adding.kind !== 'bundled' && numField(L('大きさ（px）', 'Size (px)'), 'add-em', adding.em, (v) => redraw({ em: v }), { min: 6, max: 200 }),
-        button(L('追加', 'Add'), addFont, { class: 'primary' }))),
-    store.project.fonts.map(fontCard),
-    h('section', { class: 'card' }, h('h2', {}, L('画像を追加', 'Add a picture')),
-      h('p', { class: 'dim' }, L('画面に収まる大きさに縮めて入れます。透明な所は描かれません。', 'It is shrunk to fit the screen. Transparent parts are not drawn.')), button(L('画像を選ぶ', 'Choose a picture'), addImage, { class: 'primary' })),
-    store.project.images.map(imageCard));
-}
+const imagesView = () => h('div', { class: 'page' },
+  h('section', { class: 'card' }, h('h2', {}, L('画像を追加', 'Add a picture')),
+    h('p', { class: 'dim' }, L('画面に収まる大きさに縮めて入れます。透明な所は描かれません。', 'It is shrunk to fit the screen. Transparent parts are not drawn.')), button(L('画像を選ぶ', 'Choose a picture'), addImage, { class: 'primary' })),
+  store.project.images.map(imageCard));
 
 // ---- the code --------------------------------------------------------------
 
@@ -297,6 +212,7 @@ function warnings() {
     pin: () => L(`ピン ${w.pin} を 2 か所で使っています（${w.a} と ${w.b}）`, `Pin ${w.pin} is used twice (${w.a} and ${w.b})`),
     fontUnused: () => L(`フォント ${w.font} には文字がありません。使う文字を選ぶまで、ヘッダには出ません`, `Font ${w.font} has no characters; it stays out of the header until you choose some`),
     glyphs: () => L(`フォント ${w.font} に無い文字があります（${w.count} 文字）: ${w.chars}`, `Font ${w.font} lacks ${w.count} character(s): ${w.chars}`),
+    tooBig: () => L(`フォント ${w.font} は大きすぎて出力できません。文字を減らすか、小さくしてください`, `Font ${w.font} is too large to export. Use fewer characters or a smaller size`),
     noFont: () => L(`${at(w)}: フォントがありません`, `${at(w)}: no font`),
     noImage: () => L(`${at(w)}: 画像がありません`, `${at(w)}: no picture`),
     offScreen: () => L(`${at(w)}: 画面からはみ出しています`, `${at(w)}: reaches off the screen`),
@@ -306,7 +222,7 @@ function warnings() {
 
 // ---- the frame around the tabs ---------------------------------------------
 
-const TABS = { panel: [() => L('パネル', 'Panel'), panelView], assets: [() => L('フォントと画像', 'Fonts and images'), assetsView],
+const TABS = { panel: [() => L('パネル', 'Panel'), panelView], fonts: [() => L('フォント', 'Fonts'), () => fontsView(app)], images: [() => L('画像', 'Images'), imagesView],
   screens: [() => L('画面', 'Screens'), () => editorView(app)], code: [() => L('コード', 'Code'), codeView] };
 
 function renderTop() {
@@ -317,7 +233,7 @@ function renderTop() {
     h('nav', { class: 'tabs', role: 'tablist' }, Object.entries(TABS).map(([id, [label]]) => h('button', { type: 'button', role: 'tab', 'data-k': `tab-${id}`, 'aria-selected': String(id === tab), onclick: () => { tab = id; render(); } }, label()))),
     h('span', { class: 'grow' }),
     button('↶', () => store.undo(), { title: L('元に戻す', 'Undo'), disabled: !store.past.length, 'data-k': 'undo' }), button('↷', () => store.redo(), { title: L('やり直す', 'Redo'), disabled: !store.future.length, 'data-k': 'redo' }),
-    button(L('新規', 'New'), () => { store.replace(newProject()); tab = 'panel'; render(); }), button(L('開く', 'Open'), openFile),
+    button(L('新規', 'New'), () => { store.replace(newProject()); resetFonts(); tab = 'panel'; render(); }), button(L('開く', 'Open'), openFile),
     h('select', { 'aria-label': L('見本を開く', 'Open an example'), onchange: (e) => { const v = e.target.value; e.target.value = ''; if (v) openSample(v); } },
       h('option', { value: '' }, L('見本', 'Examples')), [['MinimalDisplay', L('初期化とフォントだけ', 'Setup and a font only')], ['ColorDisplay', L('カラー', 'Colour')], ['MonoDisplay', L('モノクロ', 'Monochrome')]].map(([v, t]) => h('option', { value: v }, t))),
     button(L('保存', 'Save'), save), button(`${p.name}.h`, exportHeader, { class: 'primary', title: L('ヘッダをダウンロード', 'Download the header') }),

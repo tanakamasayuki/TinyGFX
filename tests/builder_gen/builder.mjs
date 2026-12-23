@@ -29,18 +29,22 @@ async function preview(project, screenId, values) {
 
 // ---- the samples -----------------------------------------------------------
 
-async function font(project, id, name, chars = '') {
-  const f = { id, source: { kind: 'bundled', name }, sets: [], chars, missing: [], data: null,
-    attribution: { typeface: name, origin: `bundled:${name}` } };
+async function font(project, id, name, em, chars = '', threshold = 128) {
+  const f = { id, source: { kind: 'google', name, em, threshold, weight: 400 }, sets: [], chars, missing: [], data: null,
+    attribution: { typeface: name, origin: `Google Fonts: ${name}` } };
   project.fonts.push(f);
   return f;
 }
-/** Put the glyphs in, once the screens say which ones are needed. */
+/** Put the glyphs in, once the screens say which ones are needed. Goes to Google Fonts. */
 async function fill(project) {
+  const { defaultCacheDir, resolveSource } = await import('./node_modules/lgfx-font-tool/bin/sources.js');
   for (const f of project.fonts) {
-    const all = await fontTool.loadFont(f.source.name);
-    f.data = fontTool.serializeFont(fontTool.subset(all, model.neededCodes(project, f.id, fontTool.resolveCharset)));
-    f.attribution.license = all.meta.license;
+    const made = await resolveSource({ google: f.source.name, em: f.source.em, threshold: f.source.threshold,
+      codepoints: model.neededCodes(project, f.id, fontTool.resolveCharset), cache: defaultCacheDir(), offline: false });
+    f.data = fontTool.serializeFont(made.font);
+    f.missing = made.missing;
+    const { sourceHash, ...attribution } = made.attribution;  // the page does not have the whole file to hash
+    f.attribution = attribution;
   }
   return model.normalize(JSON.parse(JSON.stringify(project)));
 }
@@ -63,13 +67,13 @@ async function disc(id, n, colors) {
 const SAMPLES = {
   async MinimalDisplay() {
     const p = project('MinimalDisplay', structuredClone(model.BOARDS.find((b) => b.id === 'm5stack-core').panel));
-    await font(p, 'body', 'lgfxJapanGothic_16', 'Hello, 0123456789');
+    await font(p, 'body', 'Roboto', 24, 'Hello, 0123456789');
     return p;
   },
   async ColorDisplay() {
     const p = project('ColorDisplay', model.panelDefaults('ST7789_240x240'));
-    await font(p, 'body', 'lgfxJapanGothic_16');
-    await font(p, 'big', 'lgfxJapanGothic_40');
+    await font(p, 'body', 'Noto Sans JP', 16, '', 100);
+    await font(p, 'big', 'Roboto', 40);
     p.screens.push({ id: 'Main', background: 0, items: [
       { type: 'rect', x: 0, y: 0, w: 240, h: 28, r: 0, fill: true, color: 0x1945 },
       { type: 'rect', x: 8, y: 36, w: 224, h: 96, r: 6, fill: false, color: 0x4a69 },
@@ -84,10 +88,10 @@ const SAMPLES = {
   },
   async MonoDisplay() {
     const p = project('MonoDisplay', { ...model.panelDefaults('SSD1306_128x64'), bufferPages: 1 });
-    await font(p, 'body', 'lgfxJapanGothic_12');
+    await font(p, 'body', 'DotGothic16', 16, '', 176);
     p.screens.push({ id: 'Main', background: 0, items: [
       { type: 'line', x: 0, y: 16, x2: 127, y2: 16, color: 0xffff },
-      text('室温', 0, 0), text('℃', 116, 0),
+      text('室温', 0, 0), text('℃', 112, 0),
       value('temp', 64, 0, 48, '-12.5', '0123456789.-'),
       area('graph', 0, 20, 128, 44),
     ] });
@@ -97,8 +101,8 @@ const SAMPLES = {
   // anyone would want; it is what the preview and the header are held to.
   async EveryDisplay() {
     const p = project('EveryDisplay', { ...model.panelDefaults('ST7789_240x320'), rotation: 1 });
-    await font(p, 'body', 'lgfxJapanGothicP_16');
-    await font(p, 'sans', 'FreeSans9pt7b');
+    await font(p, 'body', 'Noto Sans JP', 16, '', 100);
+    await font(p, 'sans', 'Montserrat', 18);
     p.images.push(await disc('ball', 24, [[255, 0, 0], [255, 160, 0], [255, 255, 0]]), await disc('dot', 9, [[0, 255, 255]]),
       await disc('ramp', 32, Array.from({ length: 32 }, (_, i) => [i * 8, 255 - i * 8, (i * 40) & 255])));
     p.screens.push({ id: 'Shapes', background: 0x0008, items: [
@@ -130,22 +134,23 @@ const SAMPLES = {
   },
 };
 /** Settings the samples do not touch, to be compiled on real cores. */
+const committed = (name) => read(new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS));
 const VARIANTS = {
   base: async () => model.newProject(),
-  every: async () => read(new URL('EveryDisplay.tinygfx.json', PROJECTS)),
-  tuned: async () => ({ ...await SAMPLES.ColorDisplay(), panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
+  every: async () => committed('EveryDisplay'),
+  tuned: async () => ({ ...committed('ColorDisplay'), panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
     mirror: [true, false], offset: [2, 1], backlight: { pin: 9, on: 0 }, deselect: [7, 8] } }),
-  oled: async () => ({ ...await SAMPLES.MonoDisplay(), panel: { ...model.panelDefaults('SH1106_128x64'), rst: 7, contrast: 80, invert: false,
+  oled: async () => ({ ...committed('MonoDisplay'), panel: { ...model.panelDefaults('SH1106_128x64'), rst: 7, contrast: 80, invert: false,
     columnOffset: 2, rotation: 2, bus: { type: 'softi2c', sda: 3, scl: 4, address: 0x3d } } }),
-  spioled: async () => ({ ...await SAMPLES.MonoDisplay(), screens: [], panel: { ...model.panelDefaults('SSD1306_128x32'), bufferPages: 1,
+  spioled: async () => ({ ...committed('MonoDisplay'), screens: [], panel: { ...model.panelDefaults('SSD1306_128x32'), bufferPages: 1,
     bus: { type: 'spi', dc: 3, cs: 4 } } }),
-  esp32spi: async () => ({ ...await SAMPLES.ColorDisplay(), panel: { ...model.panelDefaults('ILI9341_240x320'),
+  esp32spi: async () => ({ ...committed('ColorDisplay'), panel: { ...model.panelDefaults('ILI9341_240x320'),
     bus: { type: 'spi', dc: 27, cs: 14, freq: 40000000, sck: 18, miso: 19, mosi: 23 } } }),
-  esp32i2c: async () => ({ ...await SAMPLES.MonoDisplay(), panel: { ...model.panelDefaults('SSD1306_128x64'),
+  esp32i2c: async () => ({ ...committed('MonoDisplay'), panel: { ...model.panelDefaults('SSD1306_128x64'),
     bus: { type: 'i2c', address: 0x3c, sda: 21, scl: 22, clock: 400000 } } }),
 };
 async function variant(name, dir) {
-  const p = model.normalize(name === 'every' ? await VARIANTS.every() : await fill(await VARIANTS[name]()));
+  const p = model.normalize(await VARIANTS[name]());
   const ctx = await compile(p, deps);
   writeFileSync(`${dir}/${p.name}.h`, generate(p, ctx));
   return exampleSketch(p, ctx);
@@ -227,7 +232,7 @@ async function unit() {
   // The page is told about what will go wrong.
   const p = model.normalize(sample('ColorDisplay'));
   p.panel.rst = p.panel.bus.dc;
-  p.screens[0].items[8].sample = '-1234.5 ';
+  p.screens[0].items[8].sample = '-12345678.9';
   p.screens[0].items[3].text = '室内漢';
   p.screens[0].items[10].x = 200;
   const codes = check(p, await compile(p, deps)).map((w) => w.code);
