@@ -7,7 +7,7 @@
     "@fontsource/dotgothic16": "5.3.2",
     "@fontsource/roboto": "5.3.1",
     "gfx-image-tool": "1.0.1",
-    "lgfx-font-tool": "3.0.0",
+    "lgfx-font-tool": "3.1.0",
     "playwright-core": "1.56.1"
   }
 }
