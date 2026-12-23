@@ -1,0 +1,295 @@
+{
+ "format": "tinygfx-builder",
+ "version": 1,
+ "name": "MonoDisplay",
+ "panel": {
+  "id": "SSD1306_128x64",
+  "rotation": 0,
+  "bus": {
+   "type": "i2c",
+   "begin": true,
+   "address": 60,
+   "sda": null,
+   "scl": null,
+   "clock": null
+  },
+  "rst": -1,
+  "backlight": null,
+  "deselect": [],
+  "clear": true,
+  "bufferPages": 1
+ },
+ "fonts": [
+  {
+   "id": "body",
+   "source": {
+    "kind": "bundled",
+    "name": "lgfxJapanGothic_12"
+   },
+   "sets": [],
+   "chars": "",
+   "attribution": {
+    "typeface": "lgfxJapanGothic_12",
+    "license": "IPA Font License Agreement v1.0",
+    "origin": "bundled:lgfxJapanGothic_12"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "lgfxJapanGothic_12",
+    "styleName": "Regular",
+    "ascent": 11,
+    "descent": 2,
+    "lineHeight": 13,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "u8g2",
+     "drawProfile": "u8g2",
+     "fallback": {
+      "advance": 12,
+      "width": 12,
+      "xOffset": 0
+     },
+     "format": {
+      "u8g2": {
+       "glyphCnt": 73,
+       "bbxMode": 0,
+       "bitsPer0": 3,
+       "bitsPer1": 3,
+       "bitsPerCharWidth": 4,
+       "bitsPerCharHeight": 4,
+       "bitsPerCharX": 5,
+       "bitsPerCharY": 5,
+       "bitsPerDeltaX": 5,
+       "maxCharWidth": 12,
+       "maxCharHeight": 13,
+       "xOffset": 0,
+       "yOffset": -2,
+       "ascentA": 9,
+       "descentG": -1,
+       "ascentPara": 10,
+       "descentPara": -1,
+       "startPosUpperA": 362,
+       "startPosLowerA": 698,
+       "startPosUnicode": 2081
+      }
+     },
+     "license": "IPA Font License Agreement v1.0",
+     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+    },
+    "glyphs": [
+     {
+      "cp": 45,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 1,
+      "bpp": 1,
+      "data": "8A=="
+     },
+     {
+      "cp": 46,
+      "xOffset": 1,
+      "yOffset": -2,
+      "xAdvance": 6,
+      "width": 2,
+      "height": 2,
+      "bpp": 1,
+      "data": "wMA="
+     },
+     {
+      "cp": 48,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "YJCw0NDQkGA="
+     },
+     {
+      "cp": 49,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 3,
+      "height": 8,
+      "bpp": 1,
+      "data": "YKAgICAgICA="
+     },
+     {
+      "cp": 50,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "cJCQECBAgPA="
+     },
+     {
+      "cp": 51,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "8JAQYBAQkPA="
+     },
+     {
+      "cp": 52,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 6,
+      "height": 8,
+      "bpp": 1,
+      "data": "GBgoSEj8CAg="
+     },
+     {
+      "cp": 53,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "8ICA8JAQkPA="
+     },
+     {
+      "cp": 54,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "cJCA8JCQkHA="
+     },
+     {
+      "cp": 55,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "8BAQICAgQEA="
+     },
+     {
+      "cp": 56,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 6,
+      "height": 8,
+      "bpp": 1,
+      "data": "eEhIMEiESHg="
+     },
+     {
+      "cp": 57,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 8,
+      "bpp": 1,
+      "data": "YJCQkPAQkGA="
+     },
+     {
+      "cp": 8451,
+      "xOffset": 1,
+      "yOffset": -10,
+      "xAdvance": 12,
+      "width": 10,
+      "height": 9,
+      "bpp": 1,
+      "data": "zwDRgDCAIAAgACAAIMAQgA8A"
+     },
+     {
+      "cp": 23460,
+      "xOffset": 1,
+      "yOffset": -10,
+      "xAdvance": 12,
+      "width": 10,
+      "height": 10,
+      "bpp": 1,
+      "data": "CAD/wIBA/8ATAH+ACAB/gAgA/8A="
+     },
+     {
+      "cp": 28201,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 12,
+      "width": 10,
+      "height": 9,
+      "bpp": 1,
+      "data": "34AfgJCAX4AAAB/AVUDVQL/A"
+     }
+    ]
+   }
+  }
+ ],
+ "images": [],
+ "screens": [
+  {
+   "id": "Main",
+   "background": 0,
+   "items": [
+    {
+     "type": "line",
+     "x": 0,
+     "y": 16,
+     "x2": 127,
+     "y2": 16,
+     "color": 65535
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "color": 65535,
+     "text": "室温",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "text",
+     "x": 116,
+     "y": 0,
+     "color": 65535,
+     "text": "℃",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "value",
+     "x": 64,
+     "y": 0,
+     "w": 48,
+     "color": 65535,
+     "align": "right",
+     "font": "body",
+     "size": 1,
+     "id": "temp",
+     "bg": 0,
+     "sample": "-12.5",
+     "chars": "0123456789.-"
+    },
+    {
+     "type": "area",
+     "x": 0,
+     "y": 20,
+     "w": 128,
+     "h": 44,
+     "id": "graph"
+    }
+   ]
+  }
+ ]
+}

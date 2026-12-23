@@ -1,12 +1,13 @@
 """The monochrome reference header: what TinyGFXBuilder has to produce, drawn.
 
-docs/builder/CONCEPT.ja.md, stage 1.
+docs/builder/CONCEPT.ja.md, §11.
 """
 
 from pathlib import Path
 
 from PIL import ImageChops
 
+import builder_tool as bt
 import tgfx_check as tc
 
 SKETCH = Path(__file__).parent
@@ -28,3 +29,8 @@ def test_builder_mono(dut):
     for name, area in (("heading", (0, 0, 24, 13)), ("value", (64, 0, 112, 13)), ("line", (0, 16, 128, 17))):
         assert tc.WHITE in tc.colors(banded.crop(area)), f"the {name} is missing"
     assert tc.colors(banded.crop((0, 20, 128, 64))) == {tc.BLACK: 128 * 44}
+
+    # And it is the picture the page showed.
+    shown = bt.preview("MonoDisplay", "Main", {"temp": "7"}, SKETCH / "output" / "preview.ppm")
+    box = ImageChops.difference(banded, shown).getbbox()
+    assert box is None, f"the preview differs from what TinyGFX draws: bbox={box}"

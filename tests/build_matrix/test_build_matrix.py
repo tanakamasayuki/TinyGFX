@@ -15,7 +15,7 @@ import pytest
 import tinygfx_build as tb
 
 EXAMPLES = tb.REPO / "examples"
-ALL = ["HelloWorld", "Shapes", "FlickerFree", "HardwareSPI", "OledI2C", "OledText", "OledText16", "OledTextGraph"]
+ALL = ["HelloWorld", "Shapes", "FlickerFree", "HardwareSPI", "OledI2C", "OledText", "OledText16", "OledTextGraph", "BuilderDisplay"]
 # Board-specific examples. They cannot build on another core (the pins are fixed)
 BOARD_ONLY = [("m5stack", "M5StackBasic")]
 

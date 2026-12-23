@@ -1,0 +1,253 @@
+// TinyGFXBuilder without its page: the modules the page runs, driven by Node.
+//
+//   node builder.mjs samples [--check]      sample projects and the headers they give
+//   node builder.mjs header <project>       a project's header, to stdout
+//   node builder.mjs preview <project> <screen> <values.json> <out.ppm>
+//   node builder.mjs variant <name> <dir>  a sketch and its header, as the page gives them
+//   node builder.mjs unit                   the rules that need no compiler
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as fontTool from 'lgfx-font-tool';
+import * as imageTool from 'gfx-image-tool';
+
+const ROOT = new URL('../../', import.meta.url);
+const SRC = new URL('docs/builder/src/', ROOT);
+const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }] = await Promise.all(
+  ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js'].map((f) => import(new URL(f, SRC))));
+const deps = { fontTool, imageTool };
+
+const read = (path) => model.normalize(JSON.parse(readFileSync(path, 'utf8')));
+const header = async (project) => generate(project, await compile(project, deps));
+
+async function preview(project, screenId, values) {
+  const { width, height, mono } = model.surfaceOf(project);
+  const s = new raster.Surface(width, height, mono);
+  raster.drawScreen(s, project.screens.find((x) => x.id === screenId), await compile(project, deps), values);
+  return s;
+}
+
+// ---- the samples -----------------------------------------------------------
+
+async function font(project, id, name, chars = '') {
+  const f = { id, source: { kind: 'bundled', name }, sets: [], chars, missing: [], data: null,
+    attribution: { typeface: name, origin: `bundled:${name}` } };
+  project.fonts.push(f);
+  return f;
+}
+/** Put the glyphs in, once the screens say which ones are needed. */
+async function fill(project) {
+  for (const f of project.fonts) {
+    const all = await fontTool.loadFont(f.source.name);
+    f.data = fontTool.serializeFont(fontTool.subset(all, model.neededCodes(project, f.id, fontTool.resolveCharset)));
+    f.attribution.license = all.meta.license;
+  }
+  return model.normalize(JSON.parse(JSON.stringify(project)));
+}
+const project = (name, panel) => ({ ...model.newProject(), name, panel });
+const text = (t, x, y, o = {}) => ({ type: 'text', text: t, x, y, align: 'left', font: 'body', size: 1, color: 0xffff, ...o });
+const value = (id, x, y, w, sample, chars, o = {}) =>
+  ({ type: 'value', id, x, y, w, sample, chars, align: 'right', font: 'body', size: 1, color: 0xffff, bg: 0, ...o });
+const area = (id, x, y, w, h) => ({ type: 'area', id, x, y, w, h });
+
+/** A picture drawn by arithmetic: a disc with a clear outside and a ramp inside. */
+async function disc(id, n, colors) {
+  const rgba = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; ++i) {
+    const [dx, dy] = [(i % n) * 2 + 1 - n, Math.floor(i / n) * 2 + 1 - n];
+    if (dx * dx + dy * dy <= n * n) rgba.set([...colors[Math.floor((i % n) * colors.length / n)], 255], i * 4);
+  }
+  return { id, name: `${id}.png`, width: n, height: n, dither: 'none', threshold: 128, invert: false, data: await packPixels(rgba) };
+}
+
+const SAMPLES = {
+  async MinimalDisplay() {
+    const p = project('MinimalDisplay', structuredClone(model.BOARDS.find((b) => b.id === 'm5stack-core').panel));
+    await font(p, 'body', 'lgfxJapanGothic_16', 'Hello, 0123456789');
+    return p;
+  },
+  async ColorDisplay() {
+    const p = project('ColorDisplay', model.panelDefaults('ST7789_240x240'));
+    await font(p, 'body', 'lgfxJapanGothic_16');
+    await font(p, 'big', 'lgfxJapanGothic_40');
+    p.screens.push({ id: 'Main', background: 0, items: [
+      { type: 'rect', x: 0, y: 0, w: 240, h: 28, r: 0, fill: true, color: 0x1945 },
+      { type: 'rect', x: 8, y: 36, w: 224, h: 96, r: 6, fill: false, color: 0x4a69 },
+      { type: 'line', x: 16, y: 100, x2: 223, y2: 100, color: 0x4a69 },
+      text('室内モニター', 8, 6), text('温度', 20, 44), text('℃', 204, 74), text('湿度', 20, 108),
+      value('battery', 180, 6, 52, '100%', '0123456789%', { color: 0x9f35, bg: 0x1945 }),
+      value('temp', 68, 50, 132, '-12.5', '0123456789.-', { font: 'big' }),
+      value('humidity', 68, 108, 132, '45.6%', '0123456789.%', { align: 'center', color: 0x07ff }),
+      area('graph', 8, 140, 224, 92),
+    ] });
+    return p;
+  },
+  async MonoDisplay() {
+    const p = project('MonoDisplay', { ...model.panelDefaults('SSD1306_128x64'), bufferPages: 1 });
+    await font(p, 'body', 'lgfxJapanGothic_12');
+    p.screens.push({ id: 'Main', background: 0, items: [
+      { type: 'line', x: 0, y: 16, x2: 127, y2: 16, color: 0xffff },
+      text('室温', 0, 0), text('℃', 116, 0),
+      value('temp', 64, 0, 48, '-12.5', '0123456789.-'),
+      area('graph', 0, 20, 128, 44),
+    ] });
+    return p;
+  },
+  // Every kind of item in every variation, on a rotated panel. Not a layout
+  // anyone would want; it is what the preview and the header are held to.
+  async EveryDisplay() {
+    const p = project('EveryDisplay', { ...model.panelDefaults('ST7789_240x320'), rotation: 1 });
+    await font(p, 'body', 'lgfxJapanGothicP_16');
+    await font(p, 'sans', 'FreeSans9pt7b');
+    p.images.push(await disc('ball', 24, [[255, 0, 0], [255, 160, 0], [255, 255, 0]]), await disc('dot', 9, [[0, 255, 255]]),
+      await disc('ramp', 32, Array.from({ length: 32 }, (_, i) => [i * 8, 255 - i * 8, (i * 40) & 255])));
+    p.screens.push({ id: 'Shapes', background: 0x0008, items: [
+      { type: 'rect', x: 4, y: 4, w: 50, h: 30, r: 0, fill: false, color: 0xf800 },
+      { type: 'rect', x: 60, y: 4, w: 50, h: 30, r: 9, fill: true, color: 0x07e0 },
+      { type: 'rect', x: 116, y: 4, w: 51, h: 31, r: 40, fill: false, color: 0xffe0 },
+      { type: 'rect', x: 173, y: 4, w: 7, h: 2, r: 3, fill: false, color: 0xffff },
+      { type: 'circle', x: 30, y: 70, r: 22, fill: false, color: 0x07ff },
+      { type: 'circle', x: 84, y: 70, r: 21, fill: true, color: 0xf81f },
+      { type: 'circle', x: 130, y: 70, r: 0, fill: true, color: 0xffff },
+      { type: 'line', x: 150, y: 50, x2: 250, y2: 90, color: 0xffff },
+      { type: 'line', x: 250, y: 50, x2: 230, y2: 118, color: 0x001f },
+      { type: 'line', x: 300, y: 118, x2: 300, y2: 50, color: 0xfd20 },
+      { type: 'line', x: 310, y: 45, x2: 260, y2: 45, color: 0xfd20 },
+      { type: 'rect', x: 290, y: -10, w: 60, h: 40, r: 8, fill: true, color: 0x8410 },
+      { type: 'image', image: 'ball', x: 4, y: 100 }, { type: 'image', image: 'dot', x: 40, y: 100 },
+      { type: 'image', image: 'ramp', x: 60, y: 100 }, { type: 'image', image: 'ramp', x: 304, y: 220 },
+    ] });
+    p.screens.push({ id: 'Texts', background: 0x2104, items: [
+      text('左 \\ "quote" ??=', 0, 0), text('まんなか', 160, 30, { align: 'center', size: 2, color: 0xffe0 }),
+      text('みぎ Wiji', 319, 70, { align: 'right', color: 0x07ff }),
+      text('Quick, jumpy', 160, 100, { align: 'center', font: 'sans' }), text('AV.', 319, 130, { align: 'right', font: 'sans', size: 3 }),
+      value('left', 0, 180, 100, '12:34', '0123456789:', { align: 'left', bg: 0x001f }),
+      value('middle', 110, 180, 101, 'jy 7', '0123456789 jy', { align: 'center', font: 'sans', bg: 0xf800 }),
+      value('right', 220, 180, 100, '99', '0123456789', { size: 2, bg: 0x07e0, color: 0 }),
+      value('narrow', 100, 215, 20, 'wide', '', { align: 'center', bg: 0x8000 }),
+    ] });
+    return p;
+  },
+};
+/** Settings the samples do not touch, to be compiled on real cores. */
+const VARIANTS = {
+  base: async () => model.newProject(),
+  every: async () => read(new URL('EveryDisplay.tinygfx.json', PROJECTS)),
+  tuned: async () => ({ ...await SAMPLES.ColorDisplay(), panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
+    mirror: [true, false], offset: [2, 1], backlight: { pin: 9, on: 0 }, deselect: [7, 8] } }),
+  oled: async () => ({ ...await SAMPLES.MonoDisplay(), panel: { ...model.panelDefaults('SH1106_128x64'), rst: 7, contrast: 80, invert: false,
+    columnOffset: 2, rotation: 2, bus: { type: 'softi2c', sda: 3, scl: 4, address: 0x3d } } }),
+  spioled: async () => ({ ...await SAMPLES.MonoDisplay(), screens: [], panel: { ...model.panelDefaults('SSD1306_128x32'), bufferPages: 1,
+    bus: { type: 'spi', dc: 3, cs: 4 } } }),
+  esp32spi: async () => ({ ...await SAMPLES.ColorDisplay(), panel: { ...model.panelDefaults('ILI9341_240x320'),
+    bus: { type: 'spi', dc: 27, cs: 14, freq: 40000000, sck: 18, miso: 19, mosi: 23 } } }),
+  esp32i2c: async () => ({ ...await SAMPLES.MonoDisplay(), panel: { ...model.panelDefaults('SSD1306_128x64'),
+    bus: { type: 'i2c', address: 0x3c, sda: 21, scl: 22, clock: 400000 } } }),
+};
+async function variant(name, dir) {
+  const p = model.normalize(name === 'every' ? await VARIANTS.every() : await fill(await VARIANTS[name]()));
+  const ctx = await compile(p, deps);
+  writeFileSync(`${dir}/${p.name}.h`, generate(p, ctx));
+  return exampleSketch(p, ctx);
+}
+
+const HEADERS = new URL('tests/common_libs/tgfx_builder/src/', ROOT);
+const PROJECTS = new URL('docs/builder/samples/', ROOT);
+
+async function samples(checkOnly) {
+  let stale = 0;
+  const put = (url, body) => {
+    if (existsSync(url) && readFileSync(url, 'utf8') === body) return;
+    ++stale;
+    console.log(`${checkOnly ? 'out of date' : 'wrote'}: ${fileURLToPath(url)}`);
+    if (!checkOnly) writeFileSync(url, body);
+  };
+  for (const [name, make] of Object.entries(SAMPLES)) {
+    const url = new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS);
+    // --check reads the committed project: what must not move is the header.
+    const p = checkOnly ? read(url) : await fill(await make());
+    if (!checkOnly) put(url, `${JSON.stringify(p, null, 1)}\n`);
+    put(new URL(`${name}.h`, HEADERS), await header(p));
+    if (name === 'ColorDisplay') put(new URL(`examples/BuilderDisplay/${name}.h`, ROOT), await header(p));
+  }
+  if (checkOnly && stale) process.exitCode = 1;
+}
+
+// ---- the rules -------------------------------------------------------------
+
+async function unit() {
+  const sample = (n) => JSON.parse(readFileSync(new URL(`${n}${model.FILE_SUFFIX}`, PROJECTS), 'utf8'));
+
+  // Names that would not compile, or would collide, never come out.
+  for (const bad of ['class', 'SPI', 'A0', 'B1', 'a b', '9x', '_x', 'a__b', '', 'min']) {
+    assert(!model.isName(bad), bad);
+    assert(model.isName(model.makeName(bad, 'font')), bad);
+  }
+  assert.equal(model.makeName('temp', 'v', ['temp']), 'temp2');
+
+  // A hostile file cannot put anything of its own into the header.
+  const evil = sample('ColorDisplay');
+  evil.name = 'X{};\n#include "/etc/passwd"';
+  evil.panel.bus.dc = '3);system("x"';
+  evil.panel.rotation = '1;';
+  evil.fonts[0].attribution.license = 'x\n#error owned';
+  evil.screens[0].id = 'draw(){}';
+  evil.screens[0].items[3].text = 'a"); evil("\n\\';
+  evil.screens[0].items[7].id = 'fonts';
+  evil.screens[0].items[0].color = '0); evil(';
+  const h = await header(model.normalize(evil));
+  assert(!/^#error owned|^#include "/m.test(h) && !h.includes('system('));
+  assert(h.includes('g.drawString("a\\"); evil(\\" \\\\", 8, 6);'), 'the text is escaped, not obeyed');
+  assert.throws(() => model.normalize({ format: 'other' }));
+  assert.throws(() => model.normalize({ format: model.FORMAT, version: 99 }));
+  assert.equal(cString('??='), '"?\\?="');
+
+  // Saving and opening changes nothing, and neither does doing it twice.
+  for (const n of Object.keys(SAMPLES)) {
+    const p = model.normalize(sample(n));
+    assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(p))), p, n);
+    assert.equal(await header(model.cloneProject(p)), await header(p), n);
+  }
+
+  // What is not used is not written.
+  const bare = await header(model.newProject());
+  assert(!/FontCell|Image\.h|namespace detail|struct Area|namespace fonts/.test(bare));
+  const color = model.normalize(sample('ColorDisplay'));
+  const free = { ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } };
+  assert(!/begin\(\)|TinyGFXBus|panels\//.test(await header(free)), 'fonts and screens stand alone');
+
+  // The order things are sent in: the glass before begin(), commands after.
+  const tuned = model.normalize({ ...model.newProject(), panel: { ...model.panelDefaults('ST7789_240x240'), invert: false,
+    bgr: true, mirror: [true, false], offset: [0, 80], rotation: 3, backlight: { pin: 9, on: 0 } } });
+  const order = ['setOffset(0, 80)', 'setRgbOrder(true)', 'setMirror(true, false)', 'lcd.begin()', 'setRotation(3)',
+    'invertDisplay(false)', 'lcd.fillScreen', 'digitalWrite(9, LOW)'];
+  const at = order.map((x) => (generate(tuned, { fonts: new Map(), images: new Map() })).indexOf(x));
+  assert(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `${order[at.findIndex((x, i) => x < 0 || (i && x < at[i - 1]))]} is out of place`);
+
+  // The page is told about what will go wrong.
+  const p = model.normalize(sample('ColorDisplay'));
+  p.panel.rst = p.panel.bus.dc;
+  p.screens[0].items[8].sample = '-1234.5 ';
+  p.screens[0].items[3].text = '室内漢';
+  p.screens[0].items[10].x = 200;
+  const codes = check(p, await compile(p, deps)).map((w) => w.code);
+  for (const c of ['pin', 'overflow', 'glyphs', 'offScreen']) assert(codes.includes(c), `${c} not reported: ${codes}`);
+  assert.deepEqual(check(color, await compile(color, deps)), []);
+  assert(exampleSketch(color, await compile(color, deps)).includes('ColorDisplay::Main::temp(lcd, "-12.5");'));
+
+  // The page and these tests load the same libraries.
+  const page = readFileSync(new URL('docs/builder/index.html', ROOT), 'utf8');
+  const { dependencies } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
+  for (const lib of ['lgfx-font-tool', 'gfx-image-tool']) assert(page.includes(`${lib}@${dependencies[lib]}/`), `${lib} version differs`);
+  console.log('ok');
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === 'samples') await samples(args.includes('--check'));
+else if (cmd === 'header') process.stdout.write(await header(read(args[0])));
+else if (cmd === 'variant') process.stdout.write(await variant(args[0], args[1]));
+else if (cmd === 'preview') {
+  const s = await preview(read(args[0]), args[1], JSON.parse(args[2]));
+  writeFileSync(args[3], Buffer.concat([Buffer.from(`P6\n${s.width} ${s.height}\n255\n`), Buffer.from(s.toBytes(3))]));
+} else if (cmd === 'unit') await unit();
+else { console.error('samples [--check] | header | preview | variant | unit'); process.exitCode = 2; }

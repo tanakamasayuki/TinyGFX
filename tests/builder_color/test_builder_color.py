@@ -1,6 +1,6 @@
 """The colour reference header: what TinyGFXBuilder has to produce, drawn.
 
-docs/builder/CONCEPT.ja.md, stage 1. No expected image is stored; the
+docs/builder/CONCEPT.ja.md, §11. No expected image is stored; the
 invariants below hold whatever the layout is.
 """
 
@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from PIL import ImageChops
 
+import builder_tool as bt
 import tgfx_check as tc
 
 SKETCH = Path(__file__).parent
@@ -59,3 +60,8 @@ def test_builder_color(dut):
     for name in ("tile1", "tile7", "tile16"):
         assert r[name] == 1
         assert not differs(im[name], im["fresh"]), f"{name} differs from drawing directly"
+
+    # And it is the picture the page showed.
+    values = {"battery": "5%", "temp": "7", "humidity": "8%"}
+    shown = bt.preview("ColorDisplay", "Main", values, SKETCH / "output" / "preview.ppm")
+    assert not differs(shown, im["fresh"]), "the preview differs from what TinyGFX draws"

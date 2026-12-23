@@ -1,0 +1,254 @@
+{
+ "format": "tinygfx-builder",
+ "version": 1,
+ "name": "MinimalDisplay",
+ "panel": {
+  "id": "ILI9342_320x240",
+  "rotation": 0,
+  "bus": {
+   "type": "spi",
+   "begin": true,
+   "dc": 27,
+   "cs": 14,
+   "freq": 24000000,
+   "sck": null,
+   "miso": null,
+   "mosi": null
+  },
+  "rst": 33,
+  "backlight": {
+   "pin": 32,
+   "on": 1
+  },
+  "deselect": [
+   4
+  ],
+  "clear": true
+ },
+ "fonts": [
+  {
+   "id": "body",
+   "source": {
+    "kind": "bundled",
+    "name": "lgfxJapanGothic_16"
+   },
+   "sets": [],
+   "chars": "Hello, 0123456789",
+   "attribution": {
+    "typeface": "lgfxJapanGothic_16",
+    "license": "IPA Font License Agreement v1.0",
+    "origin": "bundled:lgfxJapanGothic_16"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "lgfxJapanGothic_16",
+    "styleName": "Regular",
+    "ascent": 14,
+    "descent": 2,
+    "lineHeight": 16,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "u8g2",
+     "drawProfile": "u8g2",
+     "fallback": {
+      "advance": 16,
+      "width": 16,
+      "xOffset": 0
+     },
+     "format": {
+      "u8g2": {
+       "glyphCnt": 73,
+       "bbxMode": 0,
+       "bitsPer0": 3,
+       "bitsPer1": 2,
+       "bitsPerCharWidth": 5,
+       "bitsPerCharHeight": 5,
+       "bitsPerCharX": 5,
+       "bitsPerCharY": 5,
+       "bitsPerDeltaX": 6,
+       "maxCharWidth": 16,
+       "maxCharHeight": 16,
+       "xOffset": 0,
+       "yOffset": -2,
+       "ascentA": 12,
+       "descentG": -1,
+       "ascentPara": 13,
+       "descentPara": -1,
+       "startPosUpperA": 479,
+       "startPosLowerA": 938,
+       "startPosUnicode": 2766
+      }
+     },
+     "license": "IPA Font License Agreement v1.0",
+     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+    },
+    "glyphs": [
+     {
+      "cp": 32,
+      "xOffset": 0,
+      "yOffset": 0,
+      "xAdvance": 8,
+      "width": 0,
+      "height": 0,
+      "bpp": 1,
+      "data": ""
+     },
+     {
+      "cp": 44,
+      "xOffset": 1,
+      "yOffset": -3,
+      "xAdvance": 8,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "YEDAwIA="
+     },
+     {
+      "cp": 48,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eEjMlJSkpMTMSHg="
+     },
+     {
+      "cp": 49,
+      "xOffset": 2,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 3,
+      "height": 11,
+      "bpp": 1,
+      "data": "YOAgICAgICAgICA="
+     },
+     {
+      "cp": 50,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eMSEBAwYMGDAgPw="
+     },
+     {
+      "cp": 51,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eIwEBAwwDASEzHg="
+     },
+     {
+      "cp": 52,
+      "xOffset": 0,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 11,
+      "bpp": 1,
+      "data": "BAwcFCRkRP8EBAQ="
+     },
+     {
+      "cp": 53,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "/MCAgLjMhAQEjHg="
+     },
+     {
+      "cp": 54,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "OESAgLjMhISETHg="
+     },
+     {
+      "cp": 55,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "/AQMCAgQEDAgICA="
+     },
+     {
+      "cp": 56,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eMyEhEh4hISEjHg="
+     },
+     {
+      "cp": 57,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eMyEhITMfAQEyHg="
+     },
+     {
+      "cp": 72,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "hISEhIT8hISEhIQ="
+     },
+     {
+      "cp": 101,
+      "xOffset": 1,
+      "yOffset": -8,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 7,
+      "bpp": 1,
+      "data": "eMyE/IDEeA=="
+     },
+     {
+      "cp": 108,
+      "xOffset": 3,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 3,
+      "height": 11,
+      "bpp": 1,
+      "data": "wMDAwMDAwMDAwGA="
+     },
+     {
+      "cp": 111,
+      "xOffset": 1,
+      "yOffset": -8,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 7,
+      "bpp": 1,
+      "data": "eMyEhITMeA=="
+     }
+    ]
+   }
+  }
+ ],
+ "images": [],
+ "screens": []
+}

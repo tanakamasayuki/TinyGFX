@@ -1,0 +1,283 @@
+// The project: what is saved, its defaults, and the rules for names.
+//
+// A project file is JSON and complete in itself: glyphs and pictures are inside
+// it, so the same header comes out with no network and no original files.
+// docs/builder/CONCEPT.ja.md is the policy behind the shape.
+import { PANELS } from './panels.js';
+
+export const FORMAT = 'tinygfx-builder';
+export const VERSION = 1;
+export const FILE_SUFFIX = '.tinygfx.json';
+
+/** What a panel is wired to when nothing is known about the board. */
+const GENERIC = { sck: 5, mosi: 6, dc: 3, cs: 4, rst: 2, sda: 21, scl: 22 };
+
+/**
+ * Boards whose pins are filled in. **Only ones confirmed on hardware** - a
+ * guessed pin costs its reader an evening.
+ */
+export const BOARDS = [
+  {
+    id: 'm5stack-core',
+    label: 'M5Stack Core / BASIC',
+    panel: {
+      id: 'ILI9342_320x240', rotation: 0, rst: 33,
+      bus: { type: 'spi', begin: true, dc: 27, cs: 14, freq: 24000000 },
+      backlight: { pin: 32, on: 1 }, deselect: [4],
+    },
+  },
+];
+
+export const BUS_TYPES = { color: ['spi', 'softspi'], mono: ['i2c', 'softi2c', 'spi', 'softspi'] };
+
+const defaultBus = (mono) => (mono
+  ? { type: 'i2c', begin: true, address: 0x3c }
+  : { type: 'softspi', sck: GENERIC.sck, mosi: GENERIC.mosi, dc: GENERIC.dc, cs: GENERIC.cs });
+
+/** Fill in the pins a bus type needs, keeping the ones already chosen. */
+export function busOf(type, old = {}) {
+  const pick = (k, d) => (Number.isInteger(old[k]) ? old[k] : d);
+  switch (type) {
+    case 'spi':
+      return { type, begin: old.begin !== false, dc: pick('dc', GENERIC.dc), cs: pick('cs', GENERIC.cs),
+        freq: pick('freq', 24000000), sck: null, miso: null, mosi: null };  // null: SPI.begin() with the board's own pins
+    case 'softspi':
+      return { type, sck: pick('sck', GENERIC.sck), mosi: pick('mosi', GENERIC.mosi),
+        dc: pick('dc', GENERIC.dc), cs: pick('cs', GENERIC.cs) };
+    case 'i2c':
+      return { type, begin: old.begin !== false, address: pick('address', 0x3c), sda: null, scl: null,
+        clock: pick('clock', null) };
+    case 'softi2c':
+      return { type, sda: pick('sda', GENERIC.sda), scl: pick('scl', GENERIC.scl), address: pick('address', 0x3c) };
+    default:
+      throw new Error(`unknown bus: ${type}`);
+  }
+}
+
+/** The panel settings for a catalogue entry, on the default bus. */
+export function panelDefaults(id) {
+  const p = PANELS.find((e) => e.id === id);
+  if (!p) throw new Error(`unknown panel: ${id}`);
+  const bus = defaultBus(p.mono);
+  return { id, rotation: 0, rst: p.mono ? -1 : GENERIC.rst, bus: busOf(bus.type, bus), backlight: null,
+    deselect: [], bufferPages: 0 };
+}
+
+export function newProject() {
+  return { format: FORMAT, version: VERSION, name: 'MyDisplay', panel: panelDefaults('ST7789_240x240'),
+    fonts: [], images: [], screens: [] };
+}
+
+/** The size as drawn on (rotation applied), and whether it is monochrome. */
+export function surfaceOf(project) {
+  const p = project.panel;
+  if (p.id === 'custom') return { width: p.width, height: p.height, mono: !!p.mono };
+  const e = PANELS.find((x) => x.id === p.id);
+  return p.rotation & 1
+    ? { width: e.height, height: e.width, mono: e.mono }
+    : { width: e.width, height: e.height, mono: e.mono };
+}
+
+// ---- names ---------------------------------------------------------------
+
+const CPP = new Set(('alignas alignof and and_eq asm auto bitand bitor bool break case catch char class compl const '
+  + 'constexpr continue decltype default delete do double dynamic_cast else enum explicit export extern false float for '
+  + 'friend goto if inline int long mutable namespace new noexcept not not_eq nullptr operator or or_eq private protected '
+  + 'public register reinterpret_cast return short signed sizeof static static_assert static_cast struct switch template '
+  + 'this throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while xor xor_eq '
+  // Macros and names Arduino cores define.
+  + 'abs min max round radians degrees constrain bit lowByte highByte sq F PI HALF_PI TWO_PI HIGH LOW INPUT OUTPUT DEC HEX '
+  + 'OCT BIN LSBFIRST MSBFIRST NULL SPI Wire Serial setup loop main TinyGFX std arduino byte word boolean').split(' '));
+/** Names the header itself uses inside the namespace. */
+const TAKEN = new Set(['fonts', 'images', 'detail', 'bus', 'panel', 'lcd', 'begin', 'buffer', 'Area']);
+
+export const isName = (s) => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(s)
+  && !s.includes('__') && !CPP.has(s) && !/^[ABD]\d+$/.test(s);
+
+/** Turn anything into a usable name that is not in `used`. */
+export function makeName(want, fallback, used = []) {
+  let base = String(want ?? '').replace(/[^A-Za-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^[_\d]+/, '')
+    .slice(0, 32).replace(/_$/, '');
+  if (!base) base = fallback;
+  if (!isName(base)) base = `${fallback}_${base}`.replace(/_+/g, '_');
+  const taken = new Set(used);
+  let n = base;
+  for (let i = 2; taken.has(n) || !isName(n); ++i) n = `${base}${i}`;
+  return n;
+}
+
+export const screenNamesTaken = (project, except) =>
+  [...TAKEN, ...project.screens.filter((s) => s !== except).map((s) => s.id)];
+export const itemNamesTaken = (screen, except) =>
+  ['draw', 'g', 's', 'fonts', 'images', 'detail', 'Area', ...screen.items.filter((i) => i !== except && i.id).map((i) => i.id)];
+
+// ---- items ---------------------------------------------------------------
+
+export const ITEM_TYPES = ['rect', 'circle', 'line', 'text', 'value', 'image', 'area'];
+export const NAMED = new Set(['value', 'area']);
+
+export function newItem(type, project, screen) {
+  const { width: W, height: H, mono } = surfaceOf(project);
+  const cx = W >> 1;
+  const cy = H >> 1;
+  const fg = 0xffff;
+  const font = project.fonts[0]?.id ?? null;
+  switch (type) {
+    case 'rect': return { type, x: cx - 30, y: cy - 15, w: 60, h: 30, r: 0, fill: false, color: fg };
+    case 'circle': return { type, x: cx, y: cy, r: 15, fill: false, color: fg };
+    case 'line': return { type, x: cx - 30, y: cy, x2: cx + 30, y2: cy, color: fg };
+    case 'text': return { type, text: 'Text', x: cx, y: cy, align: 'center', font, size: 1, color: fg };
+    case 'value': return { type, id: makeName('value', 'value', itemNamesTaken(screen)), x: cx - 30, y: cy, w: 60,
+      align: 'right', font, size: 1, color: fg, bg: screen.background, sample: '123', chars: '0123456789.-' };
+    case 'image': return { type, image: project.images[0]?.id ?? null, x: cx - 8, y: cy - 8 };
+    case 'area': return { type, id: makeName('area', 'area', itemNamesTaken(screen)), x: cx - (mono ? 20 : 40),
+      y: cy - (mono ? 8 : 20), w: mono ? 40 : 80, h: mono ? 16 : 40 };
+    default: throw new Error(`unknown item: ${type}`);
+  }
+}
+
+// ---- the characters each font needs --------------------------------------
+
+/** Code points of `text` that a font can carry: no controls, BMP only. */
+export const codesOf = (text) => [...String(text ?? '')].map((c) => c.codePointAt(0))
+  .filter((c) => c >= 0x20 && c !== 0x7f && c <= 0xffff && !(c >= 0xd800 && c < 0xe000));
+
+/**
+ * Every code point font `id` has to hold: what the screens write with it, plus
+ * what was chosen for it by hand. Sorted, so the output does not depend on order.
+ */
+export function neededCodes(project, id, resolveCharset) {
+  const f = project.fonts.find((x) => x.id === id);
+  const set = new Set(codesOf(f.chars));
+  for (const c of resolveCharset({ sets: f.sets ?? [] })) if (c <= 0xffff) set.add(c);
+  for (const s of project.screens) {
+    for (const it of s.items) {
+      if (it.font !== id) continue;
+      if (it.type === 'text') codesOf(it.text).forEach((c) => set.add(c));
+      if (it.type === 'value') codesOf(it.chars + it.sample).forEach((c) => set.add(c));
+    }
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+// ---- reading a file back -------------------------------------------------
+
+const int = (v, d, lo = -32768, hi = 32767) => {
+  const n = Math.round(Number(v));
+  return v === null || v === undefined || v === '' || !Number.isFinite(n) ? d : Math.min(hi, Math.max(lo, n));
+};
+const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : '');
+const oneLine = (v, max) => str(v, max).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ');
+const oneOf = (v, list, d) => (list.includes(v) ? v : d);
+const pin = (v, d) => int(v, d, -1, 255);
+const color = (v, d) => int(v, d, 0, 0xffff);
+
+function normalizePanel(p = {}) {
+  if (p.id === 'custom') {
+    return { id: 'custom', width: int(p.width, 240, 1, 2048), height: int(p.height, 240, 1, 2048), mono: !!p.mono };
+  }
+  const e = PANELS.find((x) => x.id === p.id);
+  if (!e) throw new Error(`unknown panel: ${String(p.id).slice(0, 60)}`);
+  const d = panelDefaults(p.id);
+  const b = p.bus ?? {};
+  const type = oneOf(b.type, BUS_TYPES[e.mono ? 'mono' : 'color'], d.bus.type);
+  const base = busOf(type, b);
+  const bus = { type };
+  for (const k of Object.keys(base)) {
+    if (k === 'type') continue;
+    if (k === 'begin') bus.begin = b.begin !== false;
+    else if (k === 'address') bus.address = int(b.address, base.address, 0, 0x7f);
+    else if (k === 'freq') bus.freq = int(b.freq, base.freq, 100000, 80000000);
+    else if (k === 'clock') bus.clock = b.clock == null ? null : int(b.clock, 400000, 10000, 5000000);
+    else bus[k] = b[k] == null ? base[k] : pin(b[k], base[k]);
+  }
+  const out = {
+    id: p.id, rotation: int(p.rotation, 0, 0, 3), bus,
+    rst: pin(p.rst, d.rst),
+    backlight: p.backlight && int(p.backlight.pin, -1) >= 0
+      ? { pin: pin(p.backlight.pin, 0), on: p.backlight.on ? 1 : 0 } : null,
+    deselect: (Array.isArray(p.deselect) ? p.deselect : []).map((x) => pin(x, -1)).filter((x) => x >= 0).slice(0, 8),
+    clear: p.clear !== false,
+  };
+  if (typeof p.invert === 'boolean') out.invert = p.invert;
+  if (e.mono) {
+    out.bufferPages = int(p.bufferPages, 0, 0, e.height >> 3);
+    if (p.columnOffset != null) out.columnOffset = int(p.columnOffset, 0, 0, 255);
+    if (p.contrast != null) out.contrast = int(p.contrast, 0xcf, 0, 255);
+  } else {
+    if (typeof p.bgr === 'boolean') out.bgr = p.bgr;
+    if (Array.isArray(p.mirror)) out.mirror = [!!p.mirror[0], !!p.mirror[1]];
+    if (Array.isArray(p.offset)) out.offset = [int(p.offset[0], 0), int(p.offset[1], 0)];
+  }
+  return out;
+}
+
+function normalizeItem(it, project, screen) {
+  if (!it || !ITEM_TYPES.includes(it.type)) return null;
+  const d = newItem(it.type, project, screen);
+  const o = { type: it.type };
+  for (const k of ['x', 'y', 'x2', 'y2']) if (k in d) o[k] = int(it[k], d[k]);
+  for (const k of ['w', 'h']) if (k in d) o[k] = int(it[k], d[k], 1);
+  if ('r' in d) o.r = int(it.r, d.r, 0);
+  if ('fill' in d) o.fill = !!it.fill;
+  if ('color' in d) o.color = color(it.color, d.color);
+  if ('text' in d) o.text = oneLine(it.text);
+  if ('align' in d) o.align = oneOf(it.align, ['left', 'center', 'right'], d.align);
+  if ('font' in d) o.font = project.fonts.some((f) => f.id === it.font) ? it.font : null;
+  if ('size' in d) o.size = int(it.size, 1, 1, 16);
+  if ('id' in d) o.id = makeName(it.id, it.type, itemNamesTaken(screen));
+  if ('bg' in d) o.bg = color(it.bg, d.bg);
+  if ('sample' in d) o.sample = oneLine(it.sample);
+  if ('chars' in d) o.chars = oneLine(it.chars, 4000);
+  if ('image' in d) o.image = project.images.some((f) => f.id === it.image) ? it.image : null;
+  return o;
+}
+
+/**
+ * Turn a parsed file into a project, or throw. **Everything that reaches the
+ * header goes through here** - a project may come from someone else, and its
+ * names and numbers end up in code.
+ */
+export function normalize(raw) {
+  if (!raw || raw.format !== FORMAT) throw new Error('not a TinyGFXBuilder project');
+  if (!(raw.version >= 1 && raw.version <= VERSION)) throw new Error(`project version ${Number(raw.version)} is newer than this tool`);
+  const project = { format: FORMAT, version: VERSION, name: makeName(raw.name, 'MyDisplay'),
+    panel: normalizePanel(raw.panel), fonts: [], images: [], screens: [] };
+  for (const f of raw.fonts ?? []) {
+    const id = makeName(f.id, 'font', project.fonts.map((x) => x.id));
+    const s = f.source ?? {};
+    const source = { kind: oneOf(s.kind, ['bundled', 'google', 'file'], 'file'), name: oneLine(s.name, 120) };
+    if (source.kind !== 'bundled') {
+      source.em = int(s.em, 16, 6, 200);
+      source.threshold = int(s.threshold, 128, 1, 255);
+    }
+    if (source.kind === 'google') source.weight = int(s.weight, 400, 100, 900);
+    const attribution = {};
+    for (const k of ['typeface', 'author', 'license', 'licenseUrl', 'origin', 'sourceHash']) {
+      if (f.attribution?.[k]) attribution[k] = oneLine(f.attribution[k], 300);
+    }
+    project.fonts.push({ id, source, sets: (f.sets ?? []).filter((x) => /^[A-Za-z0-9]+$/.test(x)), chars: oneLine(f.chars, 20000),
+      attribution, missing: (f.missing ?? []).map(Number).filter(Number.isInteger), data: f.data ?? null });
+  }
+  for (const m of raw.images ?? []) {
+    const id = makeName(m.id, 'image', project.images.map((x) => x.id));
+    project.images.push({ id, name: oneLine(m.name, 120), width: int(m.width, 1, 1, 2048), height: int(m.height, 1, 1, 2048),
+      dither: oneOf(m.dither, ['none', 'floyd-steinberg', 'bayer4'], 'none'), threshold: int(m.threshold, 128, 1, 255),
+      invert: !!m.invert, data: str(m.data, 64e6) });
+  }
+  for (const s of raw.screens ?? []) {
+    const screen = { id: makeName(s.id, 'Screen', screenNamesTaken(project)), background: color(s.background, 0), items: [] };
+    project.screens.push(screen);
+    for (const it of s.items ?? []) {
+      const o = normalizeItem(it, project, screen);
+      if (o) screen.items.push(o);
+    }
+  }
+  return project;
+}
+
+/** A deep copy that shares the glyph data, which nothing changes in place. */
+export function cloneProject(p) {
+  return { ...structuredClone({ ...p, fonts: [] }),
+    fonts: p.fonts.map(({ data, ...f }) => ({ ...structuredClone(f), data })) };
+}

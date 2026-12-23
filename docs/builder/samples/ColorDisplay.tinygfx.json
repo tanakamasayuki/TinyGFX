@@ -1,0 +1,613 @@
+{
+ "format": "tinygfx-builder",
+ "version": 1,
+ "name": "ColorDisplay",
+ "panel": {
+  "id": "ST7789_240x240",
+  "rotation": 0,
+  "bus": {
+   "type": "softspi",
+   "sck": 5,
+   "mosi": 6,
+   "dc": 3,
+   "cs": 4
+  },
+  "rst": 2,
+  "backlight": null,
+  "deselect": [],
+  "clear": true
+ },
+ "fonts": [
+  {
+   "id": "body",
+   "source": {
+    "kind": "bundled",
+    "name": "lgfxJapanGothic_16"
+   },
+   "sets": [],
+   "chars": "",
+   "attribution": {
+    "typeface": "lgfxJapanGothic_16",
+    "license": "IPA Font License Agreement v1.0",
+    "origin": "bundled:lgfxJapanGothic_16"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "lgfxJapanGothic_16",
+    "styleName": "Regular",
+    "ascent": 14,
+    "descent": 2,
+    "lineHeight": 16,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "u8g2",
+     "drawProfile": "u8g2",
+     "fallback": {
+      "advance": 16,
+      "width": 16,
+      "xOffset": 0
+     },
+     "format": {
+      "u8g2": {
+       "glyphCnt": 73,
+       "bbxMode": 0,
+       "bitsPer0": 3,
+       "bitsPer1": 2,
+       "bitsPerCharWidth": 5,
+       "bitsPerCharHeight": 5,
+       "bitsPerCharX": 5,
+       "bitsPerCharY": 5,
+       "bitsPerDeltaX": 6,
+       "maxCharWidth": 16,
+       "maxCharHeight": 16,
+       "xOffset": 0,
+       "yOffset": -2,
+       "ascentA": 12,
+       "descentG": -1,
+       "ascentPara": 13,
+       "descentPara": -1,
+       "startPosUpperA": 479,
+       "startPosLowerA": 938,
+       "startPosUnicode": 2766
+      }
+     },
+     "license": "IPA Font License Agreement v1.0",
+     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+    },
+    "glyphs": [
+     {
+      "cp": 37,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 14,
+      "bpp": 1,
+      "data": "YlKSlJRYaBYaKSlJSkY="
+     },
+     {
+      "cp": 46,
+      "xOffset": 1,
+      "yOffset": -2,
+      "xAdvance": 8,
+      "width": 3,
+      "height": 2,
+      "bpp": 1,
+      "data": "4OA="
+     },
+     {
+      "cp": 48,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eEjMlJSkpMTMSHg="
+     },
+     {
+      "cp": 49,
+      "xOffset": 2,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 3,
+      "height": 11,
+      "bpp": 1,
+      "data": "YOAgICAgICAgICA="
+     },
+     {
+      "cp": 50,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eMSEBAwYMGDAgPw="
+     },
+     {
+      "cp": 51,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eIwEBAwwDASEzHg="
+     },
+     {
+      "cp": 52,
+      "xOffset": 0,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 11,
+      "bpp": 1,
+      "data": "BAwcFCRkRP8EBAQ="
+     },
+     {
+      "cp": 53,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "/MCAgLjMhAQEjHg="
+     },
+     {
+      "cp": 54,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "OESAgLjMhISETHg="
+     },
+     {
+      "cp": 55,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "/AQMCAgQEDAgICA="
+     },
+     {
+      "cp": 56,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eMyEhEh4hISEjHg="
+     },
+     {
+      "cp": 57,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 11,
+      "bpp": 1,
+      "data": "eMyEhITMfAQEyHg="
+     },
+     {
+      "cp": 8451,
+      "xOffset": 1,
+      "yOffset": -14,
+      "xAdvance": 16,
+      "width": 13,
+      "height": 13,
+      "bpp": 1,
+      "data": "4ACjwKYw7BAYGBgAEAAQABAAGAgIGAwwA+A="
+     },
+     {
+      "cp": 12479,
+      "xOffset": 3,
+      "yOffset": -13,
+      "xAdvance": 16,
+      "width": 10,
+      "height": 13,
+      "bpp": 1,
+      "data": "CAAYAB/AMMAggFiAjYAHAAIABgAMADgAYAA="
+     },
+     {
+      "cp": 12491,
+      "xOffset": 2,
+      "yOffset": -10,
+      "xAdvance": 16,
+      "width": 12,
+      "height": 8,
+      "bpp": 1,
+      "data": "f+AAAAAAAAAAAAAAAAD/8A=="
+     },
+     {
+      "cp": 12514,
+      "xOffset": 2,
+      "yOffset": -11,
+      "xAdvance": 16,
+      "width": 12,
+      "height": 11,
+      "bpp": 1,
+      "data": "f+AMAAwADAD/8AwADAAMAAwADAAH4A=="
+     },
+     {
+      "cp": 12540,
+      "xOffset": 1,
+      "yOffset": -7,
+      "xAdvance": 16,
+      "width": 14,
+      "height": 1,
+      "bpp": 1,
+      "data": "//w="
+     },
+     {
+      "cp": 20869,
+      "xOffset": 2,
+      "yOffset": -13,
+      "xAdvance": 16,
+      "width": 12,
+      "height": 14,
+      "bpp": 1,
+      "data": "BgAGAAYA//CEEIQQhhCNEIjQsFCgEIAQgBCA8A=="
+     },
+     {
+      "cp": 23460,
+      "xOffset": 1,
+      "yOffset": -13,
+      "xAdvance": 16,
+      "width": 14,
+      "height": 14,
+      "bpp": 1,
+      "data": "AwADAP/8wAz//ARACCB/8AMIAwB/+AMAAwD//A=="
+     },
+     {
+      "cp": 24230,
+      "xOffset": 1,
+      "yOffset": -13,
+      "xAdvance": 16,
+      "width": 14,
+      "height": 14,
+      "bpp": 1,
+      "data": "AQB/+EAAREB//ERAR8BAAF/wRCBCQMGAhni4CA=="
+     },
+     {
+      "cp": 28201,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 16,
+      "width": 14,
+      "height": 13,
+      "bpp": 1,
+      "data": "Z/A0EAfwxBBn8CAAAAAP+ClIKUhpSElIn/w="
+     },
+     {
+      "cp": 28287,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 16,
+      "width": 14,
+      "height": 13,
+      "bpp": 1,
+      "data": "z/goCA/4yAhoCC/4AUAJTClIbVhFUEFAn/w="
+     }
+    ]
+   }
+  },
+  {
+   "id": "big",
+   "source": {
+    "kind": "bundled",
+    "name": "lgfxJapanGothic_40"
+   },
+   "sets": [],
+   "chars": "",
+   "attribution": {
+    "typeface": "lgfxJapanGothic_40",
+    "license": "IPA Font License Agreement v1.0",
+    "origin": "bundled:lgfxJapanGothic_40"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "lgfxJapanGothic_40",
+    "styleName": "Regular",
+    "ascent": 35,
+    "descent": 5,
+    "lineHeight": 40,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "u8g2",
+     "drawProfile": "u8g2",
+     "fallback": {
+      "advance": 40,
+      "width": 40,
+      "xOffset": 0
+     },
+     "format": {
+      "u8g2": {
+       "glyphCnt": 73,
+       "bbxMode": 0,
+       "bitsPer0": 4,
+       "bitsPer1": 3,
+       "bitsPerCharWidth": 6,
+       "bitsPerCharHeight": 6,
+       "bitsPerCharX": 7,
+       "bitsPerCharY": 7,
+       "bitsPerDeltaX": 7,
+       "maxCharWidth": 40,
+       "maxCharHeight": 40,
+       "xOffset": 0,
+       "yOffset": -5,
+       "ascentA": 30,
+       "descentG": -4,
+       "ascentPara": 33,
+       "descentPara": -3,
+       "startPosUpperA": 1332,
+       "startPosLowerA": 2631,
+       "startPosUnicode": 7813
+      }
+     },
+     "license": "IPA Font License Agreement v1.0",
+     "copyright": "Copyright (c) Information-technology Promotion Agency, Japan (IPA), 2003-2019"
+    },
+    "glyphs": [
+     {
+      "cp": 45,
+      "xOffset": 2,
+      "yOffset": -17,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 3,
+      "bpp": 1,
+      "data": "////////"
+     },
+     {
+      "cp": 46,
+      "xOffset": 4,
+      "yOffset": -5,
+      "xAdvance": 20,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "+Pj4+Pg="
+     },
+     {
+      "cp": 48,
+      "xOffset": 2,
+      "yOffset": -31,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 30,
+      "bpp": 1,
+      "data": "B+AP8B/4PDw4HHgecB5wPnA+cC7wb/BP8M/wz/GP8Y/zD/MP8g/2D3QOfA58DngOeB44HDw8H/gP8Afg"
+     },
+     {
+      "cp": 49,
+      "xOffset": 5,
+      "yOffset": -30,
+      "xAdvance": 20,
+      "width": 7,
+      "height": 28,
+      "bpp": 1,
+      "data": "Dh5+/u6ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg=="
+     },
+     {
+      "cp": 50,
+      "xOffset": 2,
+      "yOffset": -31,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 29,
+      "bpp": 1,
+      "data": "B+AP+D/8PD54HnAOcA/gD+AP4A4ADgAOABwAPAB4APAB4APABwAOAB4APAA4AHgAcADwAP///////w=="
+     },
+     {
+      "cp": 51,
+      "xOffset": 2,
+      "yOffset": -31,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 30,
+      "bpp": 1,
+      "data": "B+Af8D/4fDxwHvAO4A4ADgAOAA4ADgAeADwH+AfgB/gAPAAOAA8ABwAHAAfgB+AH8A9wD3g+P/wf+Afg"
+     },
+     {
+      "cp": 52,
+      "xOffset": 1,
+      "yOffset": -30,
+      "xAdvance": 20,
+      "width": 18,
+      "height": 28,
+      "bpp": 1,
+      "data": "AB4AAD4AAD4AAH4AAP4AAO4AAc4AAc4AA44ABw4ABw4ADg4AHA4AHA4AOA4AOA4AcA4A4A4A///A///A///AAA4AAA4AAA4AAA4AAA4AAA4AAA4A"
+     },
+     {
+      "cp": 53,
+      "xOffset": 2,
+      "yOffset": -30,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 29,
+      "bpp": 1,
+      "data": "f/5//n/+cABwAHAAcABwAHAAceB3+H/8fD54HnAPMAcABwAHAAcABwAH4AfwB3AOeB48PD/8H/gH4A=="
+     },
+     {
+      "cp": 54,
+      "xOffset": 2,
+      "yOffset": -31,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 30,
+      "bpp": 1,
+      "data": "A+AH+A/8Hh48DjgOcA9wAHAAYADgAOPg5/jv/Pw++A7wD/AH8AfwB+AH8AdwB3AHcA44Hjw8H/wP+APg"
+     },
+     {
+      "cp": 55,
+      "xOffset": 2,
+      "yOffset": -30,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 28,
+      "bpp": 1,
+      "data": "////////AA4ADgAOABwAHAA8ADgAOABwAHAAcADgAOAA4AHAAcABwAPAA4ADgAeABwAHAA8ADwA="
+     },
+     {
+      "cp": 56,
+      "xOffset": 1,
+      "yOffset": -31,
+      "xAdvance": 20,
+      "width": 18,
+      "height": 30,
+      "bpp": 1,
+      "data": "A/AAD/wAH/4AHh4APA8AOAcAOAcAOAcAOAcAOAcAOAcAHA4AHh4AB/gAD/wAH/4APg8AeAeAcAOAcAOA8APA8APA8APAcAOAcAOAeAeAPB8AH/4AD/wAA/AA"
+     },
+     {
+      "cp": 57,
+      "xOffset": 2,
+      "yOffset": -31,
+      "xAdvance": 20,
+      "width": 16,
+      "height": 30,
+      "bpp": 1,
+      "data": "B+AP8D/4PDxwHHAO4A7gDuAH4AfgD/APcA94H3w/P/8f9wfHAAcABwAHAAbwDnAOcA54HDw8H/gP8AfA"
+     }
+    ]
+   }
+  }
+ ],
+ "images": [],
+ "screens": [
+  {
+   "id": "Main",
+   "background": 0,
+   "items": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 240,
+     "h": 28,
+     "r": 0,
+     "fill": true,
+     "color": 6469
+    },
+    {
+     "type": "rect",
+     "x": 8,
+     "y": 36,
+     "w": 224,
+     "h": 96,
+     "r": 6,
+     "fill": false,
+     "color": 19049
+    },
+    {
+     "type": "line",
+     "x": 16,
+     "y": 100,
+     "x2": 223,
+     "y2": 100,
+     "color": 19049
+    },
+    {
+     "type": "text",
+     "x": 8,
+     "y": 6,
+     "color": 65535,
+     "text": "室内モニター",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "text",
+     "x": 20,
+     "y": 44,
+     "color": 65535,
+     "text": "温度",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "text",
+     "x": 204,
+     "y": 74,
+     "color": 65535,
+     "text": "℃",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "text",
+     "x": 20,
+     "y": 108,
+     "color": 65535,
+     "text": "湿度",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "value",
+     "x": 180,
+     "y": 6,
+     "w": 52,
+     "color": 40757,
+     "align": "right",
+     "font": "body",
+     "size": 1,
+     "id": "battery",
+     "bg": 6469,
+     "sample": "100%",
+     "chars": "0123456789%"
+    },
+    {
+     "type": "value",
+     "x": 68,
+     "y": 50,
+     "w": 132,
+     "color": 65535,
+     "align": "right",
+     "font": "big",
+     "size": 1,
+     "id": "temp",
+     "bg": 0,
+     "sample": "-12.5",
+     "chars": "0123456789.-"
+    },
+    {
+     "type": "value",
+     "x": 68,
+     "y": 108,
+     "w": 132,
+     "color": 2047,
+     "align": "center",
+     "font": "body",
+     "size": 1,
+     "id": "humidity",
+     "bg": 0,
+     "sample": "45.6%",
+     "chars": "0123456789.%"
+    },
+    {
+     "type": "area",
+     "x": 8,
+     "y": 140,
+     "w": 224,
+     "h": 92,
+     "id": "graph"
+    }
+   ]
+  }
+ ]
+}
