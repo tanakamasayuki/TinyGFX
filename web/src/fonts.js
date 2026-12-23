@@ -8,7 +8,7 @@ import { addFontFile, canBuild, googleFonts, previewFont, tools } from './source
 import { L, button, checkField, h, numField, paint, pickFile, selectField, textField } from './ui.js';
 
 const { fontTool } = tools;
-const ui = { font: 0, adding: false, query: '', kind: 'all', samples: new Map(), open: new Set() };
+const ui = { font: 0, adding: false, query: '', kind: 'all', samples: new Map(), open: new Set(), scope: '' };
 const FONT_FILES = '.ttf,.otf,.woff,.woff2';
 
 // ---- the typefaces ---------------------------------------------------------
@@ -18,6 +18,7 @@ const SCRIPTS = () => [['japanese', L('日本語', 'Japanese')], ['latin', L('�
 const CARD_TEXT = { japanese: 'あア漢字 12:34', latin: 'Aa Bb 25.6°', display: 'Aa 12:34', cjk: '漢字 12', symbol: '← ▲ ℃ ☀' };
 
 let catalogue = null;
+export const typefaces = (app) => { loadCatalogue(app); return catalogue; };
 function loadCatalogue(app) {
   if (catalogue) return;
   catalogue = [];
@@ -44,10 +45,10 @@ function catalogueView(app, selected, pick) {
   const kinds = [['all', L('すべて', 'All')], ...SCRIPTS(), ['pixel', L('ドット絵風', 'Pixel style')], ['mono', L('等幅', 'Fixed width')]];
   const q = ui.query.trim().toLowerCase();
   const shown = catalogue.filter((f) => (ui.kind === 'all' || f.script === ui.kind || (ui.kind === 'pixel' && f.pixel) || (ui.kind === 'mono' && f.mono))
-    && f.family.toLowerCase().includes(q));
+    && `${f.family} ${f.by}`.toLowerCase().includes(q));
   return [
     h('div', { class: 'row chips' }, kinds.map(([id, label]) => button(label, () => { ui.kind = id; app.render(); }, { class: 'chip', 'aria-pressed': String(ui.kind === id) })),
-      h('input', { type: 'search', 'data-k': 'face-query', value: ui.query, placeholder: L('名前で探す', 'Search by name'), 'aria-label': L('書体を名前で探す', 'Search typefaces by name'),
+      h('input', { type: 'search', 'data-k': 'face-query', value: ui.query, placeholder: L('書体名・作者で探す', 'Typeface or author'), 'aria-label': L('書体を名前で探す', 'Search typefaces by name'),
         oninput: (e) => { ui.query = e.target.value; app.render(); } })),
     SCRIPTS().map(([script, label]) => {
       const list = shown.filter((f) => f.script === script);
@@ -137,6 +138,24 @@ function addView(app) {
   ];
 }
 
+/** The characters in the font, or those of one set; struck through when the font lacks them. */
+function charmap(app, f, needed, absent) {
+  const none = new Set(absent);
+  const have = new Set(needed);
+  const names = SET_NAMES();
+  const shown = (ui.scope ? fontTool.resolveCharset({ sets: [ui.scope], customRanges: '' }) : needed).slice(0, 21000);
+  const out = [];
+  for (const c of shown) {  // runs, not a span per character: there can be twenty thousand
+    const kind = none.has(c) ? 'gone' : have.has(c) ? '' : 'out';
+    if (out.at(-1)?.kind !== kind) out.push({ kind, text: '' });
+    out.at(-1).text += String.fromCodePoint(c);
+  }
+  return [h('div', { class: 'fields', style: 'margin-top:8px' }, selectField(L('見る範囲', 'Show'), 'map-scope', ui.scope,
+    [['', L('このフォントの文字', 'This font')], ...Object.entries(names).filter(([id]) => fontTool.countOf(id)).map(([id, n]) => [id, `${n} (${fontTool.countOf(id).toLocaleString()})`])], (v) => { ui.scope = v; app.render(); })),
+  h('p', { class: 'dim', style: 'margin:6px 0 0' }, L('取り消し線は書体に無い文字、薄い字はまだ選んでいない文字です。', 'Struck through: not in the typeface. Faint: not chosen.')),
+  h('p', { class: 'charmap' }, out.map((r) => (r.kind ? h('span', { class: r.kind }, r.text) : r.text)))];
+}
+
 // ---- one font --------------------------------------------------------------
 
 const previews = { key: '', font: null };  // the last quick preview
@@ -197,6 +216,7 @@ function settingsView(app, f, i) {
         })),
         numField(L('大きさ（px）', 'Size (px)'), 'font-em', f.source.em, (v) => again({ em: v }), { min: 6, max: 200 }),
         f.source.kind === 'google' && selectField(L('ウェイト', 'Weight'), 'font-weight', f.source.weight, [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => [w, `${w}${w === 400 ? L('（標準）', ' (regular)') : w === 700 ? L('（太字）', ' (bold)') : ''}`]), (v) => again({ weight: v })),
+        checkField(L('斜体', 'Italic'), 'font-italic', f.source.italic, (v) => again({ italic: v || undefined })),
         h('label', { class: 'field' }, h('span', {}, L(`濃さ ${256 - f.source.threshold}（右ほど太い）`, `Ink ${256 - f.source.threshold} (right is bolder)`)),
           h('input', { type: 'range', 'data-k': 'font-ink', min: '1', max: '255', value: String(256 - f.source.threshold), onchange: (e) => again({ threshold: 256 - Number(e.target.value) }) }))),
       absent.length > 0 && c && h('div', { class: 'note' }, h('p', { class: 'warn' }, L(`${absent.length.toLocaleString()} 文字がありません: ${chars}${absent.length > 60 ? ' …' : ''}`, `${absent.length.toLocaleString()} characters are missing: ${chars}${absent.length > 60 ? ' …' : ''}`)),
@@ -210,7 +230,7 @@ function settingsView(app, f, i) {
         : f.source.kind === 'file' && h('p', { class: 'warn', style: 'margin:8px 0 0' }, L('このフォントを製品やファイルに埋め込んで配ってよいか、ライセンスを確かめてください。', 'Check that this font’s licence lets you embed it and pass it on.'))),
     h('section', { class: 'card' }, h('h2', {}, L('使う文字', 'Characters')),
       h('p', { class: 'dim' }, L('画面に置いた文字は自動で入ります。スケッチから直接描く文字を、ここで選びます。', 'Those on the screens go in by themselves. Choose here what the sketch draws on its own.')), charactersView(app, f, change)),
-    section('map', L('収録文字の一覧', 'All the characters'), () => h('p', { class: 'charmap' }, String.fromCharCode(...needed.slice(0, 20000).filter((x) => !absent.includes(x)))), ` ${(needed.length - absent.length).toLocaleString()}`),
+    section('map', L('収録文字の一覧', 'All the characters'), () => charmap(app, f, needed, absent), ` ${(needed.length - absent.length).toLocaleString()}`),
     section('face', L('書体を変える', 'Change the typeface'), () => [h('p', { style: 'margin-top:8px' }, button(L('手元のファイルを使う…', 'Use a file of mine…'), () => useFile())),
       catalogueView(app, f.source.name, (family) => app.edit((p) => { Object.assign(p.fonts[i], { source: { ...f.source, kind: 'google', name: family, weight: f.source.weight ?? 400 }, attribution: {}, data: null, missing: [] }); }))], ` ${f.source.name}`),
   ];

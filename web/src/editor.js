@@ -3,9 +3,10 @@
 import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken, surfaceOf } from './model.js';
 import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
+import { aiPrompt, readReply } from './ai.js';
 import { L, button, checkField, colorField, h, numField, paint, selectField, textField } from './ui.js';
 
-const ui = { screen: 0, item: -1, zoom: 0 };
+const ui = { screen: 0, item: -1, zoom: 0, clip: null, ai: false, wish: '', reply: '', trial: null, trying: null };
 
 /** How the editor behaves: the browser's, not the project's. */
 const PREFS = 'tinygfx-builder.editor';
@@ -53,14 +54,105 @@ function magnet(box, others, W, H, reach) {
   return { x: best(box.x, box.w, xs), y: best(box.y, box.h, ys) };
 }
 
-export function editorView(app) {
+// ---- with an AI -------------------------------------------------------------
+
+/** A screen as a picture; one without a background on a checkerboard. */
+function pictureOf(project, screen, ctx) {
+  const { width: W, height: H, mono } = surfaceOf(project);
+  const s = new Surface(W, H, mono);
+  if (screen.background === null) checkerboard(s);
+  drawScreen(s, screen, ctx);
+  return s;
+}
+function checkerboard(s) {
+  if (s.mono) return;
+  for (let y = 0; y < s.height; y += 8) for (let x = 0; x < s.width; x += 8) s.fillRect(x, y, 8, 8, (x + y) & 8 ? 0x2104 : 0x3186);
+}
+
+/** Two steps: copy a request into any AI chat, and paste its answer - which is shown before anything changes. */
+function aiView(app, catalogue) {
   const { project, ctx } = app;
+  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? []);
+  const shown = h('pre', {}, prompt());
+  const area = (k, label, rows, placeholder, after) => h('textarea', { 'data-k': `ai-${k}`, 'aria-label': label, rows: String(rows), placeholder, value: ui[k],
+    oninput: (e) => { ui[k] = e.target.value; after(); } });
+
+  const result = h('div', { 'data-k': 'ai-result', 'aria-live': 'polite' });
+  const now = () => JSON.stringify([ui.reply, project.name, project.panel, project.screens, project.images.map((m) => m.id), project.fonts.map((f) => [f.id, f.source, f.sets, f.chars, f.ranges]), catalogue?.length]);
+  const show = () => result.replaceChildren(...(ui.trial?.key === now() ? outcome(ui.trial) : ui.reply.trim() ? [h('p', { class: 'dim' }, L('確かめています…', 'Checking…'))] : []));
+  const attemptReply = async () => {
+    const key = now();
+    show();
+    if (!ui.reply.trim() || ui.trial?.key === key || ui.trying === key) return;
+    ui.trying = key;
+    let trial = { key, reply: null };
+    try {
+      const reply = readReply(project, ui.reply, catalogue ?? []);
+      if (reply) trial = { key, reply, ...await app.tryOut(reply) };
+    } catch (e) { console.error(e); trial.error = e.message; }
+    if (ui.trying !== key) return;  // something else was pasted meanwhile
+    ui.trying = null;
+    ui.trial = trial;
+    if (result.isConnected) show(); else if (ui.ai) app.render();
+  };
+
+  const outcome = ({ reply, error, project: next, ctx: nextCtx, warnings }) => {
+    if (error) return [h('p', { class: 'warn' }, L(`読み込めませんでした: ${error}`, `Could not be read: ${error}`))];
+    if (!reply) return [h('p', { class: 'warn' }, L('画面のデータ（JSON）が見つかりません。返事を全部貼り付けてください。', 'No screen data (JSON) in it. Paste the whole reply.'))];
+    const { width: W } = surfaceOf(project);
+    const wide = `width:${W * Math.max(1, Math.floor(300 / W))}px`;
+    const figure = (p, screen, c, text) => h('figure', {}, h('figcaption', {}, text), paint(h('canvas', { style: wide }), pictureOf(p, screen, c)));
+    const remarks = [
+      reply.newFonts.length && L(`フォントを足します: ${reply.newFonts.map((id) => `${id}（${next.fonts.find((f) => f.id === id).source.name}、${(nextCtx.fonts.get(id)?.bytes ?? 0).toLocaleString()} B）`).join('、')}`,
+        `Adds fonts: ${reply.newFonts.map((id) => `${id} (${next.fonts.find((f) => f.id === id).source.name}, ${(nextCtx.fonts.get(id)?.bytes ?? 0).toLocaleString()} B)`).join(', ')}`),
+      reply.lost.length && L(`なくなる名前: ${reply.lost.join(', ')}（スケッチで使っていたら、そこも直します）`, `Names that go away: ${reply.lost.join(', ')} (change the sketch if it uses them)`),
+      reply.unknown.length && L(`使えない書体: ${reply.unknown.join(', ')}`, `Typefaces that are not available: ${reply.unknown.join(', ')}`),
+      reply.skipped && L(`読めない部品が ${reply.skipped} 個あり、取り込みません`, `${reply.skipped} item(s) cannot be read and are left out`),
+      ...warnings].filter(Boolean);
+    return [
+      reply.changed.map(({ index, id, added, items }) => h('div', { style: 'margin-top:10px' },
+        h('h3', {}, `${id} — ${added ? L('追加', 'new') : L('置き換え', 'replaced')}${L(`・部品 ${items} 個`, ` · ${items} items`)}`),
+        h('div', { class: 'try' }, !added && project.screens[index] && figure(project, project.screens[index], ctx, L('今', 'Now')), figure(next, next.screens[index], nextCtx, L('取り込んだあと', 'After'))))),
+      remarks.length > 0 && h('ul', { class: 'warns', style: 'margin:10px 0' }, remarks.map((x) => h('li', {}, x))),
+      h('p', { style: 'margin:10px 0 0' }, button(L('取り込む', 'Take it in'), () => {
+        app.edit((p) => { p.screens = next.screens; p.fonts = next.fonts; });
+        Object.assign(ui, { screen: reply.changed[0]?.index ?? ui.screen, item: -1, ai: false, reply: '', trial: null });
+        app.say(L('取り込みました（↶ で戻せます）', 'Taken in (↶ undoes it)'));
+      }, { class: 'primary', 'data-k': 'ai-take' }), ' ', warnings.length > 0 && h('span', { class: 'dim' }, L('気になる所は、取り込んでからもう一度コピーすると、AI に伝わります。', 'Take it in and copy again: the AI is told of these.')))].flat();
+  };
+  let wait = 0;
+  attemptReply();
+
+  return h('div', { class: 'page' },
+    h('div', { class: 'row' }, h('h2', {}, L('AI に画面を頼む', 'Ask an AI for the screens')), h('span', { class: 'grow' }), button(L('戻る', 'Back'), () => { ui.ai = false; app.render(); })),
+    h('section', { class: 'card' }, h('h3', {}, L('1. 頼みたいことを書いて、コピーする', '1. Say what you want, and copy')),
+      area('wish', L('頼みたいこと', 'What you want'), 3, L('例: 温度を大きく、湿度を小さく。下半分はグラフ用に空ける', 'e.g. Temperature large, humidity small; keep the lower half free for a graph'), () => { shown.textContent = prompt(); }),
+      h('p', { class: 'dim', style: 'margin-top:6px' }, L('ChatGPT や Claude などのチャットに、そのまま貼り付けます。今の画面、フォント、見つかっている問題、書き方の説明も一緒に入ります。このツールからは何も送信しません。',
+        'Paste it as it is into ChatGPT, Claude or another chat. The screens, the fonts, the problems found and how to write them are included. This tool sends nothing itself.')),
+      button(L('コピー', 'Copy'), () => app.copy(prompt(), `${project.name}_ai.txt`), { class: 'primary', 'data-k': 'ai-copy' }),
+      h('details', {}, h('summary', {}, L('コピーされる内容', 'What is copied')), shown)),
+    h('section', { class: 'card' }, h('h3', {}, L('2. AI の返事を貼り付ける', '2. Paste the reply')),
+      area('reply', L('AI の返事', 'The reply'), 5, L('前後に文章が付いたままでかまいません', 'Words around the data do no harm'), () => { clearTimeout(wait); wait = setTimeout(attemptReply, 250); }), result));
+}
+
+/** Make an item larger or smaller. */
+const sized = (it, dx, dy) => {
+  if ('x2' in it) return { ...it, x2: it.x2 + dx, y2: it.y2 + dy };
+  if ('h' in it) return { ...it, w: Math.max(1, it.w + dx), h: Math.max(1, it.h + dy) };
+  if ('w' in it) return { ...it, w: Math.max(1, it.w + dx) };
+  return it.type === 'circle' ? { ...it, r: Math.max(0, it.r + dx + dy) } : it;
+};
+
+export function editorView(app, catalogue) {
+  if (ui.ai) return aiView(app, catalogue);
+  const { project, ctx } = app;
+  const askAi = button(L('AI に頼む', 'Ask an AI'), () => { ui.ai = true; app.render(); }, { 'data-k': 'ai' });
   const { width: W, height: H, mono } = surfaceOf(project);
   if (!project.screens.length) {
     return h('div', { class: 'page' }, h('section', { class: 'card' },
       h('h2', {}, L('画面はまだありません', 'No screens yet')),
       h('p', { class: 'dim' }, L('画面を作らなくても、パネルの初期化とフォントだけで使えます。', 'You do not need one: the panel setup and the fonts work on their own.')),
-      button(L('画面を追加', 'Add a screen'), () => app.edit((p) => { p.screens.push({ id: makeName('Main', 'Main', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = 0; ui.item = -1; }), { class: 'primary' })));
+      button(L('画面を追加', 'Add a screen'), () => app.edit((p) => { p.screens.push({ id: makeName('Main', 'Main', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = 0; ui.item = -1; }), { class: 'primary' }), ' ', askAi));
   }
   ui.screen = Math.min(ui.screen, project.screens.length - 1);
   const screen = project.screens[ui.screen];
@@ -74,6 +166,16 @@ export function editorView(app) {
     const s = p.screens[ui.screen];
     const o = move(s.items[ui.item], 8, 8);
     if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s));
+    s.items.push(o);
+    ui.item = s.items.length - 1;
+  });
+  const paste = () => ui.clip && app.edit((p) => {
+    const s = p.screens[ui.screen];
+    const here = s.items.some((it) => it.x === ui.clip.x && it.y === ui.clip.y && it.type === ui.clip.type);
+    const o = move(structuredClone(ui.clip), here ? 8 : 0, here ? 8 : 0);
+    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s));
+    if ('font' in o && !p.fonts.some((f) => f.id === o.font)) o.font = p.fonts[0]?.id ?? null;
+    if ('image' in o && !p.images.some((m) => m.id === o.image)) o.image = null;
     s.items.push(o);
     ui.item = s.items.length - 1;
   });
@@ -94,7 +196,9 @@ export function editorView(app) {
   const draw = (draft = null, lines = null) => {
     const items = draft ? screen.items.map((it, i) => (i === ui.item ? draft : it)) : screen.items;
     const s = new Surface(W, H, mono);
-    drawScreen(s, { ...screen, items }, ctx);
+    if (screen.background === null) checkerboard(s);
+    // What is hidden is seen only while it is selected.
+    drawScreen(s, { ...screen, items: items.map((it, i) => (i === ui.item ? { ...it, hidden: false } : it)) }, ctx);
     paint(picture, s);
     const c = marks.getContext('2d');
     c.clearRect(0, 0, marks.width, marks.height);
@@ -109,7 +213,7 @@ export function editorView(app) {
       c.strokeRect(b.x * zoom + 0.5, b.y * zoom + 0.5, b.w * zoom - 1, b.h * zoom - 1);
     };
     items.forEach((it) => {
-      if (!NAMED.has(it.type)) return;
+      if (!NAMED.has(it.type) || it.hidden) return;
       const b = boxOf(it, ctx);
       frame(b, it.type === 'area' ? '#ff8c32' : '#32b4ff', [4, 3]);
       if (it.type === 'area') { c.fillStyle = '#ff8c32'; c.font = '12px system-ui'; c.fillText(it.id, b.x * zoom + 4, b.y * zoom + 14); }
@@ -147,6 +251,7 @@ export function editorView(app) {
       let hit = -1;
       let size = Infinity;
       screen.items.forEach((it, i) => {
+        if (it.hidden && i !== ui.item) return;
         const b = boxOf(it, ctx);
         const slack = 3 / zoom;
         if (x < b.x - slack || y < b.y - slack || x >= b.x + b.w + slack || y >= b.y + b.h + slack) return;
@@ -176,7 +281,7 @@ export function editorView(app) {
     let lines = null;
     if (prefs.snapItems && !e.altKey) {
       const free = { ...b, x: b.x + x - drag.from[0], y: b.y + y - drag.from[1] };
-      lines = magnet(free, screen.items.filter((it) => it !== drag.it).map((it) => boxOf(it, ctx)), W, H, Math.max(1, 5 / zoom));
+      lines = magnet(free, screen.items.filter((it) => it !== drag.it && !it.hidden).map((it) => boxOf(it, ctx)), W, H, Math.max(1, 5 / zoom));
       if (lines.x) dx = Math.round(free.x + lines.x.by) - b.x;
       if (lines.y) dy = Math.round(free.y + lines.y.by) - b.y;
     }
@@ -193,17 +298,29 @@ export function editorView(app) {
   holder.addEventListener('pointercancel', () => { drag = null; app.render(); });
   holder.addEventListener('keydown', (e) => {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const command = e.ctrlKey || e.metaKey;
+    const by = step?.map((v) => v * (e.shiftKey ? 8 : 1));
     if (e.key === 'Escape') pick(-1);
+    else if (command && e.key === 'v' && ui.clip) paste();
     else if (!selected) return;
-    else if (step) editItem(move(selected, ...step.map((v) => v * (e.shiftKey ? 8 : 1))), `nudge-${ui.screen}-${ui.item}`);
+    else if (command && e.key === 'c') { ui.clip = structuredClone(selected); app.say(L('部品をコピーしました。ほかの画面にも貼り付けられます', 'Item copied; it can be pasted on another screen too')); }
+    else if (step && command) editItem(sized(selected, ...by), `size-${ui.screen}-${ui.item}`);
+    else if (step) editItem(move(selected, ...by), `nudge-${ui.screen}-${ui.item}`);
     else if (e.key === 'Delete' || e.key === 'Backspace') remove();
-    else if ((e.ctrlKey || e.metaKey) && e.key === 'd') duplicate();
+    else if (command && e.key === 'd') duplicate();
     else return;
     e.preventDefault();
   });
+  holder.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;  // a plain wheel scrolls
+    e.preventDefault();
+    const z = Math.min(12, Math.max(1, zoom + (e.deltaY < 0 ? 1 : -1)));
+    if (z !== zoom) { ui.zoom = z; app.render(); }
+  }, { passive: false });
   draw();
 
   // ---- left: the screens and what is on this one ----
+  const shift = (d) => app.edit((p) => { const [s] = p.screens.splice(ui.screen, 1); ui.screen += d; p.screens.splice(ui.screen, 0, s); });
   const editScreen = (patch) => app.edit((p) => { Object.assign(p.screens[ui.screen], patch); });
   const left = h('aside', { class: 'card' },
     h('h3', {}, L('画面', 'Screens')),
@@ -212,13 +329,17 @@ export function editorView(app) {
     h('div', { class: 'row' },
       button('＋', () => app.edit((p) => { p.screens.push({ id: makeName('Screen', 'Screen', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = p.screens.length - 1; ui.item = -1; }), { title: L('画面を追加', 'Add a screen') }),
       button(L('複製', 'Duplicate'), () => app.edit((p) => { const s = structuredClone(p.screens[ui.screen]); s.id = makeName(s.id, 'Screen', screenNamesTaken(p)); p.screens.push(s); ui.screen = p.screens.length - 1; })),
-      button(L('削除', 'Delete'), () => app.edit((p) => { p.screens.splice(ui.screen, 1); ui.item = -1; }))),
+      button(L('削除', 'Delete'), () => app.edit((p) => { p.screens.splice(ui.screen, 1); ui.item = -1; })),
+      button('↑', () => shift(-1), { title: L('前へ', 'Earlier'), disabled: ui.screen === 0, 'data-k': 'screen-up' }), button('↓', () => shift(1), { title: L('後ろへ', 'Later'), disabled: ui.screen === project.screens.length - 1, 'data-k': 'screen-down' }), askAi),
     h('div', { class: 'fields', style: 'margin:10px 0' },
       textField(L('名前', 'Name'), 'screen-name', screen.id, (v) => app.edit((p) => { const s = p.screens[ui.screen]; s.id = makeName(v, 'Screen', screenNamesTaken(p, s)); }), { class: 'wide' }),
-      h('div', { class: 'wide' }, colorField(L('背景', 'Background'), 'screen-bg', screen.background, mono, (v) => editScreen({ background: v })))),
+      h('div', { class: 'wide' }, checkField(L('背景を塗る', 'Fill the background'), 'screen-fill', screen.background !== null, (v) => editScreen({ background: v ? 0 : null }))),
+      screen.background === null ? h('p', { class: 'dim wide', style: 'margin:0' }, L('今の表示の上に重ねて描きます（ダイアログなど）。閉じるときは、下の画面を描き直します。', 'Drawn over what is on the display (a dialog, say). To close it, draw the screen below again.'))
+        : h('div', { class: 'wide' }, colorField(L('背景の色', 'Background'), 'screen-bg', screen.background, mono, (v) => editScreen({ background: v }))),
+      textField(L('メモ（コードと AI にも伝わる）', 'Note (also in the code, and for the AI)'), 'screen-note', screen.note, (v) => editScreen({ note: v || undefined }), { class: 'wide' })),
     h('h3', {}, L('部品（下が手前）', 'Items (last is on top)')),
     h('ul', { class: 'list' }, screen.items.map((it, i) => h('li', {},
-      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it))))),
+      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it), it.hidden && h('small', {}, L('（隠す）', ' (hidden)')))))),
     h('p', { class: 'dim' }, L('値の文字は、ほかの部品を全部描いたあとに描かれます。', 'Values are drawn after everything else.')));
 
   // ---- the middle ----
@@ -238,6 +359,8 @@ export function editorView(app) {
     h('div', { class: 'row', style: 'margin:8px 0 0' },
       button('−', () => { ui.zoom = Math.max(1, zoom - 1); app.render(); }, { 'aria-label': L('縮小', 'Zoom out') }), h('span', {}, `×${zoom}`),
       button('＋', () => { ui.zoom = Math.min(12, zoom + 1); app.render(); }, { 'aria-label': L('拡大', 'Zoom in') }),
+      button(L('全体', 'Fit'), () => { const r = holder.parentElement; ui.zoom = Math.min(12, Math.max(1, Math.floor(Math.min((r.clientWidth - 20) / W, (r.clientHeight - 20) / H)))); app.render(); }, { title: L('収まる最大の大きさ（Ctrl + ホイールでも変えられます）', 'The largest that fits (Ctrl + wheel also zooms)') }),
+      button('PNG', () => { const s = pictureOf(project, screen, ctx); paint(h('canvas'), s).toBlob((b) => app.save(`${screen.id}.png`, b, 'image/png')); }, { title: L('この画面を画像で保存', 'Save this screen as a picture') }),
       h('span', { class: 'tools' }, checkField(L('グリッドを表示', 'Show grid'), 'grid', prefs.grid, (v) => setPref({ grid: v })),
         h('select', { 'data-k': 'step', 'aria-label': L('グリッドの間隔', 'Grid step'), onchange: (e) => setPref({ step: Number(e.target.value) }) },
           [2, 4, 8, 16, 32].map((n) => h('option', { value: String(n), selected: n === prefs.step }, `${n}px`)))),
@@ -272,10 +395,16 @@ export function editorView(app) {
         'align' in selected && selectField(L('揃え', 'Align'), 'item-align', selected.align, alignOptions(), (v) => {
           const b = boxOf(selected, ctx);  // the text stays where it is; only its anchor moves
           editItem(selected.type === 'text' ? { align: v, x: v === 'left' ? b.x : v === 'right' ? b.x + b.w : b.x + (b.w >> 1) } : { align: v });
+        }),
+        'font' in selected && selectField(L('y の基準', 'y is the'), 'item-valign', selected.valign ?? 'top', [['top', L('上端', 'top')], ['middle', L('中央', 'middle')], ['bottom', L('下端', 'bottom')]], (v) => {
+          const b = boxOf(selected, ctx);
+          editItem({ valign: v === 'top' ? undefined : v, y: v === 'top' ? b.y : v === 'middle' ? b.y + (b.h >> 1) : b.y + b.h });
         })),
       'color' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('色', 'Colour'), 'item-color', selected.color, mono, (v) => editItem({ color: v }))),
       'bg' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('文字の背景', 'Behind the text'), 'item-bg', selected.bg, mono, (v) => editItem({ bg: v }))),
       'fill' in selected && h('p', { style: 'margin-top:8px' }, checkField(L('塗りつぶす', 'Filled'), 'item-fill', selected.fill, (v) => editItem({ fill: v }))),
+      h('p', { style: 'margin-top:8px' }, checkField(L('隠す（出力しない）', 'Hide (left out of the header)'), 'item-hidden', selected.hidden, (v) => editItem({ hidden: v || undefined }))),
+      textField(L('メモ', 'Note'), 'item-note', selected.note, (v) => editItem({ note: v || undefined })),
       h('h3', { style: 'margin-top:12px' }, L('画面に揃える', 'Align to the screen')),
       h('div', { class: 'row' }, button('⇤', place(0, null), { title: L('左端', 'Left') }), button('↔', place(0.5, null), { title: L('左右の中央', 'Centre across') }), button('⇥', place(1, null), { title: L('右端', 'Right') }),
         button('⤒', place(null, 0), { title: L('上端', 'Top') }), button('↕', place(null, 0.5), { title: L('上下の中央', 'Centre down') }), button('⤓', place(null, 1), { title: L('下端', 'Bottom') })),
@@ -285,4 +414,4 @@ export function editorView(app) {
 
   return h('div', { class: 'editor' }, left, stage, right);
 }
-export const showItem = (screen, item) => { ui.screen = screen; ui.item = item; };
+export const showItem = (screen, item) => Object.assign(ui, { screen, item, ai: false, reply: '', trial: null });

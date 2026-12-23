@@ -26,21 +26,26 @@ export const canBuild = (f) => f.source.kind !== 'file' || files.has(f.attributi
 export const googleFonts = async () => (await import('lgfx-font-tool/googlefonts')).FONTS;
 
 /** A Google Fonts family, with the parts of it that hold `codes` loaded. Null when it holds none. */
-async function loadGoogle(name, weight, codes) {
+async function loadGoogle(name, weight, codes, italic = false) {
   const { findFont, loadGoogleFont } = await import('lgfx-font-tool/googlefonts');
   const entry = findFont(name);
   if (!entry) throw new Error(`unknown Google Fonts family: ${name}`);
-  // Not every family has every weight, and the list does not say which it has.
-  for (const w of weight === 400 ? [400] : [weight, 400]) {
-    const key = `${name}/${w}`;
+  // Not every family has every weight or an italic, and the list does not say.
+  // Without an italic, the upright one comes back and the browser slants it.
+  const weights = weight === 400 ? [400] : [weight, 400];
+  const tries = [...(italic ? weights.map((w) => [w, true]) : []), ...weights.map((w) => [w, false])];
+  for (const [w, slanted] of tries) {
+    const key = `${name}/${w}${slanted ? '/italic' : ''}`;
     try {
-      const loaded = await loadGoogleFont(name, codes, { weight: w, into: google.get(key) ?? null });
+      const loaded = await loadGoogleFont(name, codes, { weight: w, italic: slanted, into: google.get(key) ?? null });
       google.set(key, loaded);
       return { family: loaded.family, weight: w, credit: { typeface: name, author: entry.by, license: entry.license.name, licenseUrl: entry.license.url,
         origin: `Google Fonts: ${name}` } };
     } catch (e) {
       if (/covers none/.test(e.message)) return null;
-      if (w === 400 || !/HTTP 400/.test(e.message)) throw e;
+      // A style the family lacks is answered without CORS headers, so it looks
+      // like a network failure (a TypeError). Only the last try tells which it is.
+      if ((w === 400 && !slanted) || !(e instanceof TypeError || /HTTP 400/.test(e.message))) throw e;
     }
   }
 }
@@ -60,14 +65,14 @@ export async function buildFont(f, codes, onProgress) {
   let attribution = f.attribution;
   let source;
   if (kind === 'google') {
-    const g = await loadGoogle(name, f.source.weight, codes);
+    const g = await loadGoogle(name, f.source.weight, codes, f.source.italic);
     attribution = (g ?? await loadGoogle(name, 400, [0x20]))?.credit ?? { typeface: name, origin: `Google Fonts: ${name}` };
-    if (g) from = { family: g.family, style: { weight: g.weight } };
+    if (g) from = { family: g.family, style: { weight: g.weight, italic: !!f.source.italic } };
     if (g && g.weight !== f.source.weight) source = { ...f.source, weight: g.weight };
   } else {
     const bytes = files.get(f.attribution.sourceHash);
     if (!bytes) throw new Error('the font file has to be chosen again');
-    from = { source: bytes.slice(0) };
+    from = { source: bytes.slice(0), ...(f.source.italic ? { style: { italic: true } } : {}) };
   }
   if (from) ({ font, missing } = await fontTool.generateFont({ ...common, ...from }));
   const { fallbacks: _, ...own } = attribution;
@@ -116,6 +121,7 @@ export async function readImage(blob) {
   }
 }
 export const keepOriginal = (id, image) => originals.set(id, image);
+export const originalOf = (id) => originals.get(id);
 export const hasOriginal = (id) => originals.has(id);
 
 /** The original at another size, ready to store. */

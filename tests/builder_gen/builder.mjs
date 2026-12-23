@@ -13,8 +13,8 @@ import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
-const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }] = await Promise.all(
-  ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js'].map((f) => import(new URL(f, SRC))));
+const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }, ai] = await Promise.all(
+  ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, imageTool };
 
 const read = (path) => model.normalize(JSON.parse(readFileSync(path, 'utf8')));
@@ -130,6 +130,13 @@ const SAMPLES = {
       value('right', 220, 180, 100, '99', '0123456789', { size: 2, bg: 0x07e0, color: 0 }),
       value('narrow', 100, 215, 20, 'wide', '', { align: 'center', bg: 0x8000 }),
     ] });
+    // Without a background, and with text placed by its middle and its bottom.
+    p.screens.push({ id: 'Dialog', background: null, note: 'Drawn over another screen', items: [
+      { type: 'rect', x: 40, y: 60, w: 240, h: 120, r: 8, fill: true, color: 0x4208 },
+      text('まんなか', 160, 90, { align: 'center', valign: 'middle' }), text('した Wiji', 270, 179, { align: 'right', valign: 'bottom', font: 'sans' }),
+      value('count', 60, 121, 80, '42', '0123456789', { valign: 'middle', size: 3, bg: 0x4208, note: 'seconds left' }),
+      { ...text('かくす', 60, 60), hidden: true },
+    ] });
     return p;
   },
 };
@@ -239,6 +246,58 @@ async function unit() {
   for (const c of ['pin', 'overflow', 'glyphs', 'offScreen']) assert(codes.includes(c), `${c} not reported: ${codes}`);
   assert.deepEqual(check(color, await compile(color, deps)), []);
   assert(exampleSketch(color, await compile(color, deps)).includes('ColorDisplay::Main::temp(lcd, "-12.5");'));
+
+  // Through an AI and back: what is sent can be taken in unchanged.
+  for (const n of Object.keys(SAMPLES)) {
+    const q = model.normalize(sample(n));
+    const sent = ai.aiPrompt(q, await compile(q, deps), 'x');
+    const now = /# Screens now\n(.+)\n/.exec(sent)[1];
+    if (!q.screens.length) { assert.equal(now, '{"screens":[]}'); continue; }
+    const same = (text) => {
+      const back = ai.readReply(q, text);
+      assert.deepEqual([back.screens, back.lost, back.skipped, back.newFonts], [q.screens, [], 0, []], n);
+    };
+    same(`Here you are:\n\`\`\`json\n${now}\n\`\`\`\nEnjoy {it}.`);
+    same(`Sure. ${now} Done.`);
+    q.embed = true;
+    const kept = await header(q);
+    same(kept);
+    assert.equal(kept.replace(/\n\/\/ TinyGFXBuilder screens: .+\n$/, ''), await header(model.normalize(sample(n))), n);
+  }
+  const faces = [{ family: 'Roboto', script: 'latin', by: '' }, { family: 'Roboto Mono', script: 'latin', mono: true, by: '' }];
+  const asked = ai.aiPrompt(p, await compile(p, deps), '', faces);
+  assert(asked.includes('- Main / temp: the sample is ') && asked.includes('latin: Roboto, Roboto Mono (fixed width)'), 'problems and typefaces are passed on');
+  const reply = ai.readReply(color, JSON.stringify({
+    fonts: [{ id: 'big', typeface: 'Orbitron', size: 9 }, { id: 'class', typeface: 'roboto', size: 40.4, weight: 700, italic: true }, { id: 'x', typeface: 'Comic Sans' }],
+    screens: [
+      { id: 'Main', items: [{ type: 'rect', x: 1.6, y: 2, w: 3, h: 4, fill: true, color: '#f00' }, { type: 'button' }, null,
+        { type: 'value', id: 'temp', font: 'nope', x: 0, y: 0, w: 9, bg: '#0000ff' }, { type: 'text', text: 'a', font: 'class', x: 0, y: 9, valign: 'bottom', note: 'n' }] },
+      { id: 'x(){}', background: null, items: [] }] }), faces);
+  assert.deepEqual(reply.screens[0].items[0], { type: 'rect', x: 2, y: 2, w: 3, h: 4, r: 0, fill: true, color: 0xf800 });
+  assert.deepEqual([reply.screens[0].items[1].font, reply.screens[0].items[1].bg], [null, 0x001f]);
+  assert.deepEqual([reply.changed.map((c) => [c.id, c.added]), reply.lost, reply.skipped, reply.unknown],
+    [[['Main', false], ['x', true]], ['Main::battery', 'Main::humidity', 'Main::graph'], 2, ['Comic Sans']]);
+  assert.equal(reply.screens[1].background, null);
+  const [made] = reply.newFonts;
+  assert(model.isName(made) && reply.screens[0].items[2].font === made, 'a font whose name had to change is still found');
+  const { source } = reply.fonts.at(-1);
+  assert.deepEqual([source.name, source.em, source.weight, source.italic], ['Roboto', 40, 700, true]);
+  assert.deepEqual(color, model.normalize(sample('ColorDisplay')), 'the project itself is not touched');
+  for (const bad of ['', 'no', '{"screens":[]}', '{"a":1}', '[1]', 'null']) assert.equal(ai.readReply(color, bad), null, bad);
+
+  // Hidden items stay in the project only; notes cannot get out of their comment;
+  // a screen without a background does not clear; y may be the middle or the bottom.
+  const extra = sample('ColorDisplay');
+  Object.assign(extra.screens[0].items.find((i) => i.id === 'temp'), { hidden: true });
+  Object.assign(extra.screens[0].items.find((i) => i.id === 'battery'), { note: 'evil \\\n#error', valign: 'bottom', y: 100 });
+  Object.assign(extra.screens[0], { background: null, note: 'over ??/' });
+  const e = model.normalize(extra);
+  assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(e))), e);
+  const eh = await header(e);
+  const inHeader = (yes, no) => { yes.forEach((x) => assert(eh.includes(x), x)); no.forEach((x) => assert(!eh.includes(x), x)); };
+  const eCtx = await compile(e, deps);
+  inHeader(['/// evil #error\n'.replace('evil ', 'evil \\ '), `void battery(TinyGFX& g, const char* s)`, `detail::value(g, s, 180, ${100 - eCtx.fonts.get('body').lineHeight}, 52`], ['void temp(', 'g.fillScreen', '??/']);
+  assert(!/\\\n/.test(eh), 'a comment runs into the next line');
 
   // The page and these tests load the same libraries.
   const page = readFileSync(new URL('web/index.html', ROOT), 'utf8');

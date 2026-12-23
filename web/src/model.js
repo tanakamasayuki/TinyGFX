@@ -78,6 +78,19 @@ export function surfaceOf(project) {
     : { width: e.width, height: e.height, mono: e.mono };
 }
 
+// ---- colours -------------------------------------------------------------
+
+const to8 = (c) => [((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63, (c & 31) * 255 / 31].map(Math.round);
+/** RGB565 -> "#rrggbb". */
+export const toHex = (c) => c === null ? null : `#${to8(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+/** "#rrggbb" or "#rgb" -> RGB565. Anything else comes back as it is. */
+export const fromHex = (s) => {
+  const m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(s);
+  if (!m) return s;
+  const n = parseInt(m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1], 16);
+  return ((n >> 8) & 0xf800) | ((n >> 5) & 0x07e0) | ((n >> 3) & 0x1f);
+};
+
 // ---- names ---------------------------------------------------------------
 
 const CPP = new Set(('alignas alignof and and_eq asm auto bitand bitor bool break case catch char class compl const '
@@ -121,6 +134,7 @@ export function newItem(type, project, screen) {
   const cx = W >> 1;
   const cy = H >> 1;
   const fg = 0xffff;
+  const bg = screen.background ?? 0;
   const font = project.fonts[0]?.id ?? null;
   switch (type) {
     case 'rect': return { type, x: cx - 30, y: cy - 15, w: 60, h: 30, r: 0, fill: false, color: fg };
@@ -128,7 +142,7 @@ export function newItem(type, project, screen) {
     case 'line': return { type, x: cx - 30, y: cy, x2: cx + 30, y2: cy, color: fg };
     case 'text': return { type, text: 'Text', x: cx, y: cy, align: 'center', font, size: 1, color: fg };
     case 'value': return { type, id: makeName('value', 'value', itemNamesTaken(screen)), x: cx - 30, y: cy, w: 60,
-      align: 'right', font, size: 1, color: fg, bg: screen.background, sample: '123', chars: '0123456789.-' };
+      align: 'right', font, size: 1, color: fg, bg, sample: '123', chars: '0123456789.-' };
     case 'image': return { type, image: project.images[0]?.id ?? null, x: cx - 8, y: cy - 8 };
     case 'area': return { type, id: makeName('area', 'area', itemNamesTaken(screen)), x: cx - (mono ? 20 : 40),
       y: cy - (mono ? 8 : 20), w: mono ? 40 : 80, h: mono ? 16 : 40 };
@@ -152,7 +166,7 @@ export function neededCodes(project, id, resolveCharset) {
   for (const c of resolveCharset({ sets: f.sets ?? [], customRanges: f.ranges ?? '' })) if (c <= 0xffff) set.add(c);
   for (const s of project.screens) {
     for (const it of s.items) {
-      if (it.font !== id) continue;
+      if (it.font !== id || it.hidden) continue;
       if (it.type === 'text') codesOf(it.text).forEach((c) => set.add(c));
       if (it.type === 'value') codesOf(it.chars + it.sample).forEach((c) => set.add(c));
     }
@@ -235,8 +249,40 @@ function normalizeItem(it, project, screen) {
   if ('bg' in d) o.bg = color(it.bg, d.bg);
   if ('sample' in d) o.sample = oneLine(it.sample);
   if ('chars' in d) o.chars = oneLine(it.chars, 4000);
+  // Said only when they are not the usual: hidden, a note, text placed by its middle or bottom.
+  if (it.hidden === true) o.hidden = true;
+  if (oneLine(it.note)) o.note = oneLine(it.note);
+  if ('font' in d && ['middle', 'bottom'].includes(it.valign)) o.valign = it.valign;
   if ('image' in d) o.image = project.images.some((f) => f.id === it.image) ? it.image : null;
   return o;
+}
+
+/** One font, for a project that holds the others. */
+export function normalizeFont(f, project) {
+  const id = makeName(f.id, 'font', project.fonts.map((x) => x.id));
+  const s = f.source ?? {};
+  const source = { kind: oneOf(s.kind, ['google', 'file'], 'file'), name: oneLine(s.name, 120),
+    em: int(s.em, 16, 6, 200), threshold: int(s.threshold, 128, 1, 255) };
+  if (source.kind === 'google') source.weight = int(s.weight, 400, 100, 900);
+  if (f.source?.italic === true) source.italic = true;
+  source.fallback = oneLine(s.fallback, 120);  // '', 'auto' or a family, for what the typeface lacks
+  const attribution = creditOf(f.attribution);
+  const others = Array.isArray(f.attribution?.fallbacks) ? f.attribution.fallbacks : [];
+  if (others.length) attribution.fallbacks = others.slice(0, 40).map((a) => ({ ...creditOf(a), filled: int(a?.filled, 0, 0) }));
+  return { id, source, sets: (f.sets ?? []).filter((x) => /^[A-Za-z0-9]+$/.test(x)), chars: oneLine(f.chars, 20000),
+    ranges: rangesOf(f.ranges),
+    attribution, missing: (f.missing ?? []).map(Number).filter(Number.isInteger), data: f.data ?? null };
+}
+
+/** One screen, for a project whose fonts and images are in place. `except`: the one it replaces. */
+export function normalizeScreen(s, project, except) {
+  const screen = { id: makeName(s.id, 'Screen', screenNamesTaken(project, except)), background: s.background === null ? null : color(s.background, 0), items: [] };
+  if (oneLine(s.note)) screen.note = oneLine(s.note);
+  for (const it of s.items ?? []) {
+    const o = normalizeItem(it, project, screen);
+    if (o) screen.items.push(o);
+  }
+  return screen;
 }
 
 /**
@@ -249,36 +295,26 @@ export function normalize(raw) {
   if (!(raw.version >= 1 && raw.version <= VERSION)) throw new Error(`project version ${Number(raw.version)} is newer than this tool`);
   const project = { format: FORMAT, version: VERSION, name: makeName(raw.name, 'MyDisplay'),
     panel: normalizePanel(raw.panel), fonts: [], images: [], screens: [] };
-  for (const f of raw.fonts ?? []) {
-    const id = makeName(f.id, 'font', project.fonts.map((x) => x.id));
-    const s = f.source ?? {};
-    const source = { kind: oneOf(s.kind, ['google', 'file'], 'file'), name: oneLine(s.name, 120),
-      em: int(s.em, 16, 6, 200), threshold: int(s.threshold, 128, 1, 255) };
-    if (source.kind === 'google') source.weight = int(s.weight, 400, 100, 900);
-    source.fallback = oneLine(s.fallback, 120);  // '', 'auto' or a family, for what the typeface lacks
-    const attribution = creditOf(f.attribution);
-    const others = Array.isArray(f.attribution?.fallbacks) ? f.attribution.fallbacks : [];
-    if (others.length) attribution.fallbacks = others.slice(0, 40).map((a) => ({ ...creditOf(a), filled: int(a?.filled, 0, 0) }));
-    project.fonts.push({ id, source, sets: (f.sets ?? []).filter((x) => /^[A-Za-z0-9]+$/.test(x)), chars: oneLine(f.chars, 20000),
-      ranges: rangesOf(f.ranges),
-      attribution, missing: (f.missing ?? []).map(Number).filter(Number.isInteger), data: f.data ?? null });
-  }
+  if (raw.embed === true) project.embed = true;
+  for (const f of raw.fonts ?? []) project.fonts.push(normalizeFont(f, project));
   for (const m of raw.images ?? []) {
     const id = makeName(m.id, 'image', project.images.map((x) => x.id));
     project.images.push({ id, name: oneLine(m.name, 120), width: int(m.width, 1, 1, 2048), height: int(m.height, 1, 1, 2048),
       dither: oneOf(m.dither, ['none', 'floyd-steinberg', 'bayer4'], 'none'), threshold: int(m.threshold, 128, 1, 255),
       invert: !!m.invert, data: str(m.data, 64e6) });
   }
-  for (const s of raw.screens ?? []) {
-    const screen = { id: makeName(s.id, 'Screen', screenNamesTaken(project)), background: color(s.background, 0), items: [] };
-    project.screens.push(screen);
-    for (const it of s.items ?? []) {
-      const o = normalizeItem(it, project, screen);
-      if (o) screen.items.push(o);
-    }
-  }
+  for (const s of raw.screens ?? []) project.screens.push(normalizeScreen(s, project));
   return project;
 }
+
+/** The screens as people and AIs write them: colours as "#rrggbb". */
+export const readableScreens = (p) => ({ screens: p.screens.map((s) => ({ ...recolor(s, toHex), items: s.items.map((it) => recolor(it, toHex)) })) });
+export const recolor = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, ['color', 'bg', 'background'].includes(k) ? f(v) : v]));
+/** What goes before them in a header. */
+export const EMBED = '// TinyGFXBuilder screens: ';
+
+/** The project as it is written out: without what is hidden. */
+export const shownOnly = (p) => ({ ...p, screens: p.screens.map((s) => ({ ...s, items: s.items.filter((it) => !it.hidden) })) });
 
 /** A deep copy that shares the glyph data, which nothing changes in place. */
 export function cloneProject(p) {

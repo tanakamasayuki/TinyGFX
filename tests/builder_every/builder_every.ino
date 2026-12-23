@@ -23,6 +23,10 @@ void setup() {
   EveryDisplay::Texts::right(g, "99");
   EveryDisplay::Texts::narrow(g, "wide");
   tgfxShot("Texts", mem, W, H);
+  g.fillScreen(0x0000);
+  EveryDisplay::Dialog::draw(g);
+  EveryDisplay::Dialog::count(g, "42");
+  tgfxShot("Dialog", mem, W, H);
   tgfxReport("begin", EveryDisplay::begin() ? 1 : 0);
   tgfxReport("width", lcd.width());
   tgfxReport("height", lcd.height());

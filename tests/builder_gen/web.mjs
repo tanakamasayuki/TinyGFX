@@ -28,12 +28,13 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 const context = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1360, height: 860 }, acceptDownloads: true });
 // Google Fonts, played by two packages: Roboto has Latin only, and every other
-// family is DotGothic16. Weights but 400 and 500 do not exist.
+// family is DotGothic16. Weights but 400 and 500, and italics, do not exist.
 const woff = (family, subset, weight) => readFileSync(join(MODULES, `@fontsource/${family}/files/${family}-${subset}-${weight}-normal.woff2`));
 const googleFont = (url) => {
   if (url.hostname === 'fonts.gstatic.com') return { body: woff(...url.pathname.slice(1).split('/')), contentType: 'font/woff2' };
   if (url.searchParams.has('text')) return { body: '', contentType: 'text/css' };  // the catalogue's cards
-  const [, name, weight] = /^(.+):ital,wght@0,(\d+)$/.exec(url.searchParams.get('family'));
+  const [, name, italic, weight] = /^(.+):ital,wght@([01]),(\d+)$/.exec(url.searchParams.get('family'));
+  if (italic === '1') return { status: 400, body: '' };
   const roboto = name === 'Roboto';
   if (weight !== '400' && !(roboto && weight === '500')) return { status: 400, body: '' };
   const face = (subset, range) => `@font-face { src: url(https://fonts.gstatic.com/${roboto ? 'roboto' : 'dotgothic16'}/${subset}/${weight}) format('woff2'); unicode-range: ${range}; }`;
@@ -41,7 +42,10 @@ const googleFont = (url) => {
 };
 await context.route((u) => u.hostname !== '127.0.0.1', (route) => {
   const from = new URL(route.request().url());
-  if (/^fonts\./.test(from.hostname)) return route.fulfill({ ...googleFont(from), headers: { 'access-control-allow-origin': '*' } });
+  if (/^fonts\./.test(from.hostname)) {
+    const answer = googleFont(from);  // a refusal comes without CORS headers, as from Google
+    return route.fulfill({ ...answer, headers: answer.status ? {} : { 'access-control-allow-origin': '*' } });
+  }
   const m = /^https:\/\/cdn\.jsdelivr\.net\/npm\/([a-z-]+)@[\d.]+\/(.+)$/.exec(route.request().url());
   if (!m) return route.abort();
   try {
@@ -49,7 +53,10 @@ await context.route((u) => u.hostname !== '127.0.0.1', (route) => {
       headers: { 'access-control-allow-origin': '*' } });
   } catch { return route.fulfill({ status: 404, body: '' }); }
 });
+await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 const page = await context.newPage();
+// Saved files come as downloads here; the picker has a test of its own below.
+await page.addInitScript(() => { delete window.showSaveFilePicker; });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
@@ -95,6 +102,13 @@ try {
   await page.locator('[data-k=font-fallback]').selectOption({ label: 'Noto Sans JP' });
   await page.getByText('Noto Sans JP から補いました').waitFor();
   await shot('fonts');
+  await page.locator('.split details').filter({ hasText: '収録文字の一覧' }).locator('summary').click();
+  await page.locator('[data-k=map-scope]').selectOption({ label: 'ひらがな (86)' }).catch(async () => page.locator('[data-k=map-scope]').selectOption({ index: 6 }));
+  await page.locator('.charmap').waitFor();
+  await page.locator('[data-k=font-italic]').check();  // Roboto here has no italic: slanted, not refused
+  await stats('文字');
+  await page.locator('[data-k=font-italic]').uncheck();
+  await stats('文字');
   assert((await header()).text.includes('Typeface : Noto Sans JP'), 'the second typeface is not credited');
   await page.locator('[data-k=set-hiragana]').uncheck();
   await page.getByRole('button', { name: '英数字の画面' }).click();
@@ -194,10 +208,87 @@ try {
   assert.equal(Number(await page.locator('[data-k=item-x]').inputValue()), x);
   await shot('screen');
 
+  // Hidden, a middle for y, notes, sizes by key, and an item taken to another screen.
+  await page.locator('[data-k=item-valign]').selectOption({ label: '中央' });
+  await page.locator('[data-k=item-note]').fill('温度');
+  await page.keyboard.press('Tab');
+  await settle();
+  const width = Number(await page.locator('[data-k=item-w]').inputValue());
+  await page.locator('.holder').focus();
+  await page.keyboard.press('Control+Shift+ArrowRight');
+  await page.keyboard.press('Control+c');
+  await settle();
+  assert.equal(Number(await page.locator('[data-k=item-w]').inputValue()), width + 8);
+  assert((await header()).text.includes('/// 温度'));
+  await page.locator('[data-k=item-hidden]').check();
+  await settle();
+  assert(!(await header()).text.includes('/// 温度'), 'a hidden item is in the header');
+  await page.locator('[data-k=item-hidden]').uncheck();
+  await page.getByRole('button', { name: '＋', exact: true }).first().click();
+  await settle();
+  await page.locator('.holder').focus();
+  await page.keyboard.press('Control+v');
+  await settle();
+  assert.equal(Number(await page.locator('[data-k=item-w]').inputValue()), width + 8);
+  await page.locator('[data-k=screen-fill]').uncheck();
+  await page.locator('[data-k=screen-up]').click();
+  await settle();
+  h = await header();
+  assert(h.text.indexOf('namespace Screen {') < h.text.indexOf('namespace Main {') && h.text.split('fillScreen(').length === 3, 'the order, or the screen without a background');
+  const taken = await downloaded(() => page.getByRole('button', { name: 'PNG' }).click());
+  assert(taken.name === 'Screen.png' && taken.text.includes('PNG'));
+  await shot('dialog');
+  await page.locator('.editor aside').first().getByRole('button', { name: '削除' }).click();
+  await settle();
+
+  // Asking an AI: a request goes out; its answer is shown before it is taken in, and one undo takes it back.
+  const before = (await header()).text;
+  await page.locator('[data-k=ai]').click();
+  await page.locator('[data-k=ai-wish]').fill('温度を大きく');
+  await page.locator('[data-k=ai-copy]').click();
+  await page.getByText('コピーしました').waitFor();
+  const sent = await page.evaluate(() => navigator.clipboard.readText());
+  for (const x of ['320x240', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron']) assert(sent.includes(x), x);
+  await page.locator('[data-k=ai-reply]').fill('できません');
+  await page.getByText('JSON）が見つかりません').waitFor();
+  assert.equal(await page.locator('[data-k=ai-take]').count(), 0);
+  await page.locator('[data-k=ai-reply]').fill('どうぞ\n```json\n' + JSON.stringify({
+    fonts: [{ id: 'big', typeface: 'Orbitron', size: 40, weight: 400 }],
+    screens: [{ id: 'Main', background: '#000080', items: [
+      { type: 'text', text: '室温', x: 160, y: 20, align: 'center', font: 'big', size: 1, color: '#ffff00' },
+      { type: 'value', id: 'temp', x: 280, y: 100, w: 100, font: 'big', color: '#ffffff', bg: '#000080', sample: '25.6', chars: '0123456789.' }] },
+    { id: 'Setup', items: [] }] }) + '\n```');
+  await page.locator('[data-k=ai-take]').waitFor();
+  const outcome = await page.locator('[data-k=ai-result]').textContent();
+  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big（Orbitron', 'はみ出しています', 'なくなる名前: Main::']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
+  assert.equal(await page.locator('.try canvas').count(), 3);
+  await shot('ai');
+  assert.equal((await header()).text, before, 'changed before it was taken in');
+  await page.locator('[data-k=ai-take]').click();
+  await page.getByText('取り込みました').waitFor();
+  h = await header();
+  assert(h.text.includes('g.fillScreen(0x0010)') && h.text.includes('TinyGFXFontRef big') && h.text.includes('"室温"') && h.text.includes('namespace Setup'));
+  await page.locator('[data-k=undo]').click();
+  await settle();
+  assert.equal((await header()).text, before);
+  await tab('コード');
+  await page.locator('[data-k=embed]').check();
+  await settle();
+  assert((await header()).text.includes('// TinyGFXBuilder screens: {'));
+  await page.locator('[data-k=embed]').uncheck();
+  await tab('画像');
+  await page.locator('[data-k=m0-id]').fill('logo');
+  await page.keyboard.press('Tab');
+  await settle();
+  assert((await header()).text.includes('g.drawImage(&images::logo'));
+  await page.locator('[data-k=undo]').click();
+  await tab('画面');
+  await settle();
+
   // Saved, closed, opened again: the same header, from the file alone.
   h = await header();
   assert(h.text.includes('g.drawImage(&images::my_logo'));
-  const saved = await downloaded(() => page.getByRole('button', { name: '保存' }).click());
+  const saved = await downloaded(() => page.getByRole('button', { name: '保存', exact: true }).first().click());
   assert.equal(saved.name, 'MyDisplay.tinygfx.json');
   await page.getByRole('button', { name: '新規' }).click();
   await settle();
@@ -212,6 +303,34 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('件'));
   assert.equal((await header()).text, h.text);
+
+  // Where the browser can write files, the place is asked for once per project.
+  await page.evaluate(() => {
+    window.asked = [];
+    window.written = [];
+    window.showSaveFilePicker = async ({ suggestedName: n }) => {
+      if (window.refuse) throw new DOMException('', 'AbortError');
+      window.asked.push(n);
+      return { name: n, requestPermission: async () => 'granted', createWritable: async () => ({ write: async (t) => { window.written.push([n, t.length]); }, close: async () => {} }) };
+    };
+  });
+  const exportTo = async () => { await page.locator('#top button.primary').click(); await settle(); };
+  await exportTo();
+  await exportTo();
+  await page.locator('#top').getByRole('button', { name: '保存', exact: true }).click();
+  await settle();
+  assert.deepEqual(await page.evaluate(() => [window.asked, window.written.length]), [['MyDisplay.h', 'MyDisplay.tinygfx.json'], 3]);
+  await tab('コード');
+  await page.getByText('→ MyDisplay.h に上書き').waitFor();
+  await page.getByRole('button', { name: '別の場所に保存' }).last().click();
+  await settle();
+  assert.equal(await page.evaluate(() => window.asked.at(-1)), 'MyDisplay_example.ino');
+  await page.getByRole('button', { name: '新規' }).click();
+  await settle();
+  await page.evaluate(() => { window.refuse = true; });
+  await exportTo();  // asked again, and called off: nothing is written
+  assert.equal(await page.evaluate(() => window.written.length), 4);
+  await page.evaluate(() => { delete window.showSaveFilePicker; });
 
   // The examples give, in the browser, the headers that are committed.
   for (const [n, label] of [['MinimalDisplay', '初期化とフォントだけ'], ['ColorDisplay', 'カラー'], ['MonoDisplay', 'モノクロ']]) {

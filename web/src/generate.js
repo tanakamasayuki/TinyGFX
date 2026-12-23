@@ -3,13 +3,15 @@
 // The same project always gives the same text: no dates, no versions of this
 // tool, nothing that would make a diff out of nothing.
 import { PANELS } from './panels.js';
-import { surfaceOf } from './model.js';
-import { textLeft } from './raster.js';
+import { EMBED, readableScreens, shownOnly, surfaceOf } from './model.js';
+import { textLeft, textTop } from './raster.js';
 import { symbolOf } from './compile.js';
 
 const hex4 = (c) => `0x${c.toString(16).toUpperCase().padStart(4, '0')}`;
 /** A C string literal. Text stays readable; what would end the literal does not. */
 export const cString = (s) => `"${s.replace(/[\\"]/g, '\\$&').replace(/\?(?=\?)/g, '?\\')}"`;
+/** A note as a comment: nothing in it may join the next line to it. */
+const remark = (note, pad = '') => (note ? `${pad}/// ${note.replace(/\?\?\//g, '?? /').replace(/[\\\s]+$/, '')}\n` : '');
 const heading = (t) => `\n// ---- ${t} ${'-'.repeat(Math.max(4, 70 - t.length))}\n\n`;
 
 const BUS = {
@@ -130,8 +132,10 @@ function shape(it) {
 }
 
 function screenSection(screen, ctx) {
-  let s = `\nnamespace ${screen.id} {\n\n/// Everything that does not change.\nstatic inline void draw(TinyGFX& g) {\n`;
-  s += `  g.fillScreen(${hex4(screen.background)});\n`;
+  const drawn = (it) => (it.type === 'text' ? ctx.fonts.has(it.font) && it.text : it.type === 'image' ? ctx.images.has(it.image) : it.type !== 'value' && it.type !== 'area');
+  const over = screen.background === null;
+  let s = `\n${remark(screen.note)}namespace ${screen.id} {\n\n/// Everything that does not change${over ? ', over what is on the display' : ''}.\nstatic inline void draw(TinyGFX& ${over && !screen.items.some(drawn) ? '' : 'g'}) {\n`;
+  if (!over) s += `  g.fillScreen(${hex4(screen.background)});\n`;
   let font = null;
   let size = null;
   let color = null;
@@ -142,7 +146,7 @@ function screenSection(screen, ctx) {
       if (font !== it.font) s += `  g.setFont(&fonts::${font = it.font});\n`;
       if (size !== it.size) s += `  g.setTextSize(${size = it.size});\n`;
       if (color !== it.color) s += `  g.setTextColor(${hex4(color = it.color)});\n`;
-      s += `  g.drawString(${cString(it.text)}, ${textLeft(f, it.text, it.x, it.align, it.size)}, ${it.y});\n`;
+      s += `  g.drawString(${cString(it.text)}, ${textLeft(f, it.text, it.x, it.align, it.size)}, ${textTop(f, it)});\n`;
     } else if (it.type === 'image') {
       if (ctx.images.has(it.image)) s += `  g.drawImage(&images::${it.image}, ${it.x}, ${it.y});\n`;
     } else if (it.type !== 'value' && it.type !== 'area') {
@@ -154,16 +158,16 @@ function screenSection(screen, ctx) {
     if (it.type === 'value' && ctx.fonts.has(it.font)) {
       const h = ctx.fonts.get(it.font).lineHeight * it.size;
       const align = { left: 'Left', center: 'Center', right: 'Right' }[it.align];
-      s += `\n/// Replaces the text in a ${it.w}x${h} box, ${it.align === 'center' ? 'centred' : `${it.align}-aligned`}.\n`
+      s += `\n/// Replaces the text in a ${it.w}x${h} box, ${it.align === 'center' ? 'centred' : `${it.align}-aligned`}.\n${remark(it.note)}`
         + `static inline void ${it.id}(TinyGFX& g, const char* s) {\n`
         + `  g.setFont(&fonts::${it.font});\n  g.setTextSize(${it.size});\n`
         + `  g.setTextColor(${hex4(it.color)}, ${hex4(it.bg)});\n`
-        + `  detail::value(g, s, ${it.x}, ${it.y}, ${it.w}, detail::k${align});\n}\n`;
+        + `  detail::value(g, s, ${it.x}, ${textTop(ctx.fonts.get(it.font), it)}, ${it.w}, detail::k${align});\n}\n`;
     }
   }
   const areas = screen.items.filter((i) => i.type === 'area');
   if (areas.length) s += `\n/// Reserved for the sketch; nothing is drawn here.\n`;
-  for (const a of areas) s += `static constexpr Area ${a.id} = {${a.x}, ${a.y}, ${a.w}, ${a.h}};\n`;
+  for (const a of areas) s += `${remark(a.note)}static constexpr Area ${a.id} = {${a.x}, ${a.y}, ${a.w}, ${a.h}};\n`;
   return `${s}\n}  // namespace ${screen.id}\n`;
 }
 
@@ -192,7 +196,8 @@ function usage(project, ctx) {
 }
 
 /** The header. `ctx` is compile()'s result for the same project. */
-export function generate(project, ctx) {
+export function generate(whole, ctx) {
+  const project = shownOnly(whole);
   const n = project.name;
   const p = project.panel;
   const own = p.id !== 'custom';
@@ -239,11 +244,15 @@ export function generate(project, ctx) {
     s += heading('screens').replace(/\n$/, shared ? '\n' : '') + shared;
     for (const scr of project.screens) s += screenSection(scr, ctx);
   }
-  return `${s}\n}  // namespace ${n}\n`;
+  s += `\n}  // namespace ${n}\n`;
+  // For tools, and for getting the screens back: paste the header where an AI's reply goes.
+  if (project.embed && whole.screens.length) s += `\n${EMBED}${JSON.stringify(readableScreens(whole))}\n`;
+  return s;
 }
 
 /** A sketch to start from: everything in the project, used once. */
-export function exampleSketch(project, ctx) {
+export function exampleSketch(whole, ctx) {
+  const project = shownOnly(whole);
   const n = project.name;
   const p = project.panel;
   const own = p.id !== 'custom';

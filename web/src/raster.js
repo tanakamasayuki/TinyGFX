@@ -176,6 +176,12 @@ export function textLeft(font, text, x, align, size) {
   return align === 'left' ? x : align === 'right' ? x - w : x - Math.trunc(w / 2);
 }
 
+/** The top of text placed at `y` by its top, middle or bottom. */
+export const textTop = (font, it) => {
+  const h = font.lineHeight * it.size;
+  return it.valign === 'middle' ? it.y - (h >> 1) : it.valign === 'bottom' ? it.y - h : it.y;
+};
+
 /** Draw one item. `values` replaces the samples; `ctx` is compile()'s result. */
 export function drawItem(s, it, ctx, values = {}) {
   switch (it.type) {
@@ -190,7 +196,7 @@ export function drawItem(s, it, ctx, values = {}) {
       break;
     case 'text': {
       const f = ctx.fonts.get(it.font);
-      if (f) s.drawText(f, it.text, textLeft(f, it.text, it.x, it.align, it.size), it.y, it.size, it.color);
+      if (f) s.drawText(f, it.text, textLeft(f, it.text, it.x, it.align, it.size), textTop(f, it), it.size, it.color);
       break;
     }
     case 'value': {
@@ -198,11 +204,12 @@ export function drawItem(s, it, ctx, values = {}) {
       if (!f) break;
       const text = values[it.id] ?? it.sample;
       const h = f.lineHeight * it.size;
+      const y = textTop(f, it);
       const rest = it.w - textWidth(f, text, it.size);
       const left = it.align === 'left' ? 0 : it.align === 'right' ? rest : Math.trunc(rest / 2);
-      if (left > 0) s.fillRect(it.x, it.y, left, h, it.bg);
-      s.drawText(f, text, it.x + left, it.y, it.size, it.color, it.bg);
-      if (rest > left) s.fillRect(it.x + it.w - (rest - left), it.y, rest - left, h, it.bg);
+      if (left > 0) s.fillRect(it.x, y, left, h, it.bg);
+      s.drawText(f, text, it.x + left, y, it.size, it.color, it.bg);
+      if (rest > left) s.fillRect(it.x + it.w - (rest - left), y, rest - left, h, it.bg);
       break;
     }
     case 'image': {
@@ -214,9 +221,13 @@ export function drawItem(s, it, ctx, values = {}) {
   }
 }
 
-/** A whole screen, in the order the sketch gets it: draw(), then the values. */
+/**
+ * A whole screen, in the order the sketch gets it: draw(), then the values.
+ * One without a background goes over what `s` already holds.
+ */
 export function drawScreen(s, screen, ctx, values) {
-  s.fillRect(0, 0, s.width, s.height, screen.background);
-  for (const it of screen.items) if (it.type !== 'value') drawItem(s, it, ctx);
-  for (const it of screen.items) if (it.type === 'value') drawItem(s, it, ctx, values);
+  if (screen.background !== null) s.fillRect(0, 0, s.width, s.height, screen.background);
+  const items = screen.items.filter((it) => !it.hidden);
+  for (const it of items) if (it.type !== 'value') drawItem(s, it, ctx);
+  for (const it of items) if (it.type === 'value') drawItem(s, it, ctx, values);
 }

@@ -1,5 +1,6 @@
 // The few pieces every tab is built from. Text always goes in as text, never as
 // HTML: a project may have been written by someone else.
+import { fromHex, toHex } from './model.js';
 
 export let lang = (() => {
   try { return localStorage.getItem('tinygfx-builder.lang') || (navigator.language.startsWith('ja') ? 'ja' : 'en'); } catch { return 'en'; }
@@ -63,18 +64,11 @@ function grouped(options) {
 export const checkField = (label, k, value, set, o = {}) => h('label', { class: `check ${o.class ?? ''}` },
   h('input', { type: 'checkbox', 'data-k': k, checked: !!value, onchange: (e) => set(e.target.checked) }), label);
 
-const to8 = (c) => [((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63, (c & 31) * 255 / 31].map(Math.round);
-export const cssColor = (c) => `#${to8(c).map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-const from8 = (s) => {
-  const n = parseInt(s.slice(1), 16);
-  return ((n >> 8) & 0xf800) | ((n >> 5) & 0x07e0) | ((n >> 3) & 0x1f);
-};
-
 /** RGB565: picked, or typed as 0xF800. On a monochrome panel, only on or off. */
 export function colorField(label, k, value, mono, set) {
   if (mono) return selectField(label, k, value ? 0xffff : 0, [[0xffff, L('白（点灯）', 'White (lit)')], [0, L('黒（消灯）', 'Black (off)')]], set);
   return h('div', { class: 'field' }, h('span', {}, label), h('div', { class: 'color' },
-    h('input', { type: 'color', 'data-k': `${k}-pick`, 'aria-label': label, value: cssColor(value), onchange: (e) => set(from8(e.target.value)) }),
+    h('input', { type: 'color', 'data-k': `${k}-pick`, 'aria-label': label, value: toHex(value), onchange: (e) => set(fromHex(e.target.value)) }),
     h('input', { 'data-k': k, 'aria-label': `${label} RGB565`, class: 'mono', value: `0x${value.toString(16).toUpperCase().padStart(4, '0')}`,
       onchange: (e) => {
         const m = /^(?:0x)?([0-9a-f]{1,4})$/i.exec(e.target.value.trim());
@@ -84,17 +78,64 @@ export function colorField(label, k, value, mono, set) {
 
 export const button = (label, onclick, o = {}) => h('button', { type: 'button', onclick, ...o }, label);
 
-export function download(name, text, type = 'text/plain') {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+// ---- files -----------------------------------------------------------------
+
+const places = new Map();  // file name -> where it was saved last (or opened from)
+/** Another project is open: its files must not land on this one's. */
+export const forgetPlaces = () => places.clear();
+export const placeOf = (name) => places.get(name)?.name ?? null;
+export const canOverwrite = () => 'showSaveFilePicker' in window;
+
+export function download(name, data, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export function pickFile(accept) {
+/**
+ * Save a file. Where the browser can (Chrome, Edge), the place is asked for
+ * once - or again, with `elsewhere` - and written over from then on; in other
+ * browsers it is a download. False when the user called it off.
+ */
+export async function saveFile(name, data, type, elsewhere = false) {
+  if (!canOverwrite()) { download(name, data, type); return true; }
+  try {
+    const file = (!elsewhere && places.get(name)) || await window.showSaveFilePicker({ suggestedName: name });
+    if (file.requestPermission && await file.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error(L('書き込みが許可されていません', 'writing is not allowed'));
+    const out = await file.createWritable();
+    await out.write(data);
+    await out.close();
+    places.set(name, file);
+    return true;
+  } catch (e) {
+    if (e.name === 'AbortError') return false;
+    places.delete(name);  // moved, or no longer allowed: ask next time
+    throw e;
+  }
+}
+
+/** The files the user picks; none when it is called off. */
+export function pickFiles(accept, multiple = true) {
   return new Promise((resolve) => {
-    const input = h('input', { type: 'file', accept, onchange: () => resolve(input.files[0] ?? null), oncancel: () => resolve(null) });
+    const input = h('input', { type: 'file', accept, multiple, onchange: () => resolve([...input.files]), oncancel: () => resolve([]) });
     input.click();
   });
+}
+export const pickFile = async (accept) => (await pickFiles(accept, false))[0] ?? null;
+
+/** A project to open. `bind(name)` makes later saves of that name go back to the same file. */
+export async function pickProject() {
+  if (!window.showOpenFilePicker || !canOverwrite()) {
+    const file = await pickFile('.json,application/json');
+    return file && { file, bind() {} };
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({ types: [{ description: 'TinyGFXBuilder', accept: { 'application/json': ['.json'] } }] });
+    return { file: await handle.getFile(), bind: (name) => places.set(name, handle) };
+  } catch (e) {
+    if (e.name === 'AbortError') return null;
+    throw e;
+  }
 }
 
 export function paint(canvas, surface) {

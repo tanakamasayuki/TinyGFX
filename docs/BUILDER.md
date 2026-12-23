@@ -17,7 +17,7 @@ Graphs, anything that moves, and drawing that depends on state are drawn directl
 
 1. Under **Panel**, choose your panel and enter the pin numbers under "Wiring". M5Stack Core / BASIC, at the top of the list, fills in the pins too
 2. Under **Fonts**, choose a card: by purpose, or by typeface
-3. Under **Code**, download the header (`MyDisplay.h`) and put it in the sketch folder
+3. Under **Code**, save the header (`MyDisplay.h`) in the sketch folder
 4. Copy the "Example sketch" from the same place and upload it
 
 ```cpp
@@ -41,10 +41,10 @@ under Panel. [PANEL_TUNING.md](PANEL_TUNING.md) tells you which one to change.
 ## 2. Fonts
 
 - **Pick by purpose**: "Small Japanese", "Large sensor values", "Clock" and so on. Sets the typeface, the size and the characters together
-- **Pick a typeface**: about 30 Google Fonts families, shown in their real shapes. Filter by kind or name
+- **Pick a typeface**: about 30 Google Fonts families, shown in their real shapes. Filter by kind, name or author
 - **Use a file of mine**: TTF / OTF / WOFF
 
-Afterwards you can change all of it: typeface, size, weight, ink and characters. The preview is the very pixels the panel gets.
+Afterwards you can change all of it: typeface, size, weight, italic, ink and characters. The preview is the very pixels the panel gets.
 
 - **Only the characters in use go in.** Text placed on a screen is added by itself. For text your sketch draws directly,
   choose by purpose, by kind of character or by level of kanji, or paste in whole sentences
@@ -76,6 +76,9 @@ lcd.drawRect(a.x, a.y, a.w, a.h, TFT_WHITE);
 - For a **value**, enter the longest value as the "Example", and every character it may show under "Characters it may show".
   Text longer than the box is not cut off; it runs over. You are warned when the example does
 - The background of a value is one colour. Set "Behind the text" to the colour of the rectangle under it
+- The `y` of a text or value can be its top, its middle or its bottom ("y is the"). That edge stays put when you change the font size later
+- For a **dialog**, turn off "Fill the background" of a screen. It is drawn over what is on the display. To close it, draw the screen below again
+- "Hide" leaves an item out of the header without deleting it. The "Note" of a screen or an item becomes a comment in the header (for items, only values and reserved places)
 - Turning numbers into text is up to the sketch. [BuilderDisplay](../examples/BuilderDisplay) shows one way
 - The screen functions leave their font, text size and text colour set. Set your own again before drawing on
 
@@ -84,12 +87,27 @@ Below the screen, **showing the grid** and **snapping** (to the grid / to items 
 | Action | Keys |
 | --- | --- |
 | Move by 1 / 8 pixels | Arrow / Shift + arrow |
+| Resize by 1 / 8 pixels | Ctrl + arrow / Ctrl + Shift + arrow |
 | Stop snapping for a moment | Alt while dragging |
 | Duplicate / delete | Ctrl + D / Delete |
+| Copy / paste (to another screen too) | Ctrl + C / Ctrl + V |
+| Zoom | Ctrl + wheel |
 | Undo / redo | Ctrl + Z / Ctrl + Y |
-| Save the project | Ctrl + S |
+| Save the project / somewhere else | Ctrl + S / Ctrl + Shift + S |
 
 (Command instead of Ctrl on a Mac.)
+
+### Asking an AI
+
+"**Ask an AI**" under Screens lets ChatGPT, Claude or another chat lay out the screens.
+
+1. Write what you want in your own words, press "Copy" and paste it into the chat
+2. Copy the whole reply and paste it into this tool. The screen now and the screen after are shown side by side. If you like it, press "Take it in"
+
+- What you copy also explains the format and includes the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
+- It can add screens or change the ones you have. If there is no font yet, the AI picks one from Google Fonts
+- Before you take it in, you are told how large the added fonts are, what runs off the screen and which names go away. Undo works afterwards as well
+- This tool sends nothing to an AI. The AI gets only what you paste into the chat
 
 ## 4. Monochrome OLEDs
 
@@ -120,6 +138,9 @@ canvas.setRotation(MyDisplay::lcd.getRotation());
 
 - "Save" gives you `MyDisplay.tinygfx.json`. Glyphs and pictures are inside, so this one file is enough to carry on
   and to export the same header again. Keeping it next to the sketch is a good idea
+- In Chrome and Edge, the second save onwards **writes over the same file**. Save the header in the sketch folder once, and from then on
+  it is change, press, build. To use another place, choose "Save elsewhere" under Code. Other browsers download the file each time
+- With "Keep the screen layouts as a comment" under Code, the screens can be brought back from the header alone: paste the header where the AI's reply goes
 - Work in progress is also kept in the browser, but is lost if you clear the browser's data
 - Your font files and the pictures before shrinking are not included. You choose them again to add characters or to resize a picture
 - Your project, font files and pictures are not sent anywhere. The page loads its libraries from a CDN (jsDelivr) and

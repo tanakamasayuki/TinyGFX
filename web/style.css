@@ -63,3 +63,6 @@ button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0
 details.card > summary { margin: 0; color: inherit; } .charmap { margin: 8px 0 0; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; font-size: 16px; line-height: 1.7; }
 .note { margin-top: 8px; } .note p { margin: 0 0 4px; overflow-wrap: anywhere; } input[type=range] { padding: 0; accent-color: var(--accent); }
 @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } .split > aside { position: static; } }
+.charmap .gone { text-decoration: line-through; color: var(--warn); } .charmap .out { opacity: .35; }
+.try { display: flex; flex-wrap: wrap; gap: 16px; } .try figure { margin: 0; } .try figcaption { font-size: 12px; color: var(--dim); } .try canvas { border: 1px solid var(--line); max-width: 100%; }
+textarea { width: 100%; resize: vertical; } .list small { opacity: .7; }

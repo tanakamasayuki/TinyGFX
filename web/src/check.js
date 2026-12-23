@@ -1,10 +1,11 @@
 // What is worth telling the user before they build. Codes and values only;
 // the wording belongs to the page.
 import { surfaceOf } from './model.js';
-import { textLeft, textWidth } from './raster.js';
+import { textLeft, textTop, textWidth } from './raster.js';
 
 /** The box an item covers, for selecting it and for finding what is off-screen. */
 export function boxOf(it, ctx) {
+  const top = (f) => textTop(f ?? { lineHeight: 12 }, it);
   switch (it.type) {
     case 'circle': return { x: it.x - it.r, y: it.y - it.r, w: 2 * it.r + 1, h: 2 * it.r + 1 };
     case 'line': return { x: Math.min(it.x, it.x2), y: Math.min(it.y, it.y2), w: Math.abs(it.x2 - it.x) + 1, h: Math.abs(it.y2 - it.y) + 1 };
@@ -12,9 +13,9 @@ export function boxOf(it, ctx) {
       const f = ctx.fonts.get(it.font);
       const w = f ? textWidth(f, it.text, it.size) : 40;
       const x = f ? textLeft(f, it.text, it.x, it.align, it.size) : it.x - (it.align === 'left' ? 0 : it.align === 'right' ? 40 : 20);
-      return { x, y: it.y, w: Math.max(w, 1), h: (f?.lineHeight ?? 12) * it.size };
+      return { x, y: top(f), w: Math.max(w, 1), h: (f?.lineHeight ?? 12) * it.size };
     }
-    case 'value': return { x: it.x, y: it.y, w: it.w, h: (ctx.fonts.get(it.font)?.lineHeight ?? 12) * it.size };
+    case 'value': return { x: it.x, y: top(ctx.fonts.get(it.font)), w: it.w, h: (ctx.fonts.get(it.font)?.lineHeight ?? 12) * it.size };
     case 'image': {
       const m = ctx.images.get(it.image);
       return { x: it.x, y: it.y, w: m?.width ?? 16, h: m?.height ?? 16 };
@@ -50,6 +51,7 @@ export function check(project, ctx) {
 
   for (const s of project.screens) {
     s.items.forEach((it, index) => {
+      if (it.hidden) return;
       const at = { screen: s.id, index, name: it.id ?? it.text ?? it.type };
       if ((it.type === 'text' || it.type === 'value') && !it.font) out.push({ code: 'noFont', ...at });
       if (it.type === 'image' && !it.image) out.push({ code: 'noImage', ...at });
