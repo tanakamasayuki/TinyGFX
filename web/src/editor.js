@@ -97,21 +97,21 @@ function aiView(app, catalogue) {
   };
 
   const outcome = ({ reply, error, project: next, ctx: nextCtx, warnings }) => {
-    if (error) return [h('p', { class: 'warn' }, L(`読み込めませんでした: ${error}`, `Could not be read: ${error}`))];
+    if (error) return [h('p', { class: 'warn' }, L('読み込めませんでした: {0}', 'Could not be read: {0}', error))];
     if (!reply) return [h('p', { class: 'warn' }, L('画面のデータ（JSON）が見つかりません。返事を全部貼り付けてください。', 'No screen data (JSON) in it. Paste the whole reply.'))];
     const { width: W } = surfaceOf(project);
     const wide = `width:${W * Math.max(1, Math.floor(300 / W))}px`;
     const figure = (p, screen, c, text) => h('figure', {}, h('figcaption', {}, text), paint(h('canvas', { style: wide }), pictureOf(p, screen, c)));
+    const added = reply.newFonts.map((id) => `${id} (${next.fonts.find((f) => f.id === id).source.name}, ${(nextCtx.fonts.get(id)?.bytes ?? 0).toLocaleString()} B)`).join(', ');
     const remarks = [
-      reply.newFonts.length && L(`フォントを足します: ${reply.newFonts.map((id) => `${id}（${next.fonts.find((f) => f.id === id).source.name}、${(nextCtx.fonts.get(id)?.bytes ?? 0).toLocaleString()} B）`).join('、')}`,
-        `Adds fonts: ${reply.newFonts.map((id) => `${id} (${next.fonts.find((f) => f.id === id).source.name}, ${(nextCtx.fonts.get(id)?.bytes ?? 0).toLocaleString()} B)`).join(', ')}`),
-      reply.lost.length && L(`なくなる名前: ${reply.lost.join(', ')}（スケッチで使っていたら、そこも直します）`, `Names that go away: ${reply.lost.join(', ')} (change the sketch if it uses them)`),
-      reply.unknown.length && L(`使えない書体: ${reply.unknown.join(', ')}`, `Typefaces that are not available: ${reply.unknown.join(', ')}`),
-      reply.skipped && L(`読めない部品が ${reply.skipped} 個あり、取り込みません`, `${reply.skipped} item(s) cannot be read and are left out`),
+      reply.newFonts.length && L('フォントを足します: {0}', 'Adds fonts: {0}', added),
+      reply.lost.length && L('なくなる名前: {0}（スケッチで使っていたら、そこも直します）', 'Names that go away: {0} (change the sketch if it uses them)', reply.lost.join(', ')),
+      reply.unknown.length && L('使えない書体: {0}', 'Typefaces that are not available: {0}', reply.unknown.join(', ')),
+      reply.skipped && L('読めない部品が {0} 個あり、取り込みません', '{0} item(s) cannot be read and are left out', reply.skipped),
       ...warnings].filter(Boolean);
     return [
       reply.changed.map(({ index, id, added, items }) => h('div', { style: 'margin-top:10px' },
-        h('h3', {}, `${id} — ${added ? L('追加', 'new') : L('置き換え', 'replaced')}${L(`・部品 ${items} 個`, ` · ${items} items`)}`),
+        h('h3', {}, `${id} — ${added ? L('追加', 'new') : L('置き換え', 'replaced')}・${L('部品 {0} 個', '{0} items', items)}`),
         h('div', { class: 'try' }, !added && project.screens[index] && figure(project, project.screens[index], ctx, L('今', 'Now')), figure(next, next.screens[index], nextCtx, L('取り込んだあと', 'After'))))),
       remarks.length > 0 && h('ul', { class: 'warns', style: 'margin:10px 0' }, remarks.map((x) => h('li', {}, x))),
       h('p', { style: 'margin:10px 0 0' }, button(L('取り込む', 'Take it in'), () => {
@@ -161,11 +161,19 @@ export function editorView(app, catalogue) {
   const editItem = (patch, key = null) => app.edit((p) => { Object.assign(p.screens[ui.screen].items[ui.item], patch); }, key);
   const pick = (i) => { ui.item = i; app.render(); };
 
+  /** Turn on or off what the sketch can reach. The name comes and goes with it. */
+  const forCode = (patch) => app.edit((p) => {
+    const s = p.screens[ui.screen];
+    const it = s.items[ui.item];
+    for (const [k, v] of Object.entries(patch)) if (v) it[k] = true; else delete it[k];
+    if (it.own || it.box) it.id = makeName(it.id, it.type, itemNamesTaken(s, it, it.box));
+    else if (!NAMED.has(it.type)) delete it.id;
+  });
   const remove = () => app.edit((p) => { p.screens[ui.screen].items.splice(ui.item, 1); ui.item = -1; });
   const duplicate = () => app.edit((p) => {
     const s = p.screens[ui.screen];
     const o = move(s.items[ui.item], 8, 8);
-    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s));
+    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s, null, o.box));
     s.items.push(o);
     ui.item = s.items.length - 1;
   });
@@ -173,7 +181,7 @@ export function editorView(app, catalogue) {
     const s = p.screens[ui.screen];
     const here = s.items.some((it) => it.x === ui.clip.x && it.y === ui.clip.y && it.type === ui.clip.type);
     const o = move(structuredClone(ui.clip), here ? 8 : 0, here ? 8 : 0);
-    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s));
+    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s, null, o.box));
     if ('font' in o && !p.fonts.some((f) => f.id === o.font)) o.font = p.fonts[0]?.id ?? null;
     if ('image' in o && !p.images.some((m) => m.id === o.image)) o.image = null;
     s.items.push(o);
@@ -339,8 +347,8 @@ export function editorView(app, catalogue) {
       textField(L('メモ（コードと AI にも伝わる）', 'Note (also in the code, and for the AI)'), 'screen-note', screen.note, (v) => editScreen({ note: v || undefined }), { class: 'wide' })),
     h('h3', {}, L('部品（下が手前）', 'Items (last is on top)')),
     h('ul', { class: 'list' }, screen.items.map((it, i) => h('li', {},
-      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it), it.hidden && h('small', {}, L('（隠す）', ' (hidden)')))))),
-    h('p', { class: 'dim' }, L('値の文字は、ほかの部品を全部描いたあとに描かれます。', 'Values are drawn after everything else.')));
+      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it), it.hidden && h('small', {}, ` (${L('隠す', 'hidden')})`))))),
+    h('p', { class: 'dim' }, L('値の文字と「コードから描く」部品は、ほかの部品を全部描いたあとに描かれます。', 'Values, and items drawn from the code, are drawn after everything else.')));
 
   // ---- the middle ----
   const setPref = (patch) => {
@@ -379,8 +387,8 @@ export function editorView(app, catalogue) {
     ? h('p', { class: 'dim' }, L('部品を選ぶと、ここで設定できます。', 'Select an item to change it here.'))
     : [h('h3', {}, typeName(selected.type)),
       h('div', { class: 'fields' },
-        'id' in selected && textField(L('名前（コードでの名前）', 'Name (in the code)'), 'item-id', selected.id,
-          (v) => app.edit((p) => { const s = p.screens[ui.screen]; const it = s.items[ui.item]; it.id = makeName(v, it.type, itemNamesTaken(s, it)); }), { class: 'wide' }),
+        selected.id && textField(L('名前（コードでの名前）', 'Name (in the code)'), 'item-id', selected.id,
+          (v) => app.edit((p) => { const s = p.screens[ui.screen]; const it = s.items[ui.item]; it.id = makeName(v, it.type, itemNamesTaken(s, it, it.box)); }), { class: 'wide' }),
         'text' in selected && textField(L('文字', 'Text'), 'item-text', selected.text, (v) => editItem({ text: v }), { class: 'wide' }),
         'sample' in selected && textField(L('例（いちばん長い値）', 'Example (the longest value)'), 'item-sample', selected.sample, (v) => editItem({ sample: v }), { class: 'wide' }),
         'chars' in selected && textField(L('使う文字', 'Characters it may show'), 'item-chars', selected.chars, (v) => editItem({ chars: v }), { class: 'wide' }),
@@ -403,13 +411,16 @@ export function editorView(app, catalogue) {
       'color' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('色', 'Colour'), 'item-color', selected.color, mono, (v) => editItem({ color: v }))),
       'bg' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('文字の背景', 'Behind the text'), 'item-bg', selected.bg, mono, (v) => editItem({ bg: v }))),
       'fill' in selected && h('p', { style: 'margin-top:8px' }, checkField(L('塗りつぶす', 'Filled'), 'item-fill', selected.fill, (v) => editItem({ fill: v }))),
+      !NAMED.has(selected.type) && h('p', { style: 'margin-top:8px' }, checkField(L('コードから描く（出したり消したりする部品）', 'Drawn from the code (to show it only at times)'), 'item-own', selected.own, (v) => forCode({ own: v }))),
+      selected.type !== 'area' && h('p', { style: 'margin-top:8px' }, checkField(L('位置をコードで使う（タッチの判定など）', 'Its place is used in the code (for a touch, say)'), 'item-box', selected.box, (v) => forCode({ box: v }))),
+      (selected.own || selected.box) && h('p', { class: 'dim mono' }, [selected.own && `${screen.id}::${selected.id}(lcd);`, selected.box && `${screen.id}::${selected.id}Box.contains(x, y)`].filter(Boolean).map((x) => h('div', {}, x))),
       h('p', { style: 'margin-top:8px' }, checkField(L('隠す（出力しない）', 'Hide (left out of the header)'), 'item-hidden', selected.hidden, (v) => editItem({ hidden: v || undefined }))),
       textField(L('メモ', 'Note'), 'item-note', selected.note, (v) => editItem({ note: v || undefined })),
       h('h3', { style: 'margin-top:12px' }, L('画面に揃える', 'Align to the screen')),
       h('div', { class: 'row' }, button('⇤', place(0, null), { title: L('左端', 'Left') }), button('↔', place(0.5, null), { title: L('左右の中央', 'Centre across') }), button('⇥', place(1, null), { title: L('右端', 'Right') }),
         button('⤒', place(null, 0), { title: L('上端', 'Top') }), button('↕', place(null, 0.5), { title: L('上下の中央', 'Centre down') }), button('⤓', place(null, 1), { title: L('下端', 'Bottom') })),
       h('h3', { style: 'margin-top:12px' }, L('操作', 'Actions')),
-      h('div', { class: 'row' }, button(L('奥へ', 'Back'), () => reorder(-1), { disabled: ui.item === 0 }), button(L('手前へ', 'Forward'), () => reorder(1), { disabled: ui.item === screen.items.length - 1 }),
+      h('div', { class: 'row' }, button(L('奥へ', 'Backward'), () => reorder(-1), { disabled: ui.item === 0 }), button(L('手前へ', 'Forward'), () => reorder(1), { disabled: ui.item === screen.items.length - 1 }),
         button(L('複製', 'Duplicate'), duplicate), button(L('削除', 'Delete'), remove))]);
 
   return h('div', { class: 'editor' }, left, stage, right);

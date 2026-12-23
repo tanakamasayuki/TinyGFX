@@ -121,8 +121,12 @@ export function makeName(want, fallback, used = []) {
 
 export const screenNamesTaken = (project, except) =>
   [...TAKEN, ...project.screens.filter((s) => s !== except).map((s) => s.id)];
-export const itemNamesTaken = (screen, except) =>
-  ['draw', 'g', 's', 'fonts', 'images', 'detail', 'Area', ...screen.items.filter((i) => i !== except && i.id).map((i) => i.id)];
+/** `box`: the item to be named also takes its name + "Box". */
+export const itemNamesTaken = (screen, except, box = false) =>
+  ['draw', 'g', 's', 'fonts', 'images', 'detail', 'Area', ...screen.items.filter((i) => i !== except && i.id)
+    .flatMap((i) => [i.id, ...(i.box ? [`${i.id}Box`] : []), ...(box ? [i.id.replace(/Box$/, ''), ...(i.box ? [`${i.id}BoxBox`] : [])] : [])])];
+/** What the sketch draws itself, by calling the item's own function. */
+export const hasFunction = (it) => it.type === 'value' || !!it.own;
 
 // ---- items ---------------------------------------------------------------
 
@@ -245,7 +249,6 @@ function normalizeItem(it, project, screen) {
   if ('align' in d) o.align = oneOf(it.align, ['left', 'center', 'right'], d.align);
   if ('font' in d) o.font = project.fonts.some((f) => f.id === it.font) ? it.font : null;
   if ('size' in d) o.size = int(it.size, 1, 1, 16);
-  if ('id' in d) o.id = makeName(it.id, it.type, itemNamesTaken(screen));
   if ('bg' in d) o.bg = color(it.bg, d.bg);
   if ('sample' in d) o.sample = oneLine(it.sample);
   if ('chars' in d) o.chars = oneLine(it.chars, 4000);
@@ -253,6 +256,10 @@ function normalizeItem(it, project, screen) {
   if (it.hidden === true) o.hidden = true;
   if (oneLine(it.note)) o.note = oneLine(it.note);
   if ('font' in d && ['middle', 'bottom'].includes(it.valign)) o.valign = it.valign;
+  // For the sketch: draw this one on call (own), and where it is (box). Both need a name.
+  if (it.own === true && !NAMED.has(it.type)) o.own = true;
+  if (it.box === true && it.type !== 'area') o.box = true;
+  if ('id' in d || o.own || o.box) o.id = makeName(it.id, it.type, itemNamesTaken(screen, null, o.box));
   if ('image' in d) o.image = project.images.some((f) => f.id === it.image) ? it.image : null;
   return o;
 }

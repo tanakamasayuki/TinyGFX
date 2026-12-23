@@ -3,8 +3,9 @@
 // The same project always gives the same text: no dates, no versions of this
 // tool, nothing that would make a diff out of nothing.
 import { PANELS } from './panels.js';
-import { EMBED, readableScreens, shownOnly, surfaceOf } from './model.js';
+import { EMBED, hasFunction, readableScreens, shownOnly, surfaceOf } from './model.js';
 import { textLeft, textTop } from './raster.js';
+import { boxOf } from './check.js';
 import { symbolOf } from './compile.js';
 
 const hex4 = (c) => `0x${c.toString(16).toUpperCase().padStart(4, '0')}`;
@@ -96,6 +97,10 @@ function panelSection(p, e) {
 
 const AREA = `struct Area {
   int16_t x, y, w, h;
+  /// Whether a point - a touch, say - is inside.
+  constexpr bool contains(int16_t px, int16_t py) const {
+    return px >= x && px < x + w && py >= y && py < y + h;
+  }
 };
 `;
 
@@ -131,15 +136,13 @@ function shape(it) {
     : `g.${kind}Rect(${it.x}, ${it.y}, ${it.w}, ${it.h}, ${c});`;
 }
 
-function screenSection(screen, ctx) {
-  const drawn = (it) => (it.type === 'text' ? ctx.fonts.has(it.font) && it.text : it.type === 'image' ? ctx.images.has(it.image) : it.type !== 'value' && it.type !== 'area');
-  const over = screen.background === null;
-  let s = `\n${remark(screen.note)}namespace ${screen.id} {\n\n/// Everything that does not change${over ? ', over what is on the display' : ''}.\nstatic inline void draw(TinyGFX& ${over && !screen.items.some(drawn) ? '' : 'g'}) {\n`;
-  if (!over) s += `  g.fillScreen(${hex4(screen.background)});\n`;
+/** The calls that draw fixed items; a font, size or colour is set only when it changes. */
+function drawing(items, ctx) {
+  let s = '';
   let font = null;
   let size = null;
   let color = null;
-  for (const it of screen.items) {
+  for (const it of items) {
     if (it.type === 'text') {
       const f = ctx.fonts.get(it.font);
       if (!f || !it.text) continue;
@@ -153,7 +156,15 @@ function screenSection(screen, ctx) {
       s += `  ${shape(it)}\n`;
     }
   }
-  s += '}\n';
+  return s;
+}
+const fn = (name, body) => `static inline void ${name}(TinyGFX&${body ? ' g' : ''}) {\n${body}}\n`;
+
+function screenSection(screen, ctx) {
+  const over = screen.background === null;
+  let s = `\n${remark(screen.note)}namespace ${screen.id} {\n\n/// Everything that does not change${over ? ', over what is on the display' : ''}.\n`;
+  s += fn('draw', (over ? '' : `  g.fillScreen(${hex4(screen.background)});\n`) + drawing(screen.items.filter((it) => !it.own), ctx));
+  for (const it of screen.items) if (it.own) s += `\n/// Not part of draw(): call it when it is to be seen.\n${remark(it.note)}${fn(it.id, drawing([it], ctx))}`;
   for (const it of screen.items) {
     if (it.type === 'value' && ctx.fonts.has(it.font)) {
       const h = ctx.fonts.get(it.font).lineHeight * it.size;
@@ -164,6 +175,12 @@ function screenSection(screen, ctx) {
         + `  g.setTextColor(${hex4(it.color)}, ${hex4(it.bg)});\n`
         + `  detail::value(g, s, ${it.x}, ${textTop(ctx.fonts.get(it.font), it)}, ${it.w}, detail::k${align});\n}\n`;
     }
+  }
+  const boxed = screen.items.filter((i) => i.box);
+  if (boxed.length) s += '\n/// Where these are, for a touch or for drawing around them.\n';
+  for (const it of boxed) {
+    const b = boxOf(it, ctx);
+    s += `static constexpr Area ${it.id}Box = {${b.x}, ${b.y}, ${b.w}, ${b.h}};\n`;
   }
   const areas = screen.items.filter((i) => i.type === 'area');
   if (areas.length) s += `\n/// Reserved for the sketch; nothing is drawn here.\n`;
@@ -240,7 +257,7 @@ export function generate(whole, ctx) {
   }
   if (own) s += heading('panel') + panelSection(p, e);
   if (project.screens.length) {
-    const shared = [...(has('area') ? [AREA] : []), ...(has('value') ? [VALUE] : [])].join('\n');
+    const shared = [...(has('area') || project.screens.some((x) => x.items.some((i) => i.box)) ? [AREA] : []), ...(has('value') ? [VALUE] : [])].join('\n');
     s += heading('screens').replace(/\n$/, shared ? '\n' : '') + shared;
     for (const scr of project.screens) s += screenSection(scr, ctx);
   }
@@ -264,10 +281,10 @@ export function exampleSketch(whole, ctx) {
   s += `using ${n}::lcd;\n\nvoid setup() {\n`;
   if (!p.bus.begin && (p.bus.type === 'spi' || p.bus.type === 'i2c')) s += `  ${p.bus.type === 'spi' ? 'SPI' : 'Wire'}.begin();\n`;
   s += `  ${n}::begin();\n`;
-  const values = scr?.items.filter((i) => i.type === 'value' && ctx.fonts.has(i.font)) ?? [];
-  const calls = (g, pad) => values.map((v) => `${pad}${n}::${scr.id}::${v.id}(${g}, ${cString(v.sample)});\n`).join('');
+  const values = scr?.items.filter((i) => hasFunction(i) && (i.own || ctx.fonts.has(i.font))) ?? [];
+  const calls = (g, pad) => values.map((v) => `${pad}${n}::${scr.id}::${v.id}(${g}${v.own ? '' : `, ${cString(v.sample)}`});\n`).join('');
   if (scr && !band) {
-    s += `  ${n}::${scr.id}::draw(lcd);\n}\n\nvoid loop() {\n  // Draw each value again when it changes.\n${calls('lcd', '  ')}`;
+    s += `  ${n}::${scr.id}::draw(lcd);\n}\n\nvoid loop() {\n  // Draw each one again when it changes.\n${calls('lcd', '  ')}`;
     if (mono) s += `  ${n}::panel.display();\n`;
     return `${s}  delay(1000);\n}\n`;
   }

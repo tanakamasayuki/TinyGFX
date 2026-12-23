@@ -9,7 +9,8 @@ import { Store } from './store.js';
 import { fontsView, resetFonts, typefaces } from './fonts.js';
 import { buildFont, canBuild, hasOriginal, keepOriginal, originalOf, readImage, resized, tools } from './sources.js';
 import { editorView, showItem } from './editor.js';
-import { L, button, canOverwrite, checkField, download, forgetPlaces, h, lang, numField, paint, pickFiles, pickProject, placeOf, saveFile, selectField, setLang, textField } from './ui.js';
+import { LANGUAGES } from './lang.js';
+import { L, button, canOverwrite, checkField, download, forgetPlaces, h, lang, numField, paint, panelNote, pickFiles, pickProject, placeOf, saveFile, selectField, setLang, textField } from './ui.js';
 
 const { fontTool } = tools;
 const store = new Store(() => refresh());
@@ -20,13 +21,13 @@ let tab = 'panel';
 let message = '';
 const say = (text) => { message = text; render(); };
 /** Run something the user started; a failure is told, not swallowed. */
-const attempt = (work) => async (...a) => { try { await work(...a); } catch (e) { console.error(e); say(L(`失敗しました: ${e.message}`, `Failed: ${e.message}`)); } };
+const attempt = (work) => async (...a) => { try { await work(...a); } catch (e) { console.error(e); say(L('失敗しました: {0}', 'Failed: {0}', e.message)); } };
 
 /** To the clipboard; where that is not allowed, `name` is downloaded instead. */
 const copy = attempt(async (text, name) => {
   try { await navigator.clipboard.writeText(text); } catch {
     download(name, text);
-    say(L(`クリップボードが使えないので、${name} をダウンロードしました`, `The clipboard is not available; downloaded ${name} instead`));
+    say(L('クリップボードが使えないので、{0} をダウンロードしました', 'The clipboard is not available; downloaded {0} instead', name));
     return;
   }
   say(L('コピーしました', 'Copied'));
@@ -51,14 +52,14 @@ async function ensureFonts() {
     try {
       await app.previewing;  // what the user is looking at comes first
       if (!current()) continue;
-      tell(L(`フォント ${f.id} を作っています…`, `Making font ${f.id}…`));
+      tell(L('フォント {0} を作っています…', 'Making font {0}…', f.id));
       const made = await buildFont(asked, codes, ({ done, total }) => {
         if (!current()) throw new Superseded();
-        if (total > 300) tell(L(`フォント ${f.id} を作っています… ${done.toLocaleString()} / ${total.toLocaleString()}`, `Making font ${f.id}… ${done.toLocaleString()} / ${total.toLocaleString()}`));
+        if (total > 300) tell(L('フォント {0} を作っています… {1} / {2}', 'Making font {0}… {1} / {2}', f.id, done.toLocaleString(), total.toLocaleString()));
       });
       const now = store.project.fonts.find((x) => x.id === asked.id);
       if (!current() || !now || requestOf(now) !== request) continue;
-      message = made.source ? L(`${asked.source.name} にウェイト ${asked.source.weight} は無いので、${made.source.weight} にしました`, `${asked.source.name} has no weight ${asked.source.weight}; ${made.source.weight} is used`) : '';
+      message = made.source ? L('{0} にウェイト {1} は無いので、{2} にしました', '{0} has no weight {1}; {2} is used', asked.source.name, asked.source.weight, made.source.weight) : '';
       building.delete(f.id);
       store.patch(() => Object.assign(now, made));
     } catch (e) {
@@ -66,7 +67,7 @@ async function ensureFonts() {
       console.error(e);
       building.delete(f.id);
       failed.set(f.id, request);
-      tell(L(`フォント ${f.id} を作れませんでした: ${e.message}`, `Could not make font ${f.id}: ${e.message}`));
+      tell(L('フォント {0} を作れませんでした: {1}', 'Could not make font {0}: {1}', f.id, e.message));
     }
   }
 }
@@ -94,7 +95,7 @@ async function refresh() {
     app.ctx = ctx;
   } catch (e) {
     console.error(e);
-    message = L(`変換できませんでした: ${e.message}`, `Could not convert: ${e.message}`);
+    message = L('変換できませんでした: {0}', 'Could not convert: {0}', e.message);
   }
   render();
   await ensureFonts();
@@ -107,7 +108,7 @@ const projectFile = () => `${store.project.name}${FILE_SUFFIX}`;
 const openFile = attempt(async () => { const f = await pickProject(); if (f) { open(await f.file.text()); f.bind(projectFile()); } });
 const openSample = attempt(async (name) => { open(await (await fetch(`samples/${name}${FILE_SUFFIX}`)).text()); });
 const write = attempt(async (name, data, type, elsewhere) => {
-  if (await saveFile(name, data, type, elsewhere)) say(L(`${placeOf(name) ?? name} を保存しました`, `Saved ${placeOf(name) ?? name}`));
+  if (await saveFile(name, data, type, elsewhere)) say(L('{0} を保存しました', 'Saved {0}', placeOf(name) ?? name));
 });
 const save = (elsewhere) => write(projectFile(), `${JSON.stringify(store.project)}\n`, 'application/json', elsewhere === true);
 const exportHeader = (elsewhere) => write(`${store.project.name}.h`, generate(store.project, app.ctx), 'text/plain', elsewhere === true);
@@ -142,7 +143,7 @@ function panelView() {
     e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
     !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
       checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v }))]),
-  e ? h('p', { class: 'dim', style: 'margin:8px 0 0' }, e.note) : h('p', { class: 'dim', style: 'margin:8px 0 0' }, L('ヘッダには、フォントと画面だけが出ます。', 'The header will hold only the fonts and the screens.')));
+  e ? h('p', { class: 'dim', style: 'margin:8px 0 0' }, panelNote(e)) : h('p', { class: 'dim', style: 'margin:8px 0 0' }, L('ヘッダには、フォントと画面だけが出ます。', 'The header will hold only the fonts and the screens.')));
   if (!e) return h('div', { class: 'page' }, choose);
 
   const b = p.bus;
@@ -156,8 +157,8 @@ function panelView() {
     b.type === 'spi' && numField(L('クロック（MHz）', 'Clock (MHz)'), 'bus-freq', b.freq / 1e6, (v) => setBus({ freq: v * 1e6 }), { min: 1, max: 80 }),
     numField(L('バックライト', 'Backlight'), 'bl', p.backlight?.pin, (v) => set({ backlight: v === null || v < 0 ? null : { pin: v, on: p.backlight?.on ?? 1 } }), { min: -1, max: 255, empty: none }),
     p.backlight && selectField(L('点灯', 'Lit when'), 'bl-on', p.backlight.on, [[1, 'HIGH'], [0, 'LOW']], (v) => set({ backlight: { ...p.backlight, on: v } })),
-    e.mono && selectField(L('バッファ', 'Buffer'), 'pages', p.bufferPages, [[0, L(`画面全体（${e.width * e.height / 8} B）`, `Whole screen (${e.width * e.height / 8} B)`)], ...[1, 2, 4].filter((n) => n < e.height / 8).map((n) => [n, L(`${n} ページ（${e.width * n} B）`, `${n} page${n > 1 ? 's' : ''} (${e.width * n} B)`)])], (v) => set({ bufferPages: v }))),
-  b.begin !== undefined && h('p', { style: 'margin:10px 0 0' }, checkField(L(`${b.type === 'spi' ? 'SPI' : 'Wire'} もここで開始する（ほかの機器のために自分で開始しているなら切る）`, `Start ${b.type === 'spi' ? 'SPI' : 'Wire'} here (turn off if the sketch already does, for something else)`), 'bus-begin', b.begin, (v) => setBus({ begin: v }))),
+    e.mono && selectField(L('バッファ', 'Buffer'), 'pages', p.bufferPages, [[0, L('画面全体（{0} B）', 'Whole screen ({0} B)', e.width * e.height / 8)], ...[1, 2, 4].filter((n) => n < e.height / 8).map((n) => [n, L('{0} ページ（{1} B）', '{0} page(s) ({1} B)', n, e.width * n)])], (v) => set({ bufferPages: v }))),
+  b.begin !== undefined && h('p', { style: 'margin:10px 0 0' }, checkField(L('{0} もここで開始する（ほかの機器のために自分で開始しているなら切る）', 'Start {0} here (turn off if the sketch already does, for something else)', b.type === 'spi' ? 'SPI' : 'Wire'), 'bus-begin', b.begin, (v) => setBus({ begin: v }))),
   h('details', { open: advanced, ontoggle: (ev) => { advanced = ev.target.open; } }, h('summary', {}, L('映りがおかしいとき・細かい設定', 'When the picture is wrong, and other settings')), h('div', { class: 'fields' },
     tri(L('色の反転', 'Inversion'), 'invert', L('反転する', 'On'), L('反転しない', 'Off')),
     !e.mono && [tri(L('色の並び（赤と青が逆のとき）', 'Colour order (red and blue swapped)'), 'bgr', 'BGR', 'RGB'),
@@ -218,7 +219,7 @@ function imageCard(m, i) {
       hasOriginal(m.id) && [numField(L('幅（縦横比は保つ）', 'Width (keeps the shape)'), `m${i}-w`, m.width, (v) => resize(v, Math.max(1, Math.round(v * m.height / m.width))), { min: 1, max: 1024 })],
       mono && [selectField(L('白黒にする方法', 'To black and white'), `m${i}-d`, m.dither, [['none', L('境目で分ける', 'Threshold')], ['floyd-steinberg', L('誤差拡散', 'Error diffusion')], ['bayer4', L('網点', 'Ordered')]], (v) => change({ dither: v })),
         numField(L('境目（1〜255）', 'Threshold (1–255)'), `m${i}-t`, m.threshold, (v) => change({ threshold: v }), { min: 1, max: 255 }), checkField(L('白黒を逆にする', 'Invert'), `m${i}-i`, m.invert, (v) => change({ invert: v }))]),
-    h('p', { class: 'dim', style: 'margin:8px 0 0' }, users.length ? L(`使っている画面: ${users.join(', ')}`, `Used on: ${users.join(', ')}`) : L('どの画面にも置いていません（スケッチからは使えます）', 'Not on any screen (the sketch can still use it)')),
+    h('p', { class: 'dim', style: 'margin:8px 0 0' }, users.length ? L('使っている画面: {0}', 'Used on: {0}', users.join(', ')) : L('どの画面にも置いていません（スケッチからは使えます）', 'Not on any screen (the sketch can still use it)')),
     !hasOriginal(m.id) && h('p', { class: 'dim', style: 'margin:0' }, L('大きさを変えるときは、元の画像を追加し直します。', 'To change the size, add the original picture again.')));
 }
 
@@ -248,21 +249,21 @@ function codeView() {
 
 /** One file: copy it, save it where it was saved before, or somewhere else. */
 const codeCard = (name, text, shown, saveIt, notes) => h('section', { class: 'card' },
-  h('div', { class: 'row', style: 'margin-bottom:8px' }, h('h2', {}, name), placeOf(name) && h('span', { class: 'dim' }, L(`→ ${placeOf(name)} に上書き`, `→ writes over ${placeOf(name)}`)), h('span', { class: 'grow' }),
+  h('div', { class: 'row', style: 'margin-bottom:8px' }, h('h2', {}, name), placeOf(name) && h('span', { class: 'dim' }, L('→ {0} に上書き', '→ writes over {0}', placeOf(name))), h('span', { class: 'grow' }),
     button(L('コピー', 'Copy'), () => copy(text, name)), canOverwrite() && button(L('別の場所に保存', 'Save elsewhere'), () => saveIt(true)), button(L('保存', 'Save'), () => saveIt(), { class: 'primary' })),
   notes, h('pre', {}, shown));
 
 function warnings(project = store.project, ctx = app.ctx) {
   const at = (w) => `${w.screen} / ${w.name}`;
   return check(project, ctx).map((w) => ({
-    pin: () => L(`ピン ${w.pin} を 2 か所で使っています（${w.a} と ${w.b}）`, `Pin ${w.pin} is used twice (${w.a} and ${w.b})`),
-    fontUnused: () => L(`フォント ${w.font} には文字がありません。使う文字を選ぶまで、ヘッダには出ません`, `Font ${w.font} has no characters; it stays out of the header until you choose some`),
-    glyphs: () => L(`フォント ${w.font} に無い文字があります（${w.count} 文字）: ${w.chars}`, `Font ${w.font} lacks ${w.count} character(s): ${w.chars}`),
-    tooBig: () => L(`フォント ${w.font} は大きすぎて出力できません。文字を減らすか、小さくしてください`, `Font ${w.font} is too large to export. Use fewer characters or a smaller size`),
-    noFont: () => L(`${at(w)}: フォントがありません`, `${at(w)}: no font`),
-    noImage: () => L(`${at(w)}: 画像がありません`, `${at(w)}: no picture`),
-    offScreen: () => L(`${at(w)}: 画面からはみ出しています`, `${at(w)}: reaches off the screen`),
-    overflow: () => L(`${at(w)}: 例の値が枠より長いです（${w.need} / ${w.have} px）`, `${at(w)}: the example is wider than its box (${w.need} / ${w.have} px)`),
+    pin: () => L('ピン {0} を 2 か所で使っています（{1} と {2}）', 'Pin {0} is used twice ({1} and {2})', w.pin, w.a, w.b),
+    fontUnused: () => L('フォント {0} には文字がありません。使う文字を選ぶまで、ヘッダには出ません', 'Font {0} has no characters; it stays out of the header until you choose some', w.font),
+    glyphs: () => L('フォント {0} に無い文字があります（{1} 文字）: {2}', 'Font {0} lacks {1} character(s): {2}', w.font, w.count, w.chars),
+    tooBig: () => L('フォント {0} は大きすぎて出力できません。文字を減らすか、小さくしてください', 'Font {0} is too large to export. Use fewer characters or a smaller size', w.font),
+    noFont: () => L('{0}: フォントがありません', '{0}: no font', at(w)),
+    noImage: () => L('{0}: 画像がありません', '{0}: no picture', at(w)),
+    offScreen: () => L('{0}: 画面からはみ出しています', '{0}: reaches off the screen', at(w)),
+    overflow: () => L('{0}: 例の値が枠より長いです（{1} / {2} px）', '{0}: the example is wider than its box ({1} / {2} px)', at(w), w.need, w.have),
   }[w.code]()));
 }
 
@@ -283,15 +284,15 @@ function renderTop() {
     h('select', { 'aria-label': L('見本を開く', 'Open an example'), onchange: (e) => { const v = e.target.value; e.target.value = ''; if (v) openSample(v); } },
       h('option', { value: '' }, L('見本', 'Examples')), [['MinimalDisplay', L('初期化とフォントだけ', 'Setup and a font only')], ['ColorDisplay', L('カラー', 'Colour')], ['MonoDisplay', L('モノクロ', 'Monochrome')]].map(([v, t]) => h('option', { value: v }, t))),
     button(L('保存', 'Save'), () => save(), { title: L('プロジェクトを保存（Ctrl+S。Shift も押すと別の場所に）', 'Save the project (Ctrl+S; with Shift, somewhere else)') }), button(`${p.name}.h`, () => exportHeader(), { class: 'primary', title: L('ヘッダを書き出す', 'Export the header') }),
-    h('select', { 'aria-label': 'Language', onchange: (e) => { setLang(e.target.value); render(); } }, [['ja', '日本語'], ['en', 'English']].map(([v, t]) => h('option', { value: v, selected: v === lang }, t))));
+    h('select', { 'aria-label': 'Language', onchange: (e) => { setLang(e.target.value); say(''); } }, LANGUAGES.map(([v, t]) => h('option', { value: v, selected: v === lang }, t))));
 }
 
 function renderStatus() {
   const sum = (m) => [...m.values()].reduce((a, x) => a + x.bytes, 0);
   const n = warnings().length;
   document.getElementById('status').replaceChildren(
-    L(`フォント ${sum(app.ctx.fonts).toLocaleString()} B・画像 ${sum(app.ctx.images).toLocaleString()} B`, `Fonts ${sum(app.ctx.fonts).toLocaleString()} B · Images ${sum(app.ctx.images).toLocaleString()} B`),
-    n ? h('span', { class: 'warn' }, L(`　⚠ ${n} 件（「コード」に表示）`, `  ⚠ ${n} (see Code)`)) : '', message ? `　${message}` : '');
+    L('フォント {0} B・画像 {1} B', 'Fonts {0} B · Images {1} B', sum(app.ctx.fonts).toLocaleString(), sum(app.ctx.images).toLocaleString()),
+    n ? h('span', { class: 'warn' }, `　⚠ ${L('{0} 件（「コード」に表示）', '{0} (see Code)', n)}`) : '', message ? `　${message}` : '');
 }
 
 let pending = false;

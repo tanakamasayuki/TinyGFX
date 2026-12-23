@@ -26,7 +26,12 @@ void setup() {
   g.fillScreen(0x0000);
   EveryDisplay::Dialog::draw(g);
   EveryDisplay::Dialog::count(g, "42");
+  EveryDisplay::Dialog::alarm(g);
+  EveryDisplay::Dialog::warning(g);
   tgfxShot("Dialog", mem, W, H);
+  const EveryDisplay::Area a = EveryDisplay::Dialog::alarmBox;
+  tgfxReport("alarm", a.x * 1000L + a.w);
+  tgfxReport("touch", (a.contains(238, 78) ? 1 : 0) + (a.contains(262, 102) ? 2 : 0) + (a.contains(263, 90) ? 4 : 0) + (a.contains(250, 77) ? 8 : 0));
   tgfxReport("begin", EveryDisplay::begin() ? 1 : 0);
   tgfxReport("width", lcd.width());
   tgfxReport("height", lcd.height());

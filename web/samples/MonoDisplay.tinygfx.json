@@ -267,10 +267,10 @@
      "align": "right",
      "font": "body",
      "size": 1,
-     "id": "temp",
      "bg": 0,
      "sample": "-12.5",
-     "chars": "0123456789.-"
+     "chars": "0123456789.-",
+     "id": "temp"
     },
     {
      "type": "area",

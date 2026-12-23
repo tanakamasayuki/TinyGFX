@@ -287,6 +287,10 @@ static inline bool begin() {
 
 struct Area {
   int16_t x, y, w, h;
+  /// Whether a point - a touch, say - is inside.
+  constexpr bool contains(int16_t px, int16_t py) const {
+    return px >= x && px < x + w && py >= y && py < y + h;
+  }
 };
 
 namespace detail {

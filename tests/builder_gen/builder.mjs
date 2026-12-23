@@ -6,7 +6,7 @@
 //   node builder.mjs variant <name> <dir>  a sketch and its header, as the page gives them
 //   node builder.mjs unit                   the rules that need no compiler
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as fontTool from 'lgfx-font-tool';
 import * as imageTool from 'gfx-image-tool';
@@ -136,6 +136,8 @@ const SAMPLES = {
       text('まんなか', 160, 90, { align: 'center', valign: 'middle' }), text('した Wiji', 270, 179, { align: 'right', valign: 'bottom', font: 'sans' }),
       value('count', 60, 121, 80, '42', '0123456789', { valign: 'middle', size: 3, bg: 0x4208, note: 'seconds left' }),
       { ...text('かくす', 60, 60), hidden: true },
+      { type: 'circle', id: 'alarm', x: 250, y: 90, r: 12, fill: true, color: 0xf800, own: true, box: true },
+      text('警報', 190, 110, { id: 'warning', own: true, color: 0xf800 }), { type: 'rect', id: 'ok', x: 170, y: 140, w: 60, h: 24, r: 4, fill: false, color: 0xffff, box: true },
     ] });
     return p;
   },
@@ -298,6 +300,34 @@ async function unit() {
   const eCtx = await compile(e, deps);
   inHeader(['/// evil #error\n'.replace('evil ', 'evil \\ '), `void battery(TinyGFX& g, const char* s)`, `detail::value(g, s, 180, ${100 - eCtx.fonts.get('body').lineHeight}, 52`], ['void temp(', 'g.fillScreen', '??/']);
   assert(!/\\\n/.test(eh), 'a comment runs into the next line');
+
+  // Names never meet: an item's own, and that of its place.
+  const boxes = model.normalizeScreen({ id: 'S', items: [{ type: 'area', id: 'aBox' }, { type: 'rect', id: 'a', box: true }, { type: 'rect', id: 'b', box: true }, { type: 'area', id: 'bBox' }, { type: 'rect', own: true }, { type: 'rect', id: 'not kept' }] }, model.newProject());
+  const all = boxes.items.flatMap((i) => (i.id ? [i.id, ...(i.box ? [`${i.id}Box`] : [])] : []));
+  assert.equal(new Set(all).size, all.length, all.join());
+  assert.equal(all.length, 7);
+
+  // Every text of the page is there in every language, and fills in the same things.
+  const { COLUMNS, PANEL_NOTES, TEXTS } = await import(new URL('lang.js', SRC));
+  const { PANELS } = await import(new URL('panels.js', SRC));
+  const holes = (t) => (t.match(/\{\d\}/g) ?? []).sort().join();
+  const said = new Set();
+  for (const f of readdirSync(SRC)) {
+    const source = readFileSync(new URL(f, SRC), 'utf8');
+    if (f === 'lang.js') continue;
+    const calls = source.match(/\bL\(['"`]/g)?.length ?? 0;
+    const texts = [...source.matchAll(/\bL\(('(?:[^'\\]|\\.)*'|"[^"]*"),\s*('(?:[^'\\]|\\.)*'|"[^"]*")/g)].map((m) => m.slice(1).map((x) => (0, eval)(x)));
+    assert.equal(texts.length, calls, `${f}: a text is not two plain strings`);
+    for (const [ja, en] of texts) {
+      said.add(en);
+      assert.equal(holes(ja), holes(en), en);
+      assert.equal(TEXTS[en]?.length, COLUMNS.length, `not translated: ${en}`);
+      for (const t of TEXTS[en]) assert(t && holes(t) === holes(en), `${en}: ${t}`);
+    }
+  }
+  assert.deepEqual(Object.keys(TEXTS).filter((k) => !said.has(k)), [], 'translated, but not used');
+  assert.deepEqual(Object.keys(PANEL_NOTES).sort(), PANELS.map((x) => x.id).sort());
+  for (const n of Object.values(PANEL_NOTES)) assert.equal(n.length, 1 + COLUMNS.length);
 
   // The page and these tests load the same libraries.
   const page = readFileSync(new URL('web/index.html', ROOT), 'utf8');

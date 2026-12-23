@@ -1,17 +1,31 @@
 // The few pieces every tab is built from. Text always goes in as text, never as
 // HTML: a project may have been written by someone else.
+import { COLUMNS, LANGUAGES, PANEL_NOTES, TEXTS } from './lang.js';
 import { fromHex, toHex } from './model.js';
 
+/** One of the page's languages, for a tag such as "zh-TW" or "fr-CA". */
+export function languageFor(tag) {
+  const t = String(tag).toLowerCase();
+  if (t.startsWith('zh')) return /\b(tw|hk|mo|hant)\b/.test(t) ? 'zh-Hant' : 'zh-Hans';
+  return LANGUAGES.find(([id]) => id === t.split('-')[0])?.[0] ?? 'en';
+}
 export let lang = (() => {
-  try { return localStorage.getItem('tinygfx-builder.lang') || (navigator.language.startsWith('ja') ? 'ja' : 'en'); } catch { return 'en'; }
+  try {
+    const kept = localStorage.getItem('tinygfx-builder.lang');
+    return LANGUAGES.some(([id]) => id === kept) ? kept : languageFor(navigator.language);
+  } catch { return 'en'; }
 })();
 export function setLang(l) {
   lang = l;
   document.documentElement.lang = l;
   try { localStorage.setItem('tinygfx-builder.lang', l); } catch { /* private mode */ }
 }
-/** The text for the current language. */
-export const L = (ja, en) => (lang === 'ja' ? ja : en);
+/** The text for the current language, with {0}, {1} ... filled in. */
+export function L(ja, en, ...values) {
+  const text = lang === 'ja' ? ja : lang === 'en' ? en : TEXTS[en]?.[COLUMNS.indexOf(lang)] ?? en;
+  return values.length ? text.replace(/\{(\d)\}/g, (_, i) => values[i]) : text;
+}
+export const panelNote = (e) => (lang === 'en' ? e.note : PANEL_NOTES[e.id]?.[1 + COLUMNS.indexOf(lang)] ?? e.note);
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);

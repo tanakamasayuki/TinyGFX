@@ -388,6 +388,16 @@
       "data": "AgAHAAYADgAMABgAHwA/gDGEcYxhjOGYwfjA4A=="
      },
      {
+      "cp": 22577,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 16,
+      "width": 16,
+      "height": 14,
+      "bpp": 1,
+      "data": "GP5/xhjGGN7/3jb+Nv5/5hj2GPx/3BjcGP4Y5w=="
+     },
+     {
       "cp": 24038,
       "xOffset": 0,
       "yOffset": -14,
@@ -396,6 +406,16 @@
       "height": 15,
       "bpp": 1,
       "data": "AgAGAAYAf/5//gwADAAP/h/+GGAwYDBgYGDf/h//"
+     },
+     {
+      "cp": 35686,
+      "xOffset": 1,
+      "yOffset": -13,
+      "xAdvance": 16,
+      "width": 15,
+      "height": 14,
+      "bpp": 1,
+      "data": "/8Bs/v/Y/3D++H/eP/D//v/+P/A/8D/wMDA/8A=="
      }
     ]
    }
@@ -938,10 +958,10 @@
      "align": "left",
      "font": "body",
      "size": 1,
-     "id": "left",
      "bg": 31,
      "sample": "12:34",
-     "chars": "0123456789:"
+     "chars": "0123456789:",
+     "id": "left"
     },
     {
      "type": "value",
@@ -952,10 +972,10 @@
      "align": "center",
      "font": "sans",
      "size": 1,
-     "id": "middle",
      "bg": 63488,
      "sample": "jy 7",
-     "chars": "0123456789 jy"
+     "chars": "0123456789 jy",
+     "id": "middle"
     },
     {
      "type": "value",
@@ -966,10 +986,10 @@
      "align": "right",
      "font": "body",
      "size": 2,
-     "id": "right",
      "bg": 2016,
      "sample": "99",
-     "chars": "0123456789"
+     "chars": "0123456789",
+     "id": "right"
     },
     {
      "type": "value",
@@ -980,10 +1000,10 @@
      "align": "center",
      "font": "body",
      "size": 1,
-     "id": "narrow",
      "bg": 32768,
      "sample": "wide",
-     "chars": ""
+     "chars": "",
+     "id": "narrow"
     }
    ]
   },
@@ -1032,12 +1052,12 @@
      "align": "right",
      "font": "body",
      "size": 3,
-     "id": "count",
      "bg": 16904,
      "sample": "42",
      "chars": "0123456789",
      "note": "seconds left",
-     "valign": "middle"
+     "valign": "middle",
+     "id": "count"
     },
     {
      "type": "text",
@@ -1049,6 +1069,41 @@
      "font": "body",
      "size": 1,
      "hidden": true
+    },
+    {
+     "type": "circle",
+     "x": 250,
+     "y": 90,
+     "r": 12,
+     "fill": true,
+     "color": 63488,
+     "own": true,
+     "box": true,
+     "id": "alarm"
+    },
+    {
+     "type": "text",
+     "x": 190,
+     "y": 110,
+     "color": 63488,
+     "text": "警報",
+     "align": "left",
+     "font": "body",
+     "size": 1,
+     "own": true,
+     "id": "warning"
+    },
+    {
+     "type": "rect",
+     "x": 170,
+     "y": 140,
+     "w": 60,
+     "h": 24,
+     "r": 4,
+     "fill": false,
+     "color": 65535,
+     "box": true,
+     "id": "ok"
     }
    ],
    "note": "Drawn over another screen"

@@ -1,7 +1,7 @@
 // Laying out screens with an AI chat: one text to paste there, and reading
 // what comes back. The text explains itself, so nothing else has to be handed
 // over; this tool sends nothing anywhere.
-import { EMBED, NAMED, fromHex, normalizeFont, normalizeScreen, readableScreens, recolor, surfaceOf } from './model.js';
+import { EMBED, fromHex, normalizeFont, normalizeScreen, readableScreens, recolor, surfaceOf } from './model.js';
 import { check } from './check.js';
 import { textWidth } from './raster.js';
 
@@ -46,10 +46,11 @@ Drawn in order, the last on top. Coordinates are whole pixels; 0,0 is the top le
 
 - y is the top of a text or value. Add "valign":"middle" or "bottom" to make it the middle or the bottom instead.
 - Any item or screen may have "note":"...", a remark for people. Keep the notes that exist. "hidden":true leaves an item out.
+- "own":true on a rect, circle, line, text or image leaves it out of the screen until the program calls for it (an alarm, a mark that comes and goes). "box":true gives the program its place, for a touch. Both need an "id", like a value's.
 - There are no other types and no other fields. Text does not wrap and is not cut off.
 - "size" is a whole-number magnification: text is lineHeight * size pixels high. A larger font looks better than a magnified one.
-- The ids of values and areas are names in C++ code: letters, digits and _, unique in the screen. Keep the ids that exist: the program uses them.
-- Values are drawn after everything else, so put nothing over them.
+- The ids are names in C++ code: letters, digits and _, unique in the screen. Keep the ids that exist: the program uses them.
+- Values and "own" items are drawn after everything else, so put nothing over them.
 - Use only images listed here${catalogue.length ? ', and fonts listed here or added as below' : ' and fonts listed here'}.
 
 # Fonts (pixels at size 1)
@@ -119,7 +120,7 @@ export function readReply(project, text, catalogue = []) {
     out.changed.push({ index, id: screen.id, added: !old, items: screen.items.length });
     out.skipped += items.length - screen.items.length;
     const names = new Set(screen.items.filter((it) => !it.hidden).map((it) => it.id));
-    for (const it of old?.items ?? []) if (NAMED.has(it.type) && !it.hidden && !names.has(it.id)) out.lost.push(`${screen.id}::${it.id}`);
+    for (const it of old?.items ?? []) if (it.id && !it.hidden && !names.has(it.id)) out.lost.push(`${screen.id}::${it.id}`);
   }
   return out;
 }

@@ -5,7 +5,7 @@
 **<https://tanakamasayuki.github.io/TinyGFX/>**
 
 A browser tool: set up the panel, choose fonts, lay out screens, and export one header for TinyGFX.
-Nothing to install, and each of the three works without the others.
+Nothing to install, eight languages to use it in, and each of the three works without the others.
 
 - **Panel and fonts only**: choose the wiring and a font, and you get a `begin()` and fonts to pass to `setFont`. You draw the rest
 - **Screens too**: place text and shapes on the panel, and you get functions that draw them
@@ -78,6 +78,15 @@ lcd.drawRect(a.x, a.y, a.w, a.h, TFT_WHITE);
 - The background of a value is one colour. Set "Behind the text" to the colour of the rectangle under it
 - The `y` of a text or value can be its top, its middle or its bottom ("y is the"). That edge stays put when you change the font size later
 - For a **dialog**, turn off "Fill the background" of a screen. It is drawn over what is on the display. To close it, draw the screen below again
+- For an item that is **shown only at times** (a warning mark, say), turn on "Drawn from the code". It is left out of `draw()` and gets a function of its own.
+  To take it away, fill its place with the background colour, or draw the screen again
+- To **test a touch**, turn on "Its place is used in the code". A place named after the item, with `Box` added, is written. Reading the touch is up to your sketch
+
+```cpp
+if (hot) MyDisplay::Main::alarm(lcd);               // drawn from the code
+if (MyDisplay::Main::startBox.contains(x, y)) start();  // its place is used in the code
+```
+
 - "Hide" leaves an item out of the header without deleting it. The "Note" of a screen or an item becomes a comment in the header (for items, only values and reserved places)
 - Turning numbers into text is up to the sketch. [BuilderDisplay](../examples/BuilderDisplay) shows one way
 - The screen functions leave their font, text size and text colour set. Set your own again before drawing on

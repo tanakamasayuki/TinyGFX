@@ -224,6 +224,10 @@ try {
   await settle();
   assert(!(await header()).text.includes('/// 温度'), 'a hidden item is in the header');
   await page.locator('[data-k=item-hidden]').uncheck();
+  await page.locator('[data-k=item-box]').check();
+  await settle();
+  assert(/static constexpr Area \w+Box = /.test((await header()).text), 'no place for a touch');
+  await page.locator('[data-k=item-box]').uncheck();
   await page.getByRole('button', { name: '＋', exact: true }).first().click();
   await settle();
   await page.locator('.holder').focus();
@@ -260,7 +264,7 @@ try {
     { id: 'Setup', items: [] }] }) + '\n```');
   await page.locator('[data-k=ai-take]').waitFor();
   const outcome = await page.locator('[data-k=ai-result]').textContent();
-  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big（Orbitron', 'はみ出しています', 'なくなる名前: Main::']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
+  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', 'はみ出しています', 'なくなる名前: Main::']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
   assert.equal(await page.locator('.try canvas').count(), 3);
   await shot('ai');
   assert.equal((await header()).text, before, 'changed before it was taken in');
@@ -348,13 +352,21 @@ try {
   await settle();
   await shot('english');
 
-  // On a phone everything is still within the width.
-  await page.setViewportSize({ width: 390, height: 800 });
-  for (const t of ['Panel', 'Fonts', 'Images', 'Screens', 'Code']) {
-    await tab(t);
-    await settle();
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    assert(over <= 0, `${t}: ${over}px too wide on a phone`);
+  // In every language, on a desk and on a phone, everything is within the width.
+  for (const [width, height] of [[1360, 860], [390, 800]]) {
+    await page.setViewportSize({ width, height });
+    for (const l of ['ja', 'en', 'zh-Hans', 'zh-Hant', 'ko', 'es', 'fr', 'de']) {
+      await page.getByLabel('Language').selectOption(l);
+      for (const t of ['panel', 'fonts', 'images', 'screens', 'code']) {
+        await page.locator(`[data-k=tab-${t}]`).click();
+        await settle();
+        const over = await page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth,
+          ...[...document.querySelectorAll('#view, .editor aside, .split aside, .card')].map((x) => x.scrollWidth - x.clientWidth)));
+        assert(over <= 0, `${l} ${t}: ${over}px too wide at ${width}`);
+        if (l === 'de' || (l === 'ko' && width > 1000)) await shot(`${l}-${t}-${width}`);
+      }
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
   }
   assert.deepEqual(errors, []);
   console.log('ok');

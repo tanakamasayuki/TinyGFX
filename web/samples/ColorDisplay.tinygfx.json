@@ -548,10 +548,10 @@
      "align": "right",
      "font": "body",
      "size": 1,
-     "id": "battery",
      "bg": 6469,
      "sample": "100%",
-     "chars": "0123456789%"
+     "chars": "0123456789%",
+     "id": "battery"
     },
     {
      "type": "value",
@@ -562,10 +562,10 @@
      "align": "right",
      "font": "big",
      "size": 1,
-     "id": "temp",
      "bg": 0,
      "sample": "-12.5",
-     "chars": "0123456789.-"
+     "chars": "0123456789.-",
+     "id": "temp"
     },
     {
      "type": "value",
@@ -576,10 +576,10 @@
      "align": "center",
      "font": "body",
      "size": 1,
-     "id": "humidity",
      "bg": 0,
      "sample": "45.6%",
-     "chars": "0123456789.%"
+     "chars": "0123456789.%",
+     "id": "humidity"
     },
     {
      "type": "area",

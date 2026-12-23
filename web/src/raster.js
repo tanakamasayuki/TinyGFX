@@ -222,12 +222,14 @@ export function drawItem(s, it, ctx, values = {}) {
 }
 
 /**
- * A whole screen, in the order the sketch gets it: draw(), then the values.
+ * A whole screen, in the order the sketch gets it: draw(), then what has a
+ * function of its own - the values, and the items drawn on call.
  * One without a background goes over what `s` already holds.
  */
 export function drawScreen(s, screen, ctx, values) {
   if (screen.background !== null) s.fillRect(0, 0, s.width, s.height, screen.background);
   const items = screen.items.filter((it) => !it.hidden);
-  for (const it of items) if (it.type !== 'value') drawItem(s, it, ctx);
-  for (const it of items) if (it.type === 'value') drawItem(s, it, ctx, values);
+  const later = (it) => it.type === 'value' || it.own;
+  for (const it of items) if (!later(it)) drawItem(s, it, ctx);
+  for (const it of items) if (later(it)) drawItem(s, it, ctx, values);
 }

@@ -16,6 +16,7 @@ def test_builder_every(dut):
     dut.expect("TEST done", timeout=60)
     r = tc.report(SKETCH)
     assert (r["begin"], r["width"], r["height"]) == (1, 320, 240), "the rotation was not applied"
+    assert (r["alarm"], r["touch"]) == (238025, 3), "the place of an item is wrong"
     for screen in ("Shapes", "Texts", "Dialog"):
         real = tc.image(SKETCH, screen)
         assert len(tc.colors(real)) > 2, "hardly anything was drawn"
