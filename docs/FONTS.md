@@ -51,6 +51,9 @@ There are two ways to make a font, both with LGFXFontToolJs.
 A good flow is to try things in the browser, then move to the command line once the look and the
 character set are settled and the font goes into the project.
 
+To set up the panel or lay out screens as well, [TinyGFXBuilder](BUILDER.md) is the easy way. It puts the fonts in
+its header as CellFont, and offers the Japanese bitmap fonts in the browser too.
+
 ## 3. Using the browser
 
 Nothing to install. **The output is u8g2 format**, which TinyGFX reads with `TinyGFX/FontU8g2.h`

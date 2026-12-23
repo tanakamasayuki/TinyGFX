@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+- (EN) Added TinyGFXBuilder (https://tanakamasayuki.github.io/TinyGFX/builder/), a browser tool that sets up the panel, embeds fonts and images, lays out screens and exports one header. The panel and fonts alone are enough to use it. Screens come out as plain functions, so only the ones you call are linked, and the library itself is unchanged. Guide: `docs/BUILDER.md`. New example: `BuilderDisplay`.
+- (JA) TinyGFXBuilder（https://tanakamasayuki.github.io/TinyGFX/builder/）を追加。パネルの設定、フォントと画像の埋め込み、画面の配置をブラウザで行い、ヘッダを 1 つ書き出す。パネルとフォントだけでも使える。画面はただの関数として出るので、呼んだものだけがリンクされる。ライブラリ本体は変わらない。使い方は `docs/BUILDER.ja.md`。サンプル `BuilderDisplay` を追加。
 
 ## 1.0.0
 - (EN) Added `render(gfx, draw, firstPage, pageCount)` to the SSD1306 / SH1106 panels: `render` over a range of pages only. Nothing outside the range is sent, so text from `TinyGFXText` there stays. It needs a one-page buffer (128 B) whatever the range, and does nothing and returns false with any other (the bool costs nothing when ignored); that keeps it 32 B from the loop a sketch would write. `render(gfx, draw)` is unchanged, to the byte. `OledTextGraph` uses it: RAM 1,024 B to 512 B, flash +64 B, on a CH32V003. The comments of `render` no longer claim it clips to the band (the panel drops what falls outside; it never set a clip).

@@ -15,13 +15,13 @@ src/
 examples/                 サンプル。各フォルダに sketch.yaml
 tests/                    pytest のテスト一式
 tools/
-  gen_panels.py           パネルのカタログ → panels/*.h・README の表・keywords.txt
+  gen_panels.py           パネルのカタログ → panels/*.h・README の表・keywords.txt・docs/builder/src/panels.js
   gen_text_font.py        TinyGFXText / TinyGFXText16 の内蔵フォント（misc-fixed 5x8 / 7x14）
   gen_u8g2_ref.mjs        u8g2 デコーダのテストの参照画像を作る
   bump_version.py         リリース時の版上げ（共通ツールキット）
 docs/                     利用者向けの文書（日英）
 docs/emu/                 組込み検証プラットフォームの設計（内部の記録、日本語のみ）
-docs/builder/             TinyGFXBuilder の方針（内部の記録、日本語のみ）
+docs/builder/             TinyGFXBuilder のページ（ビルドなしの ES モジュール）と、その方針 CONCEPT.ja.md（日本語のみ）
 ```
 
 ## 2. 決まりごと
@@ -103,7 +103,9 @@ uv run pytest linkprune -v   # 1 つだけ
 | `clifont/`・`u8g2/` | 実際のフォントツールが出したフォントを描ける |
 | `image_fmt/`・`image_oracle/` | どの符号化でも同じ絵。変換ツールの出力がツール自身の画素と一致 |
 | `hostbus/`・`monospi/`・`softi2c/`・`i2c/` | 本物のバスが流したバイトを拾って画に戻す。トランザクションの作法 |
-| `builder_color/`・`builder_mono/`・`builder_size/` | TinyGFXBuilder の見本のヘッダ。値を短くしても前の字が残らない、`TileCanvas` でも同じ絵、各マイコンでビルドできる |
+| `builder_color/`・`builder_mono/`・`builder_every/` | TinyGFXBuilder のヘッダが描く絵。ページのプレビューと 1 画素も違わない、値を短くしても前の字が残らない、`TileCanvas` でも同じ絵 |
+| `builder_size/` | 見本のヘッダと、設定をいろいろ変えて書き出したスケッチが、各マイコンでビルドできる |
+| `builder_gen/` | 見本のヘッダが最新。ページを Chrome で最初から最後まで操作する（Node か Chrome が無ければ飛ばす） |
 | `window/`・`ili9341/`・`ili9342/`・`panels/` | 回転の MADCTL、原点オフセット、初期化の列、カタログの値 |
 
 ## 4. パネルを追加する
@@ -169,6 +171,22 @@ X11 misc-fixed 5x8 と 7x14（パブリックドメイン）の BDF から作り
 python3 tools/gen_text_font.py           # 書き直す
 python3 tools/gen_text_font.py --check   # 最新か確かめるだけ
 ```
+
+### TinyGFXBuilder の見本
+
+`docs/builder/samples/` のプロジェクトと、そこから書き出した `tests/common_libs/tgfx_builder/src/`・
+`examples/BuilderDisplay/ColorDisplay.h` は、`docs/builder/src/` を変えたら作り直します。
+
+```sh
+cd tests/builder_gen
+npm ci                               # 初回だけ
+node builder.mjs samples             # 書き直す
+node builder.mjs samples --check     # 最新か確かめるだけ
+```
+
+ページが使う `lgfx-font-tool` と `gfx-image-tool` は CDN から読みます。版は `docs/builder/index.html` と
+`tests/builder_gen/package.json` の両方で固定しているので、上げるときは両方を変えます（テストが食い違いを検出します）。
+手元で動かすには `python3 -m http.server -d docs` として <http://localhost:8000/builder/> を開きます。
 
 ### u8g2 の参照画像
 

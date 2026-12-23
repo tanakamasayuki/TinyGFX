@@ -6,6 +6,7 @@
 | --- | --- |
 | はじめて使う（配線・最初の表示・文字・つまずいたとき） | [GUIDE_BEGINNER.ja.md](GUIDE_BEGINNER.ja.md) |
 | もっと使いこなす（ちらつき対策・RAM とフラッシュの削り方・速くする・独自のバスやパネル） | [GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md) |
+| ブラウザで設定・フォント・画面を作る（TinyGFXBuilder） | [BUILDER.ja.md](BUILDER.ja.md) |
 | フォントを作る（LGFXFontToolJs） | [FONTS.ja.md](FONTS.ja.md) |
 | 画像を描く（gfx-image-tool） | [IMAGES.ja.md](IMAGES.ja.md) |
 | 絵がずれる・色が違う・何も出ない | [PANEL_TUNING.ja.md](PANEL_TUNING.ja.md) |
@@ -19,4 +20,4 @@ GUIDE_ADVANCED と API から読むのがおすすめです。
 
 `emu/` は、組込みソフトを実機なしで検証する基盤の設計メモです（日本語のみ、TinyGFX の利用には関係しません）。
 
-[builder/](builder/CONCEPT.ja.md) は、パネルの初期化、フォント、画面の配置をブラウザで決めてヘッダを出すツール TinyGFXBuilder の方針です（日本語のみ、実装はこれから）。
+`builder/` は TinyGFXBuilder のページそのものです。設計の方針は [builder/CONCEPT.ja.md](builder/CONCEPT.ja.md) にあります（日本語のみ）。

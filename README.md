@@ -51,6 +51,9 @@ void loop() {}
 with [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs) and put it in
 your sketch ([docs/FONTS.md](docs/FONTS.md)).
 
+**[TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/builder/)** sets up the panel, the fonts and the screen layout in your browser and
+puts them in one header. It is useful for the panel and fonts alone, too ([how to use it](docs/BUILDER.md)).
+
 ## Supported hardware
 
 ### Panels
@@ -107,6 +110,7 @@ on GitHub and install it with "Add .ZIP Library" in the Arduino IDE.
 | --- | --- |
 | **Getting started** (wiring, first picture, text, troubleshooting) | [docs/GUIDE_BEGINNER.md](docs/GUIDE_BEGINNER.md) |
 | **Going further** (flicker, saving space, speed, your own bus or panel) | [docs/GUIDE_ADVANCED.md](docs/GUIDE_ADVANCED.md) |
+| **Set up the panel, fonts and screens in a browser** (TinyGFXBuilder) | [docs/BUILDER.md](docs/BUILDER.md) |
 | **Making fonts** | [docs/FONTS.md](docs/FONTS.md) |
 | **Making images** | [docs/IMAGES.md](docs/IMAGES.md) |
 | Picture shifted, wrong colours, nothing on screen | [docs/PANEL_TUNING.md](docs/PANEL_TUNING.md) |

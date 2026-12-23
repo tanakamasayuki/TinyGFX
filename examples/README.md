@@ -12,6 +12,7 @@
 | [OledText](OledText) | Text only on a monochrome OLED. No buffer, font built in (`TinyGFXText`) | +4.5 KB / +180 B |
 | [OledText16](OledText16) | Big digits and small labels on one screen (`TinyGFXText16` with `TinyGFXText`) | +5.8 KB / +200 B |
 | [OledTextGraph](OledTextGraph) | Text above (`TinyGFXText`), a graph below (`TinyGFX`, `render` over a range of pages) | +6.3 KB / +496 B |
+| [BuilderDisplay](BuilderDisplay) | A screen made in [TinyGFXBuilder](../docs/BUILDER.md): updating values, and drawing directly in a reserved area | +5.5 KB / +92 B |
 | [M5StackBasic](M5StackBasic) | M5Stack Core / BASIC only. Try it with no wiring | — |
 
 Features you don't use are not put in flash, so the cost differs from example to example. The cost is over an empty

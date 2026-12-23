@@ -51,6 +51,9 @@ void loop() {}
 [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs) で作って
 スケッチに入れます（[docs/FONTS.ja.md](docs/FONTS.ja.md)）。
 
+**[TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/builder/)** を使うと、パネルの設定、フォント、画面の配置をブラウザで決めて、
+ヘッダ 1 つにまとめられます。パネルとフォントだけでも使えます（[使い方](docs/BUILDER.ja.md)）。
+
 ## 対応しているもの
 
 ### パネル
@@ -107,6 +110,7 @@ Arduino IDE の「.ZIP 形式のライブラリをインストール」で入れ
 | --- | --- |
 | **はじめて使う**（配線・最初の表示・文字・つまずいたとき） | [docs/GUIDE_BEGINNER.ja.md](docs/GUIDE_BEGINNER.ja.md) |
 | **もっと使いこなす**（ちらつき対策・容量の削り方・速くする・独自のバスやパネル） | [docs/GUIDE_ADVANCED.ja.md](docs/GUIDE_ADVANCED.ja.md) |
+| **ブラウザで設定・フォント・画面を作る**（TinyGFXBuilder） | [docs/BUILDER.ja.md](docs/BUILDER.ja.md) |
 | **フォントを作る** | [docs/FONTS.ja.md](docs/FONTS.ja.md) |
 | **画像を作る** | [docs/IMAGES.ja.md](docs/IMAGES.ja.md) |
 | 絵がずれる・色が違う・何も出ない | [docs/PANEL_TUNING.ja.md](docs/PANEL_TUNING.ja.md) |

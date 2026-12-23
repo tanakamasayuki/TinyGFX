@@ -15,13 +15,13 @@ src/
 examples/                 Examples. Each folder has a sketch.yaml
 tests/                    pytest test suite
 tools/
-  gen_panels.py           Panel catalogue → panels/*.h, README tables, keywords.txt
+  gen_panels.py           Panel catalogue → panels/*.h, README tables, keywords.txt, docs/builder/src/panels.js
   gen_text_font.py        TinyGFXText / TinyGFXText16 built-in fonts (misc-fixed 5x8 / 7x14)
   gen_u8g2_ref.mjs        Builds reference images for the u8g2 decoder tests
   bump_version.py         Version bump at release (shared toolkit)
 docs/                     User documentation (Japanese and English)
 docs/emu/                 Design of the embedded verification platform (internal notes, Japanese only)
-docs/builder/             Policy for TinyGFXBuilder (internal notes, Japanese only)
+docs/builder/             The TinyGFXBuilder page (ES modules, no build step) and its policy, CONCEPT.ja.md (Japanese only)
 ```
 
 ## 2. Ground rules
@@ -106,7 +106,9 @@ The configuration sketches are in `tests/constructs/`.
 | `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
-| `builder_color/`, `builder_mono/`, `builder_size/` | The reference headers for TinyGFXBuilder: a shorter value leaves nothing behind, the same picture through `TileCanvas`, and they build on every MCU |
+| `builder_color/`, `builder_mono/`, `builder_every/` | What TinyGFXBuilder's headers draw: the same as the page's preview to the pixel, nothing left behind by a shorter value, the same picture through `TileCanvas` |
+| `builder_size/` | The reference headers, and sketches exported with all sorts of settings, build on each MCU |
+| `builder_gen/` | The reference headers are up to date; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
 | `window/`, `ili9341/`, `ili9342/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
 
 ## 4. Adding a panel
@@ -173,6 +175,22 @@ is CC0-1.0.
 python3 tools/gen_text_font.py           # rewrite it
 python3 tools/gen_text_font.py --check   # only check it is current
 ```
+
+### TinyGFXBuilder examples
+
+The projects in `docs/builder/samples/`, and the headers exported from them to `tests/common_libs/tgfx_builder/src/`
+and `examples/BuilderDisplay/ColorDisplay.h`, have to be rebuilt after a change in `docs/builder/src/`.
+
+```sh
+cd tests/builder_gen
+npm ci                               # the first time
+node builder.mjs samples             # rewrite them
+node builder.mjs samples --check     # only check that they are up to date
+```
+
+The page loads `lgfx-font-tool` and `gfx-image-tool` from a CDN. Their versions are pinned both in
+`docs/builder/index.html` and in `tests/builder_gen/package.json`; change the two together (a test catches a mismatch).
+To run the page locally, use `python3 -m http.server -d docs` and open <http://localhost:8000/builder/>.
 
 ### u8g2 reference images
 
