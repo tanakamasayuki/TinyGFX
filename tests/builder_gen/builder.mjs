@@ -249,6 +249,17 @@ async function unit() {
   assert.deepEqual(check(color, await compile(color, deps)), []);
   assert(exampleSketch(color, await compile(color, deps)).includes('ColorDisplay::Main::temp(lcd, "-12.5");'));
 
+  // Fonts: too thin is told apart from missing, and what a CellFont cannot say is refused, not written wrongly.
+  const f = structuredClone(color);
+  const glyph = f.fonts[0].data.glyphs.find((g) => g.cp === '℃'.charCodeAt(0));
+  glyph.data = btoa('\0'.repeat(atob(glyph.data).length));
+  let [w] = check(f, await compile(f, deps));
+  assert.deepEqual([w.code, w.chars], ['blank', '℃']);
+  f.fonts[0].data = structuredClone(f.fonts[0].data);  // data is never changed in place
+  f.fonts[0].data.glyphs.find((g) => g.data && g.height).yOffset = -200;
+  w = check(f, await compile(f, deps)).find((x) => x.code === 'tooBig');
+  assert.equal(w?.font, f.fonts[0].id);
+
   // Through an AI and back: what is sent can be taken in unchanged.
   for (const n of Object.keys(SAMPLES)) {
     const q = model.normalize(sample(n));

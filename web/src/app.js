@@ -59,7 +59,7 @@ async function ensureFonts() {
       });
       const now = store.project.fonts.find((x) => x.id === asked.id);
       if (!current() || !now || requestOf(now) !== request) continue;
-      message = made.source ? L('{0} にウェイト {1} は無いので、{2} にしました', '{0} has no weight {1}; {2} is used', asked.source.name, asked.source.weight, made.source.weight) : '';
+      message = '';
       building.delete(f.id);
       store.patch(() => Object.assign(now, made));
     } catch (e) {
@@ -259,7 +259,8 @@ function warnings(project = store.project, ctx = app.ctx) {
     pin: () => L('ピン {0} を 2 か所で使っています（{1} と {2}）', 'Pin {0} is used twice ({1} and {2})', w.pin, w.a, w.b),
     fontUnused: () => L('フォント {0} には文字がありません。使う文字を選ぶまで、ヘッダには出ません', 'Font {0} has no characters; it stays out of the header until you choose some', w.font),
     glyphs: () => L('フォント {0} に無い文字があります（{1} 文字）: {2}', 'Font {0} lacks {1} character(s): {2}', w.font, w.count, w.chars),
-    tooBig: () => L('フォント {0} は大きすぎて出力できません。文字を減らすか、小さくしてください', 'Font {0} is too large to export. Use fewer characters or a smaller size', w.font),
+    blank: () => L('フォント {0} に、細くて見えない文字があります（{1} 文字）: {2}', 'In font {0}, {1} character(s) are too thin to show: {2}', w.font, w.count, w.chars),
+    tooBig: () => L('フォント {0} は、文字が大きすぎて出力できません。小さくしてください', 'Font {0} is too large to export. Use a smaller size', w.font),
     noFont: () => L('{0}: フォントがありません', '{0}: no font', at(w)),
     noImage: () => L('{0}: 画像がありません', '{0}: no picture', at(w)),
     offScreen: () => L('{0}: 画面からはみ出しています', '{0}: reaches off the screen', at(w)),
@@ -296,13 +297,31 @@ function renderStatus() {
 }
 
 let pending = false;
+// Drawing again replaces the fields, so it waits while one holds something typed
+// but not taken in yet: a font may get ready at any moment. A search field is
+// taken in at every key and does not wait.
+let typing = null;
+let waiting = false;
+document.addEventListener('input', (e) => { if (e.target.matches('input:not([type=search], [type=checkbox], [type=range]), textarea')) typing = e.target; }, true);
+// Nor may it take a button away between the press and the release.
+let pressed = false;
+const release = () => { if (pressed) { pressed = false; setTimeout(resume); } };
+document.addEventListener('pointerdown', (e) => { pressed = !!e.target.closest('button, label, summary, a, input'); }, true);
+for (const type of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(type, release, true);
+const resume = () => { if (waiting) { waiting = false; render(); } };
+for (const type of ['change', 'focusout']) document.addEventListener(type, () => { typing = null; resume(); }, true);
+
 /** Redraw soon - after the browser has moved the focus the change came from. */
-function render() {
+export function render() {
   if (pending) return;
   pending = true;
   setTimeout(() => {
     pending = false;
-    const k = document.activeElement?.getAttribute?.('data-k');
+    if (pressed || (typing?.isConnected && typing === document.activeElement)) { waiting = true; return; }
+    const from = document.activeElement;
+    const k = from?.getAttribute?.('data-k');
+    const marked = from && 'selectionStart' in from ? [from.selectionStart, from.selectionEnd] : [];
+    const whole = !!from?.value && getSelection().toString() === from.value;  // a number does not tell its selection
     const view = document.getElementById('view');
     const scroll = [view.scrollTop, ...[...view.querySelectorAll('aside, .scroll')].map((e) => [e.scrollTop, e.scrollLeft])];
     renderTop();
@@ -310,7 +329,10 @@ function render() {
     renderStatus();
     view.scrollTop = scroll.shift();
     [...view.querySelectorAll('aside, .scroll')].forEach((e, i) => { if (scroll[i]) [e.scrollTop, e.scrollLeft] = scroll[i]; });
-    if (k) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+    const to = k && document.querySelector(`[data-k="${CSS.escape(k)}"]`);
+    if (!to) return;
+    to.focus({ preventScroll: true });
+    if (marked[0] != null) to.setSelectionRange(...marked); else if (whole && to.select) to.select();
   });
 }
 

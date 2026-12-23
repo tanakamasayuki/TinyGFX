@@ -17,6 +17,9 @@ const SCRIPTS = () => [['japanese', L('日本語', 'Japanese')], ['latin', L('�
   ['cjk', L('中国語・韓国語', 'Chinese, Korean')], ['symbol', L('記号', 'Symbols')]];
 const CARD_TEXT = { japanese: 'あア漢字 12:34', latin: 'Aa Bb 25.6°', display: 'Aa 12:34', cjk: '漢字 12', symbol: '← ▲ ℃ ☀' };
 
+// The nearest weight a family has; the lighter of two as near, as the font tool does.
+const nearest = (weights, w) => weights.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
+
 let catalogue = null;
 export const typefaces = (app) => { loadCatalogue(app); return catalogue; };
 function loadCatalogue(app) {
@@ -28,7 +31,7 @@ function loadCatalogue(app) {
     // cards are fetched, a request per script.
     const extra = PRESETS().map((p) => p.sample).join('');
     for (const [script] of SCRIPTS()) {
-      const text = [...new Set(CARD_TEXT[script] + (script === 'japanese' || script === 'display' || script === 'latin' ? extra : ''))].join('');
+      const text = [...new Set(CARD_TEXT[script] + (script === 'symbol' ? '' : extra))].join('');
       document.head.append(h('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?'
         + l.filter((f) => f.script === script).map((f) => `family=${encodeURIComponent(f.family)}`).join('&')
         + `&text=${encodeURIComponent(text)}&display=swap` }));
@@ -100,15 +103,20 @@ function charactersView(app, f, change) {
 
 // ---- adding ----------------------------------------------------------------
 
+const countIn = (p) => new Set([...fontTool.resolveCharset({ sets: p.sets, customRanges: '' }), ...codesOf(p.chars ?? '')]).size;
+
 /** Good starting points: a typeface at a size it looks right at, with the characters for the job. */
 const PRESETS = () => [
   { id: 'body', name: L('小さな日本語', 'Small Japanese'), family: 'DotGothic16', em: 16, sets: ['ascii', 'hiragana', 'katakana', 'jaPunct', 'symUnits'], sample: '室温 25.6℃' },
-  { id: 'body', name: L('日本語の画面', 'Japanese screen'), family: 'Noto Sans JP', em: 20, weight: 500, sets: ['ascii', 'hiragana', 'katakana', 'jaPunct', 'symUnits', 'hanJaG4'], sample: '今日の天気 晴れ' },
+  { id: 'body', name: L('日本語の画面', 'Japanese screen'), family: 'Noto Sans JP', em: 20, weight: 500, sets: ['ascii', 'hiragana', 'katakana', 'jaPunct', 'symUnits', 'hanJa1'], sample: '今日の天気 晴れ' },
   { id: 'value', name: L('センサーの大きな値', 'Large sensor values'), family: 'Roboto', em: 48, weight: 500, sets: ['digits'], chars: ':./%+- °C', sample: '25.6%' },
   { id: 'clock', name: L('時計', 'Clock'), family: 'Orbitron', em: 40, weight: 700, sets: ['digits'], chars: ':./- ', sample: '12:34' },
   { id: 'date', name: L('日付と時計', 'Date and clock (Japanese)'), family: 'M PLUS 1 Code', em: 28, weight: 500, sets: ['digits'], chars: ':./- 年月日時分秒曜月火水木金土日午前後', sample: '3月5日 12:34' },
   { id: 'label', name: L('英数字の画面', 'Latin screen'), family: 'Inter', em: 20, weight: 500, sets: ['ascii'], chars: '°', sample: 'Hello, 100%' },
-  { id: 'euro', name: L('ヨーロッパの言語の画面', 'European screen'), family: 'Noto Sans', em: 20, weight: 500, sets: ['ascii', 'latinExt'], sample: 'Größe, été, ¿qué?' },
+  { id: 'euro', name: L('ヨーロッパの言語の画面', 'European screen'), family: 'Noto Sans', em: 20, weight: 500, sets: ['ascii', 'latinExt'], sample: 'Größe, été' },
+  { id: 'body', name: L('中国語の画面（簡体）', 'Chinese screen (simplified)'), family: 'Noto Sans SC', em: 20, weight: 500, sets: ['ascii', 'hanCn1'], chars: '℃°，。', sample: '室温 25.6℃ 设置' },
+  { id: 'body', name: L('中国語の画面（繁体）', 'Chinese screen (traditional)'), family: 'Noto Sans TC', em: 20, weight: 500, sets: ['ascii', 'hanTw1'], chars: '℃°，。', fallback: 'auto', sample: '室溫 25.6℃ 設定' },
+  { id: 'body', name: L('韓国語の画面', 'Korean screen'), family: 'Noto Sans KR', em: 20, weight: 500, sets: ['ascii', 'hangulKs'], chars: '℃°', sample: '실내 온도 25.6℃' },
   { id: 'small', name: L('とても小さな英数字', 'Tiny Latin'), family: 'Silkscreen', em: 8, sets: ['ascii'], sample: 'BATT 100%' },
   { id: 'retro', name: L('レトロな端末風', 'Retro terminal'), family: 'VT323', em: 32, sets: ['ascii'], sample: 'READY> 12:34' },
 ];
@@ -117,7 +125,7 @@ function addView(app) {
   const add = (o, attribution = {}) => {
     app.edit((p) => {
       const id = makeName(o.id ?? (p.fonts.length ? 'font' : 'body'), 'font', p.fonts.map((f) => f.id));
-      p.fonts.push({ id, source: { kind: o.kind ?? 'google', name: o.family, em: o.em ?? 16, threshold: 128, weight: o.weight ?? 400, fallback: '' },
+      p.fonts.push({ id, source: { kind: o.kind ?? 'google', name: o.family, em: o.em ?? 16, threshold: 128, weight: o.weight ?? 400, fallback: o.fallback ?? '' },
         sets: o.sets ?? (p.screens.length ? [] : ['ascii']), chars: o.chars ?? '', ranges: '', attribution, missing: [], data: null });
       for (const s of p.screens) for (const it of s.items) if ('font' in it && !it.font) it.font = id;
       if (o.sample) ui.samples.set(id, o.sample);
@@ -129,7 +137,7 @@ function addView(app) {
   return [
     h('section', { class: 'card' }, h('h2', {}, L('用途から選ぶ', 'Pick by purpose')),
       h('p', { class: 'dim' }, L('書体、大きさ、使う文字をまとめて決めます。あとから全部変えられます。', 'Sets the typeface, the size and the characters. Everything can be changed later.')),
-      h('div', { class: 'faces' }, PRESETS().map((p) => typefaceCard(p.family, p.sample, p.name, `${p.family} ${p.em}px`, () => add(p))))),
+      h('div', { class: 'faces' }, PRESETS().map((p) => typefaceCard(p.family, p.sample, p.name, [`${p.family} ${p.em}px `, h('span', { style: 'white-space:nowrap' }, L('{0} 文字', '{0} characters', countIn(p).toLocaleString()))], () => add(p))))),
     h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, L('書体から選ぶ', 'Pick a typeface')),
       button(L('手元のファイルを使う…', 'Use a file of mine…'), app.attempt(async () => {
         const file = await pickFile(FONT_FILES);
@@ -197,6 +205,8 @@ function settingsView(app, f, i) {
     }
   }
 
+  const face = catalogue?.find((x) => x.family === f.source.name);
+  const weights = (f.source.italic && face?.italics.length ? face.italics : face?.weights) ?? [f.source.weight];
   const absent = c?.absent ?? app.ctx.empty.get(f.id)?.absent ?? [];
   const lost = f.source.kind === 'file' && !canBuild(f);
   const filled = f.attribution.fallbacks ?? [];
@@ -204,7 +214,7 @@ function settingsView(app, f, i) {
   return [
     h('section', { class: 'card' },
       h('div', { class: 'row' }, h('h2', {}, `fonts::${f.id}`), h('span', { class: 'dim' }, `${f.source.name} ${f.source.em}px`), h('span', { class: 'grow' }),
-        h('strong', { 'data-k': 'font-stats' }, c ? L('{0} 文字・{1} B・高さ {2}', '{0} glyphs · {1} B · {2} high', c.count.toLocaleString(), c.bytes.toLocaleString(), c.lineHeight) : app.ctx.empty.get(f.id)?.tooBig ? h('span', { class: 'warn' }, L('大きすぎて出力できません。文字を減らすか、小さくしてください', 'Too large to export: use fewer characters or a smaller size')) : needed.length ? L('作成中…', 'making…') : L('まだ文字がありません', 'no characters yet')),
+        h('strong', { 'data-k': 'font-stats' }, c ? L('{0} 文字・{1} B・高さ {2}', '{0} glyphs · {1} B · {2} high', c.count.toLocaleString(), c.bytes.toLocaleString(), c.lineHeight) : app.ctx.empty.get(f.id)?.tooBig ? h('span', { class: 'warn' }, L('文字が大きすぎて出力できません。小さくしてください', 'Too large to export: use a smaller size')) : needed.length ? L('作成中…', 'making…') : L('まだ文字がありません', 'no characters yet')),
         button(L('削除', 'Delete'), () => app.edit((p) => { p.fonts.splice(i, 1); for (const s of p.screens) for (const it of s.items) if (it.font === f.id) it.font = p.fonts[0]?.id ?? null; }))),
       strip,
       h('div', { class: 'fields', style: 'margin-top:8px' },
@@ -216,12 +226,14 @@ function settingsView(app, f, i) {
           p.fonts[i].id = id;
         })),
         numField(L('大きさ（px）', 'Size (px)'), 'font-em', f.source.em, (v) => again({ em: v }), { min: 6, max: 200 }),
-        f.source.kind === 'google' && selectField(L('ウェイト', 'Weight'), 'font-weight', f.source.weight, [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => [w, `${w}${w === 400 ? ` (${L('標準', 'regular')})` : w === 700 ? ` (${L('太字', 'bold')})` : ''}`]), (v) => again({ weight: v })),
+        f.source.kind === 'google' && selectField(L('ウェイト', 'Weight'), 'font-weight', nearest(weights, f.source.weight), weights.map((w) => [w, `${w}${w === 400 ? ` (${L('標準', 'regular')})` : w === 700 ? ` (${L('太字', 'bold')})` : ''}`]), (v) => again({ weight: v })),
         checkField(L('斜体', 'Italic'), 'font-italic', f.source.italic, (v) => again({ italic: v || undefined })),
         h('label', { class: 'field' }, h('span', {}, L('濃さ {0}（右ほど太い）', 'Ink {0} (right is bolder)', 256 - f.source.threshold)),
           h('input', { type: 'range', 'data-k': 'font-ink', min: '1', max: '255', value: String(256 - f.source.threshold), onchange: (e) => again({ threshold: 256 - Number(e.target.value) }) }))),
-      absent.length > 0 && c && h('div', { class: 'note' }, h('p', { class: 'warn' }, L('{0} 文字がありません: {1}{2}', '{0} characters are missing: {1}{2}', absent.length.toLocaleString(), chars, absent.length > 60 ? ' …' : '')),
-        h('p', { class: 'dim' }, L('この書体に無いか、細くて消えています。「濃さ」を上げるか、ほかの書体で補えます。', 'The typeface lacks them, or they were too thin to show. Raise the ink, or fill them in from another typeface.'))),
+      absent.length > 0 && c && h('div', { class: 'note' }, h('p', { class: c.lacking.length ? 'warn' : 'dim' }, L('{0} 文字がありません: {1}{2}', '{0} characters are missing: {1}{2}', absent.length.toLocaleString(), chars, absent.length > 60 ? ' …' : '')),
+        h('p', { class: 'dim' }, L('この書体にはありません。ほかの書体で補えます。', 'The typeface lacks them. They can be filled in from another typeface.'))),
+      c?.blank.length > 0 && h('div', { class: 'note' }, h('p', { class: 'warn' }, L('{0} 文字が細くて見えません: {1}', '{0} characters are too thin to show: {1}', c.blank.length.toLocaleString(), String.fromCharCode(...c.blank.slice(0, 60)))),
+        h('p', { class: 'dim' }, L('「濃さ」を上げるか、太いウェイトか大きな文字にしてください。', 'Raise the ink, or use a heavier weight or a larger size.'))),
       (absent.length > 0 || f.source.fallback) && selectField(L('無い文字を補う書体', 'Fill in what is missing from'), 'font-fallback', f.source.fallback ?? '',
         [['', L('補わない', 'Nothing')], ['auto', L('自動（順に探す）', 'Automatic (tries each in turn)')], ...catalogue?.filter((x) => x.family !== f.source.name).map((x) => [x.family, x.family]) ?? []], (v) => again({ fallback: v })),
       filled.map((x) => h('p', { class: 'dim', style: 'margin:6px 0 0' }, L('{0} 文字を {1} から補いました（{2}）', '{0} characters come from {1} ({2})', x.filled, x.typeface, x.license))),

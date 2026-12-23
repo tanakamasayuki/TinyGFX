@@ -46,7 +46,9 @@ export function check(project, ctx) {
     const c = ctx.fonts.get(f.id) ?? ctx.empty.get(f.id);
     if (c.tooBig) out.push({ code: 'tooBig', font: f.id });
     else if (!c.needed.length) out.push({ code: 'fontUnused', font: f.id });
-    else if (c.absent.length) out.push({ code: 'glyphs', font: f.id, chars: String.fromCharCode(...c.absent.slice(0, 40)), count: c.absent.length });
+    else {
+      for (const [code, list] of [['glyphs', c.lacking ?? c.absent], ['blank', c.blank ?? []]]) if (list.length) out.push({ code, font: f.id, chars: String.fromCharCode(...list.slice(0, 40)), count: list.length });
+    }
   }
 
   for (const s of project.screens) {

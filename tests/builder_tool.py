@@ -20,7 +20,7 @@ def ready():
     want = json.loads((GEN / "package-lock.json").read_text())["packages"]
     for path, info in want.items():
         have = GEN / path / "package.json"
-        if path and (not have.exists() or json.loads(have.read_text())["version"] != info["version"]):
+        if path and not info.get("optional") and (not have.exists() or json.loads(have.read_text())["version"] != info["version"]):
             break
     else:
         return

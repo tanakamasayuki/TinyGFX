@@ -24,30 +24,30 @@ function compileFont(project, f, fontTool) {
   return packed.get(f.data).result;
 }
 
+// Characters that are meant to have no pixels.
+const INKLESS = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800]$/u;
+
 function packFont(project, f, needed, fontTool) {
-  const all = glyphsOf(fontTool, f.data);
-  const font = fontTool.subset(all, needed);
+  const font = fontTool.subset(glyphsOf(fontTool, f.data), needed);
   const absent = needed.filter((c) => !font.glyphs.has(c));
   if (font.glyphs.size === 0) return { empty: true, needed, absent };
-  const name = symbolOf(project, f.id);
-  let source;
+  // What a screen or the user names has to be there; of a whole set, some rare ones may not be.
+  const named = new Set(neededCodes({ ...project, fonts: [{ ...f, sets: [], ranges: '' }] }, f.id, fontTool.resolveCharset));
+  // In the typeface, but too thin for a single pixel at this size.
+  const blank = needed.filter((c) => font.glyphs.get(c)?.bitmap.data.every((x) => !x) && !INKLESS.test(String.fromCharCode(c)));
+  let chain, bytes, source;
   try {
-    // One font, not a chain: TinyGFX places a line by the first of a chain, and
-    // the tool may put a short one there ("-" and "." before the digits).
-    source = fontTool.encodeCSource(font, { format: 'cellfont', symbolName: name, attribution: f.attribution, maxChain: 1 });
+    ({ chain, bytes } = fontTool.packCellFont(font));
+    source = fontTool.encodeCSource(font, { format: 'cellfont', symbolName: symbolOf(project, f.id), attribution: f.attribution, pragmaOnce: false });
   } catch (e) {
-    if (!JSON.stringify(Object.values(e)).includes('CELLFONT_TOO_LARGE')) throw e;  // the class name is lost in the minified build
-    return { empty: true, tooBig: true, needed, absent };  // more than a CellFont holds
+    if (e.code !== 'ENCODE_CONSTRAINT') throw e;
+    return { empty: true, tooBig: true, needed, absent };  // a glyph larger than a CellFont can say
   }
-  // Where the text sits comes from the packed font, not from the typeface:
-  // `width, height, xAdvance, yAdvance, xOffset, yOffset` in the CellFont.
-  const m = /\n {2}\d+, \d+, \d+, (\d+),\n {2}-?\d+, (-?\d+),\n/.exec(source.slice(source.lastIndexOf(`static const CellFont ${name} `)));
-  if (!m) throw new Error('the font tool wrote a CellFont this tool cannot read');
-  const bytes = Number(/^\/\/ Data {5}: (\d+) bytes$/m.exec(source)[1]);
   return {
-    needed, absent, bytes, count: font.glyphs.size,
-    source: `${source.replace('#pragma once\n', '').trim()}\n`,
-    lineHeight: Number(m[1]), ascent: -Number(m[2]),
+    needed, absent, blank, bytes, lacking: absent.filter((c) => named.has(c)), count: font.glyphs.size, links: chain.length,
+    source: `${source.trim()}\n`,
+    // Where the text sits comes from the packed font, not from the typeface.
+    lineHeight: chain[0].yAdvance, ascent: -chain[0].yOffset,
     glyph: (c) => font.glyphs.get(c) ?? font.glyphs.get(0xfffd),
   };
 }

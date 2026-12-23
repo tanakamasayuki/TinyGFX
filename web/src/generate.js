@@ -240,6 +240,7 @@ export function generate(whole, ctx) {
   if (own) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
   if (ctx.fonts.size) s += '#include <TinyGFX/FontCell.h>\n';
   if (ctx.images.size) s += '#include <TinyGFX/Image.h>\n';
+  if ([...ctx.fonts.values()].some((f) => f.links > 1)) s += '\n#if !TINYGFX_FONT_CHAIN\n#error "A font here is in more than one part: leave TINYGFX_FONT_CHAIN at 1"\n#endif\n';
 
   if (ctx.fonts.size) s += heading('fonts') + [...ctx.fonts.values()].map((f) => f.source).join('\n');
   if (ctx.images.size) s += heading('images') + [...ctx.images.values()].map((m) => m.source).join('\n');

@@ -28,16 +28,17 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 const context = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1360, height: 860 }, acceptDownloads: true });
 // Google Fonts, played by two packages: Roboto has Latin only, and every other
-// family is DotGothic16. Weights but 400 and 500, and italics, do not exist.
+// family is DotGothic16. The page asks only for styles the font tool lists.
+const refused = [];
 const woff = (family, subset, weight) => readFileSync(join(MODULES, `@fontsource/${family}/files/${family}-${subset}-${weight}-normal.woff2`));
 const googleFont = (url) => {
   if (url.hostname === 'fonts.gstatic.com') return { body: woff(...url.pathname.slice(1).split('/')), contentType: 'font/woff2' };
   if (url.searchParams.has('text')) return { body: '', contentType: 'text/css' };  // the catalogue's cards
   const [, name, italic, weight] = /^(.+):ital,wght@([01]),(\d+)$/.exec(url.searchParams.get('family'));
-  if (italic === '1') return { status: 400, body: '' };
   const roboto = name === 'Roboto';
-  if (weight !== '400' && !(roboto && weight === '500')) return { status: 400, body: '' };
-  const face = (subset, range) => `@font-face { src: url(https://fonts.gstatic.com/${roboto ? 'roboto' : 'dotgothic16'}/${subset}/${weight}) format('woff2'); unicode-range: ${range}; }`;
+  const single = ['DotGothic16', 'VT323', 'Silkscreen'].includes(name);
+  if ((italic === '1' && !roboto) || (single && weight !== '400')) { refused.push(`${name} ${italic} ${weight}`); return { status: 400, body: '' }; }
+  const face = (subset, range) => `@font-face { src: url(https://fonts.gstatic.com/${roboto ? 'roboto' : 'dotgothic16'}/${subset}/${roboto && weight !== '400' ? 500 : 400}) format('woff2'); unicode-range: ${range}; }`;
   return { body: face('latin', 'U+0-FF') + (roboto ? '' : face('japanese', 'U+3000-9FFF, U+2103')), contentType: 'text/css' };
 };
 await context.route((u) => u.hostname !== '127.0.0.1', (route) => {
@@ -89,10 +90,8 @@ try {
   assert.equal(await page.locator('[data-k=face-query]').inputValue(), 'robo');
   await page.locator('.face').filter({ hasText: /Roboto(等幅|Apache|OFL)/ }).first().click();
   await stats('95 文字');
-  await page.locator('[data-k=font-weight]').selectOption({ label: '900' });  // not there: 400 is used, and said
-  await page.getByText('ウェイト 900 は無い').waitFor();
+  await page.locator('[data-k=font-weight]').selectOption({ label: '900' });
   await stats('95 文字');
-  assert.match(await page.locator('[data-k=font-weight] option:checked').textContent(), /^400/);
 
   // Characters by purpose, a set, a range; what is missing from another typeface.
   await page.getByRole('button', { name: '時計', exact: true }).click();
@@ -105,7 +104,7 @@ try {
   await page.locator('.split details').filter({ hasText: '収録文字の一覧' }).locator('summary').click();
   await page.locator('[data-k=map-scope]').selectOption({ label: 'ひらがな (86)' }).catch(async () => page.locator('[data-k=map-scope]').selectOption({ index: 6 }));
   await page.locator('.charmap').waitFor();
-  await page.locator('[data-k=font-italic]').check();  // Roboto here has no italic: slanted, not refused
+  await page.locator('[data-k=font-italic]').check();
   await stats('文字');
   await page.locator('[data-k=font-italic]').uncheck();
   await stats('文字');
@@ -119,14 +118,15 @@ try {
   assert.equal(await page.locator('[data-k=font-ranges]').inputValue(), '41-43');
   await page.getByText('作成中').waitFor({ state: 'detached' });
 
-  // A set that no CellFont holds is said to be too much, and does no harm.
+  // Only the weights a typeface has are offered. A set that one CellFont cannot hold comes out in parts.
   await page.locator('.split details').filter({ hasText: '書体を変える' }).locator('summary').click();
   await page.locator('.face').filter({ hasText: 'DotGothic16' }).last().click();
   await page.locator('[data-k=font-em]').fill('40');
   await page.keyboard.press('Tab');
   await page.getByRole('button', { name: /^常用漢字/ }).click();
-  await page.locator('[data-k=font-stats]').filter({ hasText: '大きすぎて' }).waitFor({ timeout: 90000 });
-  assert(!(await header()).text.includes('namespace fonts'));
+  await page.locator('[data-k=font-stats]').filter({ hasText: /^[2-9],\d+ 文字/ }).waitFor({ timeout: 90000 });
+  assert.deepEqual(await page.locator('[data-k=font-weight] option').allTextContents(), ['400 (標準)']);
+  assert(/chain of \d/.test((await header()).text));
   await page.getByRole('button', { name: '画面で使う字だけ' }).click();
   await page.locator('.face').filter({ hasText: /Roboto(等幅|Apache|OFL)/ }).last().click();
   await page.locator('[data-k=font-em]').fill('16');
@@ -207,6 +207,34 @@ try {
   await settle();
   assert.equal(Number(await page.locator('[data-k=item-x]').inputValue()), x);
   await shot('screen');
+
+  // Something being typed stays, whatever is drawn again meanwhile; so does what is selected.
+  const again = async () => { await page.evaluate(() => import('./src/app.js').then((m) => m.render())); await settle(); };
+  await page.locator('[data-k=item-x]').focus();
+  await page.keyboard.press('Control+a');
+  await again();
+  await page.keyboard.type('4');
+  await again();
+  await page.keyboard.type('0');
+  await again();
+  assert.equal(await page.locator('[data-k=item-x]').inputValue(), '40');
+  await page.keyboard.press('Tab');
+  await settle();
+  assert.equal(await page.locator('[data-k=item-x]').inputValue(), '40');
+  await page.locator('[data-k=item-x]').fill(String(x));
+  await page.keyboard.press('Tab');
+  await settle();
+
+  // A button pressed right after typing works at the speed of a hand, too.
+  await page.locator('[data-k=item-note]').fill('typed');
+  await page.locator('[data-k=grid]').click({ delay: 150 });
+  await settle();
+  assert.equal(await page.locator('[data-k=grid]').isChecked(), false, 'the click was lost');
+  assert.equal(await page.locator('[data-k=item-note]').inputValue(), 'typed');
+  await page.locator('[data-k=grid]').check();
+  await page.locator('[data-k=item-note]').fill('');
+  await page.keyboard.press('Tab');
+  await settle();
 
   // Hidden, a middle for y, notes, sizes by key, and an item taken to another screen.
   await page.locator('[data-k=item-valign]').selectOption({ label: '中央' });
@@ -369,6 +397,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
   }
   assert.deepEqual(errors, []);
+  assert.deepEqual(refused, [], 'a style was asked for that does not exist');
   console.log('ok');
 } catch (e) {
   await shot('failed').catch(() => {});
