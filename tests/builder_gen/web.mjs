@@ -12,13 +12,13 @@ import { chromium } from 'playwright-core';
 
 const [chrome, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const DOCS = fileURLToPath(new URL('../../docs/', import.meta.url));
+const SITE = fileURLToPath(new URL('../../web/', import.meta.url));
 const MODULES = fileURLToPath(new URL('node_modules/', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/\/$/, '/index.html');
   try {
-    const body = readFileSync(join(DOCS, path));
+    const body = readFileSync(join(SITE, path));
     res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
   } catch { res.writeHead(404).end(); }
 }).listen(0, '127.0.0.1');
@@ -49,7 +49,9 @@ const header = () => downloaded(() => page.locator('#top button.primary').click(
 const committed = (n) => readFileSync(new URL(`../common_libs/tgfx_builder/src/${n}.h`, import.meta.url), 'utf8');
 
 try {
-  await page.goto(url);
+  await page.goto(url.replace('builder/', ''));  // the top of the site leads here
+await page.waitForURL(url);
+await page.goto(url);
   await page.getByRole('tab', { name: 'パネル' }).waitFor();
   await shot('panel');
 

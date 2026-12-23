@@ -20,4 +20,4 @@ GUIDE_ADVANCED と API から読むのがおすすめです。
 
 `emu/` は、組込みソフトを実機なしで検証する基盤の設計メモです（日本語のみ、TinyGFX の利用には関係しません）。
 
-`builder/` は TinyGFXBuilder のページそのものです（リリースの ZIP には入りません）。設計の方針は [builder/CONCEPT.ja.md](https://github.com/tanakamasayuki/TinyGFX/blob/main/docs/builder/CONCEPT.ja.md) にあります（日本語のみ）。
+`builder/` は TinyGFXBuilder の[設計の方針](builder/CONCEPT.ja.md)です（日本語のみ）。

@@ -15,14 +15,15 @@ src/
 examples/                 Examples. Each folder has a sketch.yaml
 tests/                    pytest test suite
 tools/
-  gen_panels.py           Panel catalogue → panels/*.h, README tables, keywords.txt, docs/builder/src/panels.js
+  gen_panels.py           Panel catalogue → panels/*.h, README tables, keywords.txt, web/builder/src/panels.js
   gen_text_font.py        TinyGFXText / TinyGFXText16 built-in fonts (misc-fixed 5x8 / 7x14)
   gen_u8g2_ref.mjs        Builds reference images for the u8g2 decoder tests
   bump_version.py         Version bump at release (shared toolkit)
-  release_hooks/          Leaves docs/builder/ out of the release branch and ZIP
+  release_hooks/          Leaves web/ out of the release branch and ZIP
 docs/                     User documentation (Japanese and English)
 docs/emu/                 Design of the embedded verification platform (internal notes, Japanese only)
-docs/builder/             The TinyGFXBuilder page (ES modules, no build step) and its policy, CONCEPT.ja.md (Japanese only)
+docs/builder/             Policy for TinyGFXBuilder (internal notes, Japanese only)
+web/                      What GitHub Pages serves. web/builder/ is TinyGFXBuilder (ES modules, no build step)
 ```
 
 ## 2. Ground rules
@@ -179,8 +180,8 @@ python3 tools/gen_text_font.py --check   # only check it is current
 
 ### TinyGFXBuilder examples
 
-The projects in `docs/builder/samples/`, and the headers exported from them to `tests/common_libs/tgfx_builder/src/`
-and `examples/BuilderDisplay/ColorDisplay.h`, have to be rebuilt after a change in `docs/builder/src/`.
+The projects in `web/builder/samples/`, and the headers exported from them to `tests/common_libs/tgfx_builder/src/`
+and `examples/BuilderDisplay/ColorDisplay.h`, have to be rebuilt after a change in `web/builder/src/`.
 
 ```sh
 cd tests/builder_gen
@@ -190,8 +191,11 @@ node builder.mjs samples --check     # only check that they are up to date
 ```
 
 The page loads `lgfx-font-tool` and `gfx-image-tool` from a CDN. Their versions are pinned both in
-`docs/builder/index.html` and in `tests/builder_gen/package.json`; change the two together (a test catches a mismatch).
-To run the page locally, use `python3 -m http.server -d docs` and open <http://localhost:8000/builder/>.
+`web/builder/index.html` and in `tests/builder_gen/package.json`; change the two together (a test catches a mismatch).
+To run the page locally, use `python3 -m http.server -d web` and open <http://localhost:8000/builder/>.
+
+Pushing a change in `web/` to `main` makes `.github/workflows/pages.yml` test the page and then publish it
+(Settings → Pages → Source has to be "GitHub Actions").
 
 ### u8g2 reference images
 

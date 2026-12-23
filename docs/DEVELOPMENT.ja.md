@@ -15,14 +15,15 @@ src/
 examples/                 サンプル。各フォルダに sketch.yaml
 tests/                    pytest のテスト一式
 tools/
-  gen_panels.py           パネルのカタログ → panels/*.h・README の表・keywords.txt・docs/builder/src/panels.js
+  gen_panels.py           パネルのカタログ → panels/*.h・README の表・keywords.txt・web/builder/src/panels.js
   gen_text_font.py        TinyGFXText / TinyGFXText16 の内蔵フォント（misc-fixed 5x8 / 7x14）
   gen_u8g2_ref.mjs        u8g2 デコーダのテストの参照画像を作る
   bump_version.py         リリース時の版上げ（共通ツールキット）
-  release_hooks/          リリース用のブランチと ZIP から docs/builder/ を外す
+  release_hooks/          リリース用のブランチと ZIP から web/ を外す
 docs/                     利用者向けの文書（日英）
 docs/emu/                 組込み検証プラットフォームの設計（内部の記録、日本語のみ）
-docs/builder/             TinyGFXBuilder のページ（ビルドなしの ES モジュール）と、その方針 CONCEPT.ja.md（日本語のみ）
+docs/builder/             TinyGFXBuilder の方針（内部の記録、日本語のみ）
+web/                      GitHub Pages で公開するもの。web/builder/ が TinyGFXBuilder（ES モジュール、ビルドなし）
 ```
 
 ## 2. 決まりごと
@@ -175,8 +176,8 @@ python3 tools/gen_text_font.py --check   # 最新か確かめるだけ
 
 ### TinyGFXBuilder の見本
 
-`docs/builder/samples/` のプロジェクトと、そこから書き出した `tests/common_libs/tgfx_builder/src/`・
-`examples/BuilderDisplay/ColorDisplay.h` は、`docs/builder/src/` を変えたら作り直します。
+`web/builder/samples/` のプロジェクトと、そこから書き出した `tests/common_libs/tgfx_builder/src/`・
+`examples/BuilderDisplay/ColorDisplay.h` は、`web/builder/src/` を変えたら作り直します。
 
 ```sh
 cd tests/builder_gen
@@ -185,9 +186,12 @@ node builder.mjs samples             # 書き直す
 node builder.mjs samples --check     # 最新か確かめるだけ
 ```
 
-ページが使う `lgfx-font-tool` と `gfx-image-tool` は CDN から読みます。版は `docs/builder/index.html` と
+ページが使う `lgfx-font-tool` と `gfx-image-tool` は CDN から読みます。版は `web/builder/index.html` と
 `tests/builder_gen/package.json` の両方で固定しているので、上げるときは両方を変えます（テストが食い違いを検出します）。
-手元で動かすには `python3 -m http.server -d docs` として <http://localhost:8000/builder/> を開きます。
+手元で動かすには `python3 -m http.server -d web` として <http://localhost:8000/builder/> を開きます。
+
+`web/` を変えて `main` に push すると、`.github/workflows/pages.yml` がページのテストを通してから公開します
+（Settings → Pages の Source は「GitHub Actions」）。
 
 ### u8g2 の参照画像
 

@@ -2,7 +2,7 @@
   "name": "tinygfx-builder-tests",
   "private": true,
   "type": "module",
-  "description": "What TinyGFXBuilder (docs/builder/) loads from a CDN, for its tests. Keep the versions equal to docs/builder/index.html.",
+  "description": "What TinyGFXBuilder (web/builder/) loads from a CDN, for its tests. Keep the versions equal to web/builder/index.html.",
   "dependencies": {
     "gfx-image-tool": "1.0.1",
     "lgfx-font-tool": "3.0.0",

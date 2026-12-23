@@ -10,7 +10,7 @@ import pytest
 import tinygfx_build as tb
 
 GEN = tb.REPO / "tests" / "builder_gen"
-SAMPLES = tb.REPO / "docs" / "builder" / "samples"
+SAMPLES = tb.REPO / "web" / "builder" / "samples"
 
 
 def ready():

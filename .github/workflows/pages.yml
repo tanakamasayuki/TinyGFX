@@ -1,0 +1,56 @@
+name: pages
+
+# web/ をそのまま GitHub Pages に公開する（ビルドなし）。
+# リポジトリの Settings → Pages → Source は「GitHub Actions」にしておく。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # ページだけのテスト。C++ の描画との照合は tests.yml のほう。
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the panel list
+        run: python3 tools/gen_panels.py --check
+      - name: Check the page
+        working-directory: tests/builder_gen
+        run: |
+          npm ci --no-audit --no-fund
+          node builder.mjs unit
+          node builder.mjs samples --check
+          node web.mjs "$(command -v google-chrome)" output
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
