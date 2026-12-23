@@ -18,3 +18,5 @@
 GUIDE_ADVANCED と API から読むのがおすすめです。
 
 `emu/` は、組込みソフトを実機なしで検証する基盤の設計メモです（日本語のみ、TinyGFX の利用には関係しません）。
+
+[builder/](builder/CONCEPT.ja.md) は、パネルの初期化、フォント、画面の配置をブラウザで決めてヘッダを出すツール TinyGFXBuilder の方針です（日本語のみ、実装はこれから）。

@@ -19,3 +19,6 @@ start with GUIDE_ADVANCED and API.
 
 `emu/` holds design notes for a platform that tests embedded software without real
 hardware (Japanese only; you don't need it to use TinyGFX).
+
+[builder/](builder/CONCEPT.ja.md) is the policy for TinyGFXBuilder, a browser tool that sets up
+the panel, embeds fonts, lays out screens and exports a header (Japanese only; not implemented yet).

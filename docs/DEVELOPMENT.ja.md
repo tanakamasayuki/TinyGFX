@@ -21,6 +21,7 @@ tools/
   bump_version.py         リリース時の版上げ（共通ツールキット）
 docs/                     利用者向けの文書（日英）
 docs/emu/                 組込み検証プラットフォームの設計（内部の記録、日本語のみ）
+docs/builder/             TinyGFXBuilder の方針（内部の記録、日本語のみ）
 ```
 
 ## 2. 決まりごと
@@ -102,6 +103,7 @@ uv run pytest linkprune -v   # 1 つだけ
 | `clifont/`・`u8g2/` | 実際のフォントツールが出したフォントを描ける |
 | `image_fmt/`・`image_oracle/` | どの符号化でも同じ絵。変換ツールの出力がツール自身の画素と一致 |
 | `hostbus/`・`monospi/`・`softi2c/`・`i2c/` | 本物のバスが流したバイトを拾って画に戻す。トランザクションの作法 |
+| `builder_color/`・`builder_mono/`・`builder_size/` | TinyGFXBuilder の見本のヘッダ。値を短くしても前の字が残らない、`TileCanvas` でも同じ絵、各マイコンでビルドできる |
 | `window/`・`ili9341/`・`ili9342/`・`panels/` | 回転の MADCTL、原点オフセット、初期化の列、カタログの値 |
 
 ## 4. パネルを追加する

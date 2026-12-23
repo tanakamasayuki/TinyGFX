@@ -21,6 +21,7 @@ tools/
   bump_version.py         Version bump at release (shared toolkit)
 docs/                     User documentation (Japanese and English)
 docs/emu/                 Design of the embedded verification platform (internal notes, Japanese only)
+docs/builder/             Policy for TinyGFXBuilder (internal notes, Japanese only)
 ```
 
 ## 2. Ground rules
@@ -105,6 +106,7 @@ The configuration sketches are in `tests/constructs/`.
 | `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
+| `builder_color/`, `builder_mono/`, `builder_size/` | The reference headers for TinyGFXBuilder: a shorter value leaves nothing behind, the same picture through `TileCanvas`, and they build on every MCU |
 | `window/`, `ili9341/`, `ili9342/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
 
 ## 4. Adding a panel
