@@ -19,6 +19,7 @@ tools/
   gen_text_font.py        TinyGFXText / TinyGFXText16 の内蔵フォント（misc-fixed 5x8 / 7x14）
   gen_u8g2_ref.mjs        u8g2 デコーダのテストの参照画像を作る
   bump_version.py         リリース時の版上げ（共通ツールキット）
+  release_hooks/          リリース用のブランチと ZIP から docs/builder/ を外す
 docs/                     利用者向けの文書（日英）
 docs/emu/                 組込み検証プラットフォームの設計（内部の記録、日本語のみ）
 docs/builder/             TinyGFXBuilder のページ（ビルドなしの ES モジュール）と、その方針 CONCEPT.ja.md（日本語のみ）

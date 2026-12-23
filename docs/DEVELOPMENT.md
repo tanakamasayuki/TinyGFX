@@ -19,6 +19,7 @@ tools/
   gen_text_font.py        TinyGFXText / TinyGFXText16 built-in fonts (misc-fixed 5x8 / 7x14)
   gen_u8g2_ref.mjs        Builds reference images for the u8g2 decoder tests
   bump_version.py         Version bump at release (shared toolkit)
+  release_hooks/          Leaves docs/builder/ out of the release branch and ZIP
 docs/                     User documentation (Japanese and English)
 docs/emu/                 Design of the embedded verification platform (internal notes, Japanese only)
 docs/builder/             The TinyGFXBuilder page (ES modules, no build step) and its policy, CONCEPT.ja.md (Japanese only)

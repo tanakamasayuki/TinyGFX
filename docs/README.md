@@ -21,5 +21,5 @@ start with GUIDE_ADVANCED and API.
 `emu/` holds design notes for a platform that tests embedded software without real
 hardware (Japanese only; you don't need it to use TinyGFX).
 
-`builder/` is the TinyGFXBuilder page itself. Its design policy is in
-[builder/CONCEPT.ja.md](builder/CONCEPT.ja.md) (Japanese only).
+`builder/` is the TinyGFXBuilder page itself (not in the release ZIP). Its design policy is in
+[builder/CONCEPT.ja.md](https://github.com/tanakamasayuki/TinyGFX/blob/main/docs/builder/CONCEPT.ja.md) (Japanese only).
