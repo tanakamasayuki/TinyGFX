@@ -44,12 +44,13 @@ under Panel. [PANEL_TUNING.md](PANEL_TUNING.md) tells you which one to change.
 - **Pick a typeface**: about 30 Google Fonts families, shown in their real shapes. Filter by kind, name or author
 - **Use a file of mine**: TTF / OTF / WOFF
 
-Afterwards you can change all of it: typeface, size, weight, italic, ink and characters. The preview is the very pixels the panel gets.
+Afterwards you can change all of it: typeface, size, weight, italic, ink and characters. Only the weights the typeface has are listed. The preview is the very pixels the panel gets.
 
 - **Only the characters in use go in.** Text placed on a screen is added by itself. For text your sketch draws directly,
   choose by purpose, by kind of character or by level of kanji, or paste in whole sentences
 - The number of glyphs and the size in bytes are always shown. Whole sets of kanji are large; on a small MCU, keep to the ones you use
-- **One font holds about 64 KB**: some 1,500 kanji at 16px, or 1,000 at 20px. Beyond that you are warned, and the font stays out of the header
+- A Japanese font at 20px with the 2,136 everyday kanji takes about 140 KB: fine on an ESP32, too much for a CH32V003 or an Uno.
+  A large font is split into two or more parts inside. You use it the same way
 - For small Japanese text, a pixel-style face such as DotGothic16 at 16px reads best. Use that one at multiples of 16
 - Characters a typeface lacks can be **filled in from another** ("Fill in what is missing from"). Every typeface used is credited in the header
 - For a font made from your own file, **check that the licence lets you pass it on.** The glyphs are in both the project
@@ -87,7 +88,7 @@ if (hot) MyDisplay::Main::alarm(lcd);               // drawn from the code
 if (MyDisplay::Main::startBox.contains(x, y)) start();  // its place is used in the code
 ```
 
-- "Hide" leaves an item out of the header without deleting it. The "Note" of a screen or an item becomes a comment in the header (for items, only values and reserved places)
+- "Hide" leaves an item out of the header without deleting it. The "Note" of a screen or an item becomes a comment in the header (for items, only values, reserved places and those drawn from the code)
 - Turning numbers into text is up to the sketch. [BuilderDisplay](../examples/BuilderDisplay) shows one way
 - The screen functions leave their font, text size and text colour set. Set your own again before drawing on
 
