@@ -138,6 +138,7 @@ void loop() {
 - Keep your own drawing outside `draw()`, and you can replace the class as a whole after a change to the layout.
   Only what has to be drawn with every `show()` is called from inside `draw()`
 - Compared with writing the same by hand, the examples take 48 to 120 B more on a CH32V003 and up to 170 B more on an Uno (with bands it can be less)
+- [examples/BuilderScreens](../examples/BuilderScreens) is a complete sketch: two screens and a warning over them. It began as the example "Several screens and a dialog" on the page
 
 ### Choosing what goes into the sketch
 
@@ -177,7 +178,8 @@ This is easiest when `draw…()` holds only what never changes, and the values a
 
 They all use `lcd`, `drawMain`, `fontBody` and `fontBig` of the example "A colour screen".
 With the [class](#choosing-the-form) form, the class takes care of examples 1, 2, 4, 5, 6, 7 and 10 for you.
-[examples/BuilderDisplay](../examples/BuilderDisplay) is a complete sketch made of examples 1 to 4 and 8.
+[examples/BuilderDisplay](../examples/BuilderDisplay) is a complete sketch made of examples 1 to 4 and 8, and
+[examples/BuilderScreens](../examples/BuilderScreens) one that switches screens and a dialog with classes.
 
 | Example | When |
 | --- | --- |

@@ -13,6 +13,7 @@
 | [OledText16](#oledtext16) | Big digits and small labels on one screen (`TinyGFXText16` with `TinyGFXText`) | +5.8 KB / +200 B |
 | [OledTextGraph](#oledtextgraph) | Text above and a graph below on an OLED | +6.3 KB / +496 B |
 | [BuilderDisplay](#builderdisplay) | A screen made in [TinyGFXBuilder](../docs/BUILDER.md), with changing values and a graph added | +5.7 KB / +92 B |
+| [BuilderScreens](#builderscreens) | Two screens and a warning on an OLED, each screen a class | +8.9 KB / +416 B |
 | [M5StackBasic](#m5stackbasic) | M5Stack Core / BASIC only. Try it with no wiring | — |
 
 Features you don't use are not put in flash, so the cost differs from example to example. The cost is over an empty
@@ -24,6 +25,7 @@ sketch, and the I2C examples (Oled...) include what sending over `Wire` takes (a
 | --- | --- |
 | See something on the screen first | [HelloWorld](#helloworld), or [M5StackBasic](#m5stackbasic) if you have an M5Stack |
 | Make a screen whose values change (colour) | [BuilderDisplay](#builderdisplay) |
+| Switch between screens, or open a dialog | [BuilderScreens](#builderscreens) |
 | Show something moving, without flicker | [FlickerFree](#flickerfree) |
 | Put only text on an OLED | [OledText](#oledtext), or [OledText16](#oledtext16) for big digits |
 | Put shapes or your own font on an OLED | [OledI2C](#oledi2c) |
@@ -365,6 +367,43 @@ cleared.
 
 Dialogs, switching with a button, a value on a picture and more: there are 12 such changes in
 [the examples of BUILDER.md](../docs/BUILDER.md#3-making-it-yours-by-example).
+
+## BuilderScreens
+
+[BuilderScreens.ino](BuilderScreens/BuilderScreens.ino) — an OLED shows the room now, and the highest and lowest so far,
+5 seconds each. Above 28 degrees a warning opens over them. It is the sample "Several screens and a dialog" of
+[TinyGFXBuilder](../docs/BUILDER.md), with `setup()` and what is around it written by hand. The temperature goes up and
+down by itself, so the OLED is all you connect.
+
+Each screen is a class. There are two things to call.
+
+```cpp
+mainScreen.show();         // puts this screen on the display
+mainScreen.temp("21.5");   // changes a value
+```
+
+**Give the values without asking which screen is showing.** One that is not showing only remembers them, and has them
+right when it comes back. The same value again draws nothing. `giveValues()` simply gives everything to every screen,
+each time.
+
+```cpp
+mainScreen.temp(text);
+alertScreen.over(text);
+recordsScreen.highest(oneDecimal(highest, text));
+```
+
+**Which screen to show is decided in `chooseScreen()`.** Put your buttons there. `shown` is the screen on the display;
+`show()` is called only when it is another one, so calling this again and again does not flicker.
+
+```cpp
+if (shown != &alertScreen) alertScreen.show();
+```
+
+**To close the dialog, `show()` the screen below.** A temperature that changed while it was open is there when it closes.
+
+- The buffer is 128 B, for 8 rows. When a value changes, only the bands it is in are drawn and sent again.
+- To change the screens, change them on the page, export again, and replace what is above `// ---- by hand` and the data
+  at the end of the file.
 
 ## M5StackBasic
 

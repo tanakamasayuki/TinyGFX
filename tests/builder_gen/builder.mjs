@@ -163,6 +163,27 @@ const SAMPLES = {
     ] });
     return p;
   },
+  // Several screens and a dialog, each a class: examples/BuilderScreens is made from it.
+  async RoomScreens() {
+    const p = { ...project('RoomScreens', { ...model.panelDefaults('SSD1306_128x64'), bandRows: 8 }), code: { form: 'class' } };
+    await font(p, 'body', 'DotGothic16', 16, '', 176);
+    await font(p, 'big', 'VT323', 48);
+    p.screens.push({ id: 'Main', background: 0, items: [
+      text('Room', 0, 0), value('humidity', 72, 0, 56, '100%', '0123456789%'), { type: 'line', x: 0, y: 16, x2: 127, y2: 16, color: 0xffff },
+      value('temp', 0, 25, 108, '-12.5', '0123456789.-', { font: 'big' }), text('C', 127, 37, { align: 'right' }),
+    ] });
+    p.screens.push({ id: 'Records', background: 0, items: [
+      text('Since power-on', 0, 0), { type: 'line', x: 0, y: 16, x2: 127, y2: 16, color: 0xffff },
+      text('Highest', 0, 22), value('highest', 72, 22, 56, '-12.5', '0123456789.-'),
+      text('Lowest', 0, 42), value('lowest', 72, 42, 56, '-12.5', '0123456789.-'),
+    ] });
+    p.screens.push({ id: 'Alert', background: null, items: [
+      { type: 'rect', x: 12, y: 6, w: 104, h: 52, r: 5, fill: true, color: 0xffff },
+      text('Too hot', 64, 9, { align: 'center', color: 0 }), value('over', 20, 31, 88, '88.8', '0123456789.', { align: 'center', font: 'middle', color: 0, bg: 0xffff }),
+    ] });
+    await font(p, 'middle', 'VT323', 32);
+    return p;
+  },
   // For looking at on real panels (tests/manual/builder_m5stack and builder_oled).
   async CheckColor() {
     const p = project('CheckColor', structuredClone(model.BOARDS.find((b) => b.id === 'm5stack-core').panel));

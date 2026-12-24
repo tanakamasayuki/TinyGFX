@@ -13,6 +13,7 @@
 | [OledText16](#oledtext16) | 大きな数字と小さなラベルを 1 画面に（`TinyGFXText16` と `TinyGFXText`） | +5.8 KB / +200 B |
 | [OledTextGraph](#oledtextgraph) | OLED の上に文字、下にグラフ | +6.3 KB / +496 B |
 | [BuilderDisplay](#builderdisplay) | [TinyGFXBuilder](../docs/BUILDER.ja.md) で作った画面に、値の更新とグラフを足したもの | +5.7 KB / +92 B |
+| [BuilderScreens](#builderscreens) | OLED の画面 2 枚と警告のダイアログを、画面ごとのクラスで切り替える | +8.9 KB / +416 B |
 | [M5StackBasic](#m5stackbasic) | M5Stack Core / BASIC 専用。配線なしで試せる | — |
 
 使っていない機能はフラッシュに載らないので、増分は例によって違います。増分は空のスケッチからで、
@@ -24,6 +25,7 @@ I2C の例（Oled〜）には `Wire` で送る処理のぶん（約 2.5 KB）も
 | --- | --- |
 | まず何か出したい | [HelloWorld](#helloworld)。M5Stack があるなら [M5StackBasic](#m5stackbasic) |
 | 値が変わる画面を作りたい（カラー） | [BuilderDisplay](#builderdisplay) |
+| 画面を何枚か切り替えたい、ダイアログを出したい | [BuilderScreens](#builderscreens) |
 | 動くものを、ちらつかせずに出したい | [FlickerFree](#flickerfree) |
 | OLED に文字だけ出したい | [OledText](#oledtext)。数字を大きくしたいなら [OledText16](#oledtext16) |
 | OLED に図形や好きなフォントを出したい | [OledI2C](#oledi2c) |
@@ -361,6 +363,40 @@ g.drawRightString(text, 232, 6, 52);    // 最後の 52 が幅
 
 ダイアログ、ボタンでの切り替え、画像の上の値など、ほかの書き換え方は
 [BUILDER.ja.md の例](../docs/BUILDER.ja.md#3-例で覚える書き換え方)に 12 個あります。
+
+## BuilderScreens
+
+[BuilderScreens.ino](BuilderScreens/BuilderScreens.ino) — OLED に「今の室温」と「最高と最低」を 5 秒ずつ出します。
+28 度を超えると、上に警告が開きます。[TinyGFXBuilder](../docs/BUILDER.ja.md) の見本「何枚かの画面とダイアログ」を書き出し、
+`// ---- by hand` より下を手で書きました。センサーの代わりに温度を上げ下げしているので、つなぐのは OLED だけです。
+
+画面 1 枚がクラス 1 つになっています。使うのは次の 2 つだけです。
+
+```cpp
+mainScreen.show();         // この画面を出す
+mainScreen.temp("21.5");   // 値を変える
+```
+
+**値は、どの画面が出ているかを気にせずに渡します。** 出ていない画面は覚えるだけで、次に出たときに今の値が出ます。
+同じ値なら何も描きません。`giveValues()` は、毎回すべての画面に渡しているだけです。
+
+```cpp
+mainScreen.temp(text);
+alertScreen.over(text);
+recordsScreen.highest(oneDecimal(highest, text));
+```
+
+**画面の切り替えは `chooseScreen()` にまとめてあります。** ボタンで切り替えるなら、ここを書き換えます。
+`shown` は今出ている画面で、違うときだけ `show()` を呼ぶので、何度呼んでもちらつきません。
+
+```cpp
+if (shown != &alertScreen) alertScreen.show();
+```
+
+**ダイアログを閉じるときは、下の画面を `show()` するだけです。** 開いているあいだに変わった温度も、閉じると反映されています。
+
+- バッファは 8 行分の 128 B です。値が変わると、その場所に掛かる帯だけを描き直して送ります。
+- 画面を直したいときは、ページで直して書き出し直し、`// ---- by hand` より上とファイルの最後のデータを差し替えます。
 
 ## M5StackBasic
 

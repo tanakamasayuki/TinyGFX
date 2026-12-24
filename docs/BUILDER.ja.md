@@ -138,6 +138,7 @@ void loop() {
 - 自分の絵は `draw()` の中ではなく外に書いておくと、配置を直したときにクラスごと差し替えられます。
   `show()` のたびに描く必要があるものだけ、`draw()` の中から呼びます
 - 大きさは、手で同じことを書いた場合と比べて、見本では CH32V003 で 48〜120 B、Uno で最大 170 B 増えます（帯では減ることもあります）
+- 動く形のものは [examples/BuilderScreens](../examples/BuilderScreens) にあります。画面 2 枚と警告のダイアログを切り替えます。ページの見本「何枚かの画面とダイアログ」が元です
 
 ### スケッチに入れるものを選ぶ
 
@@ -178,7 +179,8 @@ void loop() {
 
 どれも見本「カラーの画面」の `lcd`・`drawMain`・`fontBody`・`fontBig` を使います。
 「書き方」を[クラス](#書き方を選ぶ)にしたときは、例 1・2・4・5・6・7・10 のことはクラスがしてくれます。
-例 1〜4 と例 8 をまとめて動く形にしたものが [examples/BuilderDisplay](../examples/BuilderDisplay) です。
+例 1〜4 と例 8 をまとめて動く形にしたものが [examples/BuilderDisplay](../examples/BuilderDisplay)、
+クラスで画面とダイアログを切り替えるものが [examples/BuilderScreens](../examples/BuilderScreens) です。
 
 | 例 | 場面 |
 | --- | --- |

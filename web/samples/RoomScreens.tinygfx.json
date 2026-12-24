@@ -1,0 +1,925 @@
+{
+ "format": "tinygfx-builder",
+ "version": 1,
+ "name": "RoomScreens",
+ "panel": {
+  "id": "SSD1306_128x64",
+  "rotation": 0,
+  "bus": {
+   "type": "i2c",
+   "address": 60,
+   "sda": null,
+   "scl": null,
+   "clock": null
+  },
+  "rst": -1,
+  "backlight": null,
+  "deselect": [],
+  "bandRows": 8
+ },
+ "code": {
+  "form": "class",
+  "print": false,
+  "trim": false,
+  "fill": "",
+  "example": "first"
+ },
+ "fonts": [
+  {
+   "id": "body",
+   "source": {
+    "kind": "google",
+    "name": "DotGothic16",
+    "em": 16,
+    "threshold": 176,
+    "weight": 400,
+    "fallback": ""
+   },
+   "sets": [],
+   "chars": "",
+   "ranges": "",
+   "attribution": {
+    "typeface": "DotGothic16",
+    "author": "Fontworks",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: DotGothic16"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "",
+    "styleName": "Regular",
+    "ascent": 13,
+    "descent": 1,
+    "lineHeight": 14,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
+     "fallback": {
+      "advance": 8,
+      "width": 0,
+      "xOffset": 0
+     },
+     "format": {
+      "gen": {
+       "em": 16,
+       "threshold": 176,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
+      }
+     }
+    },
+    "glyphs": [
+     {
+      "cp": 32,
+      "xOffset": 0,
+      "yOffset": 0,
+      "xAdvance": 8,
+      "width": 0,
+      "height": 0,
+      "bpp": 1,
+      "data": ""
+     },
+     {
+      "cp": 37,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "YZKSlJSYfjkpKUlJhg=="
+     },
+     {
+      "cp": 45,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 1,
+      "bpp": 1,
+      "data": "/A=="
+     },
+     {
+      "cp": 46,
+      "xOffset": 1,
+      "yOffset": -3,
+      "xAdvance": 8,
+      "width": 2,
+      "height": 2,
+      "bpp": 1,
+      "data": "wMA="
+     },
+     {
+      "cp": 48,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8PDw8PDw8NmPA=="
+     },
+     {
+      "cp": 49,
+      "xOffset": 2,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 4,
+      "height": 13,
+      "bpp": 1,
+      "data": "8DAwMDAwMDAwMDAwMA=="
+     },
+     {
+      "cp": 50,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8MGDDhgwMDA/w=="
+     },
+     {
+      "cp": 51,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDwwMGPAYDw8NmPA=="
+     },
+     {
+      "cp": 52,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "AgYGCgoSEiIiQv8CAg=="
+     },
+     {
+      "cp": 53,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "/sDAwMD85sMDA8NmPA=="
+     },
+     {
+      "cp": 54,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8D85sPDw8NmPA=="
+     },
+     {
+      "cp": 55,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "/wMGBgwMDBgYGDAwMA=="
+     },
+     {
+      "cp": 56,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8NmPGbDw8NmPA=="
+     },
+     {
+      "cp": 57,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8PDw2c/A8NmPA=="
+     },
+     {
+      "cp": 67,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8DAwMDDw8NmPA=="
+     },
+     {
+      "cp": 72,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "w8PDw8PD/8PDw8PDww=="
+     },
+     {
+      "cp": 76,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "wMDAwMDAwMDAwMDA/w=="
+     },
+     {
+      "cp": 82,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "/MbDw8PG/MbGxsPDww=="
+     },
+     {
+      "cp": 83,
+      "xOffset": 0,
+      "yOffset": -13,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 13,
+      "bpp": 1,
+      "data": "PGbDw8BgPAYDw8NmPA=="
+     },
+     {
+      "cp": 84,
+      "xOffset": 0,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 12,
+      "bpp": 1,
+      "data": "/xgYGBgYGBgYGBgY"
+     },
+     {
+      "cp": 99,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "PGbDwMDAw2Y8"
+     },
+     {
+      "cp": 101,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "PGbDw//Aw2Y8"
+     },
+     {
+      "cp": 103,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 10,
+      "bpp": 1,
+      "data": "f8bGxnzAfsPDfg=="
+     },
+     {
+      "cp": 104,
+      "xOffset": 0,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 12,
+      "bpp": 1,
+      "data": "wMDA/ObDw8PDw8PD"
+     },
+     {
+      "cp": 105,
+      "xOffset": 3,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 2,
+      "height": 12,
+      "bpp": 1,
+      "data": "wMAAwMDAwMDAwMDA"
+     },
+     {
+      "cp": 109,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "9v/b29vb29vb"
+     },
+     {
+      "cp": 110,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "/ObDw8PDw8PD"
+     },
+     {
+      "cp": 111,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "PGbDw8PDw2Y8"
+     },
+     {
+      "cp": 112,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 10,
+      "bpp": 1,
+      "data": "/ObDw8PD5vzAwA=="
+     },
+     {
+      "cp": 114,
+      "xOffset": 1,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 9,
+      "bpp": 1,
+      "data": "/ODAwMDAwMDA"
+     },
+     {
+      "cp": 115,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "fsPDwH4Dw8N+"
+     },
+     {
+      "cp": 116,
+      "xOffset": 1,
+      "yOffset": -12,
+      "xAdvance": 8,
+      "width": 6,
+      "height": 12,
+      "bpp": 1,
+      "data": "ICAg/CAgICAgICAc"
+     },
+     {
+      "cp": 119,
+      "xOffset": 0,
+      "yOffset": -9,
+      "xAdvance": 8,
+      "width": 8,
+      "height": 9,
+      "bpp": 1,
+      "data": "29vb////ZmZm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "big",
+   "source": {
+    "kind": "google",
+    "name": "VT323",
+    "em": 48,
+    "threshold": 128,
+    "weight": 400,
+    "fallback": ""
+   },
+   "sets": [],
+   "chars": "",
+   "ranges": "",
+   "attribution": {
+    "typeface": "VT323",
+    "author": "Peter Hull",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: VT323"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "",
+    "styleName": "Regular",
+    "ascent": 27,
+    "descent": 0,
+    "lineHeight": 27,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
+     "fallback": {
+      "advance": 0,
+      "width": 0,
+      "xOffset": 0,
+      "drawBox": false
+     },
+     "format": {
+      "gen": {
+       "em": 48,
+       "threshold": 128,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
+      }
+     }
+    },
+    "glyphs": [
+     {
+      "cp": 45,
+      "xOffset": 4,
+      "yOffset": -15,
+      "xAdvance": 19,
+      "width": 11,
+      "height": 4,
+      "bpp": 1,
+      "data": "/+D/4P/g/+A="
+     },
+     {
+      "cp": 46,
+      "xOffset": 7,
+      "yOffset": -8,
+      "xAdvance": 19,
+      "width": 5,
+      "height": 8,
+      "bpp": 1,
+      "data": "+Pj4+Pj4+Pg="
+     },
+     {
+      "cp": 48,
+      "xOffset": 3,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 13,
+      "height": 27,
+      "bpp": 1,
+      "data": "D4APgA+AD4B4cHhweHB4cPh4+Hj4ePh4+Hj4ePh4+Hj4ePh4+Hj4eHhweHB4cA+AD4APgA+A"
+     },
+     {
+      "cp": 49,
+      "xOffset": 3,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 13,
+      "height": 27,
+      "bpp": 1,
+      "data": "D4APgA+AD4A/gH+Af4B/gA+AD4APgA+AD4APgA+AD4APgA+AD4APgA+AD4APgH/4//j/+P/4"
+     },
+     {
+      "cp": 50,
+      "xOffset": 2,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 15,
+      "height": 27,
+      "bpp": 1,
+      "data": "P/g/+D/4P/hwPvA+8D5wPgA+AD4APgA+APAA8ADwAPAHwAfAB8AfwB8AHwAfAH/+//7//n/+"
+     },
+     {
+      "cp": 51,
+      "xOffset": 2,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 15,
+      "height": 27,
+      "bpp": 1,
+      "data": "P/g/+D/4P/h4Pvg++D54PgA+AD4APgA+B/gH+Af4A/4APgA+AD54Pvg++D54Pj/4P/g/+D/4"
+     },
+     {
+      "cp": 52,
+      "xOffset": 1,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 17,
+      "height": 27,
+      "bpp": 1,
+      "data": "Af4AAf4AAf4AAf4ABz4ABz4ABz4ABz4AHj4AHj4AHj4AHD4AOD4AOD4AOD4AOD4Af/+A//+A//+Af/+AAD4AAD4AAD4AAD4AAD4AAD4AAD4A"
+     },
+     {
+      "cp": 53,
+      "xOffset": 2,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 16,
+      "height": 27,
+      "bpp": 1,
+      "data": "f/z//P/8f/z4APgA+AB4AHvw+/D78Hvw/jz+PP48fDwAHwAfAB9wPPA88DxwPD/wP/A/8D/w"
+     },
+     {
+      "cp": 54,
+      "xOffset": 2,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 15,
+      "height": 27,
+      "bpp": 1,
+      "data": "A/gH+Af4A/g8ADwAPAA8APgA+AD4APgA+/j/+P/4//78Pvw+/D58Pjw+PD48PgPwB/AH8APw"
+     },
+     {
+      "cp": 55,
+      "xOffset": 2,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 15,
+      "height": 27,
+      "bpp": 1,
+      "data": "f/7//v/+f/4APgA+AD4APgB4AHgAeAB4AfAB8AHwA/ADwAPAA8AHwA+AD4APgB4AHwAfAB4A"
+     },
+     {
+      "cp": 56,
+      "xOffset": 3,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 13,
+      "height": 27,
+      "bpp": 1,
+      "data": "P+A/4D/gP+D4ePh4+Hj4ePh4+Hj4ePh4P+A/4D/g//j4ePh4+Hj4ePh4+Hj4eD/gP+A/4D/g"
+     },
+     {
+      "cp": 57,
+      "xOffset": 2,
+      "yOffset": -27,
+      "xAdvance": 19,
+      "width": 15,
+      "height": 27,
+      "bpp": 1,
+      "data": "H8AfwB/AH8D4ePh8+Hz4ePh++H74fvh+P/4//j/+P/4APgA+AD4AfgB8AHwAeD/AP8A/wD/A"
+     }
+    ]
+   }
+  },
+  {
+   "id": "middle",
+   "source": {
+    "kind": "google",
+    "name": "VT323",
+    "em": 32,
+    "threshold": 128,
+    "weight": 400,
+    "fallback": ""
+   },
+   "sets": [],
+   "chars": "",
+   "ranges": "",
+   "attribution": {
+    "typeface": "VT323",
+    "author": "Peter Hull",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: VT323"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "",
+    "styleName": "Regular",
+    "ascent": 18,
+    "descent": 0,
+    "lineHeight": 18,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
+     "fallback": {
+      "advance": 0,
+      "width": 0,
+      "xOffset": 0,
+      "drawBox": false
+     },
+     "format": {
+      "gen": {
+       "em": 32,
+       "threshold": 128,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
+      }
+     }
+    },
+    "glyphs": [
+     {
+      "cp": 46,
+      "xOffset": 4,
+      "yOffset": -5,
+      "xAdvance": 13,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "8PDw8PA="
+     },
+     {
+      "cp": 48,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "PAA8AH8AYwBjAOOA44DjgOOA44DjgOOA44BjAGMAHAA8ADwA"
+     },
+     {
+      "cp": 49,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "HAAcAHwAfAB8ABwAHAAcABwAHAAcABwAHAAcABwA/wD/gP+A"
+     },
+     {
+      "cp": 50,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "fwB/AP+Aw4DDgAOAA4AHAA8ADwAcABwAPABwAHAA/4D/gP+A"
+     },
+     {
+      "cp": 51,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "fwB/AP+A44DjgAOAA4AfAB8AHwADgAOAA4DjgOOA/4B/AH8A"
+     },
+     {
+      "cp": 52,
+      "xOffset": 1,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 11,
+      "height": 18,
+      "bpp": 1,
+      "data": "D8APwB/AG8AbwDPAM8BzwGPAY8D/4P/g/+ADwAPAA8ADwAPA"
+     },
+     {
+      "cp": 53,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 10,
+      "height": 18,
+      "bpp": 1,
+      "data": "/4D/gP+A4ADgAP4A/gD/gPOA84ABwAHAAcDDgMOA/4B+AH4A"
+     },
+     {
+      "cp": 54,
+      "xOffset": 1,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 10,
+      "height": 18,
+      "bpp": 1,
+      "data": "D4APgD+AeAB4APAA8AD/gP+A/4D5wPnA+cB5wHnAD4APgA8A"
+     },
+     {
+      "cp": 55,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "/4D/gP+AA4ADgAcABwAHAA4ADgAeABwAHAA4ADgAeABwAHAA"
+     },
+     {
+      "cp": 56,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "fgB+AP+A44DjgOOA44B/AH4APgDjgOOA44DjgOOAfwB+AD4A"
+     },
+     {
+      "cp": 57,
+      "xOffset": 1,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 10,
+      "height": 18,
+      "bpp": 1,
+      "data": "PgA+AP+A84DzgPPA88B/wD/AP8ABwAHAAcADgAOAP4A+AD4A"
+     }
+    ]
+   }
+  }
+ ],
+ "images": [],
+ "files": [],
+ "screens": [
+  {
+   "id": "Main",
+   "background": 0,
+   "items": [
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "color": 65535,
+     "text": "Room",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "value",
+     "x": 72,
+     "y": 0,
+     "w": 56,
+     "color": 65535,
+     "align": "right",
+     "font": "body",
+     "size": 1,
+     "bg": 0,
+     "sample": "100%",
+     "chars": "0123456789%",
+     "id": "humidity"
+    },
+    {
+     "type": "line",
+     "x": 0,
+     "y": 16,
+     "x2": 127,
+     "y2": 16,
+     "color": 65535
+    },
+    {
+     "type": "value",
+     "x": 0,
+     "y": 25,
+     "w": 108,
+     "color": 65535,
+     "align": "right",
+     "font": "big",
+     "size": 1,
+     "bg": 0,
+     "sample": "-12.5",
+     "chars": "0123456789.-",
+     "id": "temp"
+    },
+    {
+     "type": "text",
+     "x": 127,
+     "y": 37,
+     "color": 65535,
+     "text": "C",
+     "align": "right",
+     "font": "body",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "Records",
+   "background": 0,
+   "items": [
+    {
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "color": 65535,
+     "text": "Since power-on",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "line",
+     "x": 0,
+     "y": 16,
+     "x2": 127,
+     "y2": 16,
+     "color": 65535
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 22,
+     "color": 65535,
+     "text": "Highest",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "value",
+     "x": 72,
+     "y": 22,
+     "w": 56,
+     "color": 65535,
+     "align": "right",
+     "font": "body",
+     "size": 1,
+     "bg": 0,
+     "sample": "-12.5",
+     "chars": "0123456789.-",
+     "id": "highest"
+    },
+    {
+     "type": "text",
+     "x": 0,
+     "y": 42,
+     "color": 65535,
+     "text": "Lowest",
+     "align": "left",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "value",
+     "x": 72,
+     "y": 42,
+     "w": 56,
+     "color": 65535,
+     "align": "right",
+     "font": "body",
+     "size": 1,
+     "bg": 0,
+     "sample": "-12.5",
+     "chars": "0123456789.-",
+     "id": "lowest"
+    }
+   ]
+  },
+  {
+   "id": "Alert",
+   "background": null,
+   "items": [
+    {
+     "type": "rect",
+     "x": 12,
+     "y": 6,
+     "w": 104,
+     "h": 52,
+     "r": 5,
+     "fill": true,
+     "color": 65535
+    },
+    {
+     "type": "text",
+     "x": 64,
+     "y": 9,
+     "color": 0,
+     "text": "Too hot",
+     "align": "center",
+     "font": "body",
+     "size": 1
+    },
+    {
+     "type": "value",
+     "x": 20,
+     "y": 31,
+     "w": 88,
+     "color": 0,
+     "align": "center",
+     "font": "middle",
+     "size": 1,
+     "bg": 65535,
+     "sample": "88.8",
+     "chars": "0123456789.",
+     "id": "over"
+    }
+   ]
+  }
+ ]
+}

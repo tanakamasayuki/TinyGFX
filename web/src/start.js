@@ -10,6 +10,7 @@ import { L, button, docLink, h, paint } from './ui.js';
 const SAMPLES = () => [
   ['ColorDisplay', L('カラーの画面', 'A colour screen'), L('温度と湿度、電池の残り、グラフの場所。いちばん参考になる例です。', 'Temperature, humidity, battery and room for a graph. The best one to learn from.')],
   ['MonoDisplay', L('小さな OLED の画面', 'A small OLED screen'), L('128×64 のモノクロに、大きな値と日本語の見出し。', 'A large value and Japanese labels on a 128×64 monochrome panel.')],
+  ['RoomScreens', L('何枚かの画面とダイアログ', 'Several screens and a dialog'), L('OLED に画面 2 枚と警告のダイアログ。画面ごとのクラスで書き出します。', 'Two screens on an OLED and a warning over them. Comes out as a class for each screen.')],
   ['MinimalDisplay', L('初期化とフォントだけ', 'Setup and a font only'), L('画面は作らず、スケッチから直接描くとき。いちばん小さな形です。', 'No screen: the sketch draws by itself. The smallest there is.')]];
 
 const loaded = new Map();  // name -> a promise of the example, compiled

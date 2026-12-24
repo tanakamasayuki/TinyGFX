@@ -563,7 +563,7 @@ try {
   await page.evaluate(() => { delete window.showSaveFilePicker; });
 
   // The examples give, in the browser, the same as in Node.
-  for (const n of ['MinimalDisplay', 'ColorDisplay', 'MonoDisplay']) {
+  for (const n of ['MinimalDisplay', 'ColorDisplay', 'MonoDisplay', 'RoomScreens']) {
     await tab('はじめに');
     await page.locator(`[data-k=sample-${n}]`).click();
     if (n === 'MinimalDisplay') await page.locator('[data-k=ask-drop]').click();  // a panel was chosen above

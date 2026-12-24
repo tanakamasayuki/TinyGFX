@@ -179,7 +179,7 @@ python3 tools/gen_text_font.py --check   # 最新か確かめるだけ
 `web/samples/` のプロジェクトから書き出した `tests/builder_color/`（`ColorDisplay.h`・`ColorBands.h`）と
 `tests/builder_mono/MonoDisplay.h` は、`web/src/` を変えたら作り直します。中身はページが出すスケッチそのままで、
 テストから include できるように拡張子だけを `.h` にしてあります。
-`examples/BuilderDisplay` は、書き出したスケッチを手で書き換えたものなので、作り直しません。
+`examples/BuilderDisplay` と `examples/BuilderScreens` は、書き出したスケッチを手で書き換えたものなので、作り直しません。
 
 ```sh
 cd tests/builder_gen
