@@ -186,7 +186,7 @@ try {
   assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('static const TinyGFXFontRef body') && !h.text.includes('namespace detail'));
 
   // A picture.
-  await tab('画像');
+  await tab('画像・ファイル');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '画像を選ぶ' }).click()]);
   const png = await page.evaluate(() => {
     const c = Object.assign(document.createElement('canvas'), { width: 40, height: 20 });
@@ -248,7 +248,7 @@ try {
   // The same photos on a monochrome panel: shades become dots.
   const choose = async (id) => { await tab('パネル'); await page.locator('[data-k=panel-change]').click(); await page.locator(`[data-k="panel-${id}"]`).click(); await settle(); };
   await choose('SH1106_128x64');
-  await tab('画像');
+  await tab('画像・ファイル');
   await page.locator('[data-k=m2-stats]').filter({ hasText: / B$/ }).waitFor();
   assert.equal(await page.locator('[data-k=m2-d]').inputValue(), '誤差拡散');
   const share = await page.locator('.strip canvas').nth(2).evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] > 128; return n / (d.length / 4); });
@@ -256,10 +256,31 @@ try {
   assert(!(await page.locator('#status').textContent()).includes('変換できませんでした'));
   await shot('mono-images');
   await choose('board:m5stack-core');
-  await tab('画像');
+  await tab('画像・ファイル');
   await page.locator('[data-k=m2-stats]').filter({ hasText: / B$/ }).waitFor();
   for (const n of ['photo', 'a']) await page.locator('.card').filter({ hasText: `images::${n}` }).getByRole('button', { name: '削除' }).click();
   await settle();
+
+  // Any other file: text as a string, the rest as bytes; an empty one is refused.
+  const others = [['page.html', '<p>"室温"</p>\n'], ['beep.wav', Buffer.from([0, 255, 1])], ['nothing.bin', ''], ['key.pem', '-----BEGIN PRIVATE KEY-----\n']].map(([name, data]) => { writeFileSync(join(out, name), data); return join(out, name); });
+  const [chosen] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-k=add-files]').click()]);
+  await chosen.setFiles(others);
+  await page.locator('[data-k=f2-stats]').waitFor();
+  assert((await page.locator('#status').textContent()).includes('nothing.bin（空のファイル）'));
+  assert.equal(await page.getByText('秘密鍵が入っています').count(), 1);
+  await shot('files');
+  let withFiles = (await header()).text;
+  assert(withFiles.includes('"<p>\\"室温\\"</p>\\n";') && withFiles.includes('static const uint8_t beep[] TINYGFX_FONT_PROGMEM = {\n  0x00, 0xFF, 0x01,\n}'), withFiles.slice(-1500));
+  await tab('画像・ファイル');
+  await page.locator('[data-k=f0-text]').uncheck();
+  await page.locator('[data-k=f0-id]').fill('index');
+  await page.keyboard.press('Tab');
+  await settle();
+  withFiles = (await header()).text;
+  assert(withFiles.includes('static const uint8_t index[]') && withFiles.includes('indexSize = 18;'), 'the file has not become bytes');
+  await tab('画像・ファイル');
+  for (let i = 0; i < 3; ++i) { await page.locator('[data-k=f0]').getByRole('button', { name: '削除' }).click(); await settle(); }
+  assert(!(await header()).text.includes('namespace files'));
 
   // A screen: add, drag, type, undo.
   await tab('画面');
@@ -454,7 +475,7 @@ try {
   await settle();
   assert((await header()).text.includes('// TinyGFXBuilder screens: {'));
   await page.locator('[data-k=embed]').uncheck();
-  await tab('画像');
+  await tab('画像・ファイル');
   await page.locator('[data-k=m0-id]').fill('logo');
   await page.keyboard.press('Tab');
   await settle();

@@ -58,15 +58,33 @@ Afterwards you can change all of it: typeface, size, weight, italic, ink and cha
 - For a font made from your own file, **check that the licence lets you pass it on.** The glyphs are in both the project
   file and the header. For Google Fonts, the licence is written into the header for you
 
-## 3. Images
+## 3. Images and files
 
-Choose PNG, JPEG and other pictures under **Images**. They are shrunk to fit the screen, so photos can be chosen as they are.
+Choose PNG, JPEG and other pictures under **Images, files**. They are shrunk to fit the screen, so photos can be chosen as they are.
 
 - Change the size with the width, or with buttons such as "Half". The shape stays
 - The format that comes out smallest for the picture is chosen for you. Pictures with few colours are small, photos are large
   (about 150 KB at most for 320×240)
 - Transparent parts are not drawn. For a monochrome panel you choose how the picture becomes black and white.
   Only the white parts are drawn there; where it is black, what is below stays
+
+### Other files
+
+A sound, a web page, settings, a certificate: what is not a picture goes in under "Other files" (4 MB each at most). Nothing is converted.
+
+```cpp
+MyDisplay::files::jingle        // const uint8_t[]
+MyDisplay::files::jingleSize    // in bytes
+
+server.send(200, "text/html", MyDisplay::files::page);   // a file used as a string (const char[])
+```
+
+- A text file (UTF-8) becomes a string that can be read in the header, too. A 0 follows it, which `pageSize` does not count.
+  Turn off "Use as a string" to have it as bytes
+- They are kept in flash, and only the files the sketch uses go into the program
+- On an AVR (Uno and the like) they cannot be read directly: use `pgm_read_byte(&MyDisplay::files::jingle[i])`. One array holds 32 KB at most there
+- **Put no passwords or private keys in.** They stay readable in the header and in the program
+- Sounds are not played and archives not unpacked: hand them to the library that does
 
 ## 4. Screens
 

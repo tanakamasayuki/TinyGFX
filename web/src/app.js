@@ -5,10 +5,11 @@ import { generate } from './generate.js';
 import { exampleSketch } from './sketch.js';
 import { check } from './check.js';
 import { Store } from './store.js';
+import { fileBytes } from './files.js';
 import { startView } from './start.js';
 import { panelView, resetPanel } from './panel.js';
 import { fontsView, resetFonts, typefaces } from './fonts.js';
-import { addImages, imagesView } from './images.js';
+import { addFiles, addImages, imagesView } from './images.js';
 import { buildFont, canBuild, tools } from './sources.js';
 import { aiView, editorView, resetChat, showItem } from './editor.js';
 import { LANGUAGES } from './lang.js';
@@ -181,7 +182,8 @@ const exportHeader = attempt(async (elsewhere) => { if (store.project.panel.unde
 // ---- the code --------------------------------------------------------------
 
 /** Long tables of numbers say nothing to a reader; fold them on the page only. */
-const folded = (text) => text.replace(/(= \{\n)((?: {2}(?:0x[0-9a-fA-F]+,? ?|\{ \d+, \d+, \d+ \},?)+\n){4,})/g, (_, a, b) => `${a}  … ${b.split('\n').length - 1} ${L('行', 'lines')}\n`);
+const folded = (text) => text.replace(/(= \{\n)((?: {2}(?:0x[0-9a-fA-F]+,? ?|\{ \d+, \d+, \d+ \},?)+\n){4,})/g, (_, a, b) => `${a}  … ${b.split('\n').length - 1} ${L('行', 'lines')}\n`)
+  .replace(/(TINYGFX_FONT_PROGMEM =\n)((?: {4}"[^\n]*"\n){12,})/g, (_, a, b) => `${a}    … ${b.split('\n').length - 1} ${L('行', 'lines')}\n`);
 
 function codeView() {
   const n = store.project.name;
@@ -229,7 +231,7 @@ function warnings(project = store.project, ctx = app.ctx) {
 // ---- the frame around the tabs ---------------------------------------------
 
 const TABS = { start: [() => L('はじめに', 'Start'), () => startView(app)], panel: [() => L('パネル', 'Panel'), () => panelView(app)],
-  fonts: [() => L('フォント', 'Fonts'), () => fontsView(app)], images: [() => L('画像', 'Images'), () => onPanel(() => imagesView(app))],
+  fonts: [() => L('フォント', 'Fonts'), () => fontsView(app)], images: [() => L('画像・ファイル', 'Images, files'), () => onPanel(() => imagesView(app))],
   screens: [() => L('画面', 'Screens'), () => onPanel(() => editorView(app))], ai: [() => L('AI に頼む', 'Ask an AI'), () => onPanel(() => aiView(app, typefaces(app)))], code: [() => L('コード', 'Code'), () => onPanel(codeView)] };
 /** What depends on the size of the panel, and on its colours, waits until it is chosen. */
 const onPanel = (view) => (!store.project.panel.undecided ? view() : h('div', { class: 'page' }, h('section', { class: 'card' },
@@ -256,6 +258,7 @@ function renderStatus() {
   const n = warnings().length;
   document.getElementById('status').replaceChildren(
     L('フォント {0} B・画像 {1} B', 'Fonts {0} B · Images {1} B', sum(app.ctx.fonts).toLocaleString(), sum(app.ctx.images).toLocaleString()),
+    store.project.files.length ? `・${L('ファイル {0} B', 'Files {0} B', store.project.files.reduce((a, f) => a + fileBytes(f), 0).toLocaleString())}` : '',
     n ? h('span', { class: 'warn' }, `　⚠ ${L('{0} 件（「コード」に表示）', '{0} (see Code)', n)}`) : '', message ? `　${message}` : '');
 }
 
@@ -317,10 +320,14 @@ addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', attempt(async (e) => {
   e.preventDefault();
   const files = [...(e.dataTransfer?.files ?? [])];
-  const f = files.find((x) => x.name.endsWith('.json'));
+  const f = files.find((x) => x.name.endsWith(FILE_SUFFIX));
   if (f) { if (await mayLeave()) { open(normalize(JSON.parse(await f.text()))); go('screens'); } return; }
-  const pictures = files.filter((x) => x.type.startsWith('image/'));
-  if (pictures.length) { go('images'); if (!store.project.panel.undecided) await addImages(app, pictures); }
+  if (!files.length) return;
+  go('images');
+  if (store.project.panel.undecided) return;
+  const isPicture = (x) => x.type.startsWith('image/');
+  if (files.some(isPicture)) await addImages(app, files.filter(isPicture));
+  if (!files.every(isPicture)) await addFiles(app, files.filter((x) => !isPicture(x)));
 }));
 
 setLang(lang);

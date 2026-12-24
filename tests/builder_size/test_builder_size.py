@@ -33,8 +33,8 @@ def test_reference_header_builds(fqbn, sketch):
 
 
 @pytest.mark.parametrize("fqbn,name", [
-    (V003, "base"), (V003, "every"), (V003, "tuned"), (V003, "oled"), (V003, "several"), (V003, "pages"),
-    (UNO, "every"), (UNO, "spioled"), (UNO, "tuned"), (UNO, "several"), (UNO, "pages"),
+    (V003, "base"), (V003, "every"), (V003, "tuned"), (V003, "oled"), (V003, "several"), (V003, "pages"), (V003, "files"),
+    (UNO, "every"), (UNO, "spioled"), (UNO, "tuned"), (UNO, "several"), (UNO, "pages"), (UNO, "files"),
     (M5, "several"), (M5, "esp32spi"), (M5, "esp32i2c"),
 ])
 def test_generated_sketch_builds(fqbn, name, tmp_path):

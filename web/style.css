@@ -98,3 +98,4 @@ details.plain ul { margin: 0; padding-left: 1.4em; }
 @keyframes spin { to { transform: rotate(1turn); } } @keyframes appear { from { opacity: 0; } }
 #busy { position: fixed; z-index: 5; top: 64px; left: 50%; translate: -50% 0; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 24px); padding: 9px 18px; border-radius: 99px; border: 1px solid var(--accent); background: var(--card); font-weight: 600; box-shadow: 0 4px 18px #0005; pointer-events: none; animation: appear .15s .15s backwards; }
 .strip.busy { position: relative; min-height: 64px; } .strip.busy canvas { opacity: .45; } .strip.busy .spin { position: absolute; left: 20px; top: 17px; width: 30px; height: 30px; border-width: 4px; }
+.file { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; } pre.peek { max-height: 7.5em; white-space: pre-wrap; overflow-wrap: anywhere; }

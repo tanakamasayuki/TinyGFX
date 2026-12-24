@@ -2,6 +2,7 @@
 import { makeName, surfaceOf } from './model.js';
 import { unpackPixels } from './pixels.js';
 import { Surface } from './raster.js';
+import { LARGEST_FILE, bytesOf, fileBytes, fileName, isSecret, packBytes, textIn } from './files.js';
 import { hasOriginal, keepOriginal, originalOf, readImage, resized } from './sources.js';
 import { L, button, checkField, guide, h, numField, paint, pickFile, pickFiles, selectField, textField } from './ui.js';
 
@@ -107,14 +108,66 @@ function imageCard(app, m, i) {
     !o && h('p', { class: 'dim', style: 'margin:0' }, L('大きさを変えるには、元の画像が要ります。', 'Changing the size needs the original picture.'), ' ', button(L('画像を選び直す', 'Choose the picture again'), again)));
 }
 
+/** Add files of any other kind, as they are. */
+export async function addFiles(app, files) {
+  const added = [];
+  const bad = [];
+  for (const [i, file] of files.entries()) {
+    await app.busy(L('ファイルを読み込んでいます… {0} / {1}', 'Reading files… {0} / {1}', i + 1, files.length));
+    try {
+      if (file.size > LARGEST_FILE) { bad.push(L('{0}（4 MB まで）', '{0} (4 MB at most)', file.name)); continue; }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!bytes.length) { bad.push(L('{0}（空のファイル）', '{0} (empty)', file.name)); continue; }
+      const o = { id: fileName(file.name.replace(/\.[^.]*$/, ''), [...app.project.files, ...added]), name: file.name.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120), size: bytes.length, data: packBytes(bytes) };
+      if (textIn(bytes) !== null) o.text = true;
+      added.push(o);
+    } catch (e) { console.warn(e); bad.push(file.name); }
+  }
+  app.busy('');
+  app.tell(bad.length ? L('入れられませんでした: {0}', 'Not added: {0}', bad.join(', ')) : '');
+  if (added.length) app.edit((p) => { p.files.push(...added); });
+}
+
+function fileCard(app, f, i) {
+  const { name } = app.project;
+  const bytes = bytesOf(f.data);
+  const text = textIn(bytes);
+  const change = (patch) => app.edit((p) => { Object.assign(p.files[i], patch); });
+  return h('div', { class: 'file', 'data-k': `f${i}` },
+    h('div', { class: 'row' }, h('h3', {}, `files::${f.id}`), h('span', { class: 'dim' }, f.name), h('span', { class: 'grow' }),
+      h('strong', { 'data-k': `f${i}-stats` }, `${fileBytes(f).toLocaleString()} B`),
+      button(L('削除', 'Delete'), () => app.edit((p) => { p.files.splice(i, 1); }))),
+    h('pre', { class: 'peek' }, text === null ? Array.from(bytes.subarray(0, 32), (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') + (bytes.length > 32 ? ' …' : '') : text.slice(0, 240) + (text.length > 240 ? '…' : '')),
+    isSecret(bytes) && h('p', { class: 'warn', style: 'margin:8px 0 0' }, L('秘密鍵が入っています。ヘッダにもプログラムにもそのまま残るので、人に渡したり公開したりしないでください。', 'This holds a private key. It stays readable in the header and in the program: do not pass them on or publish them.')),
+    bytes.length > 30000 && h('p', { class: 'warn', style: 'margin:8px 0 0' }, L('大きなファイルです。ESP32 などなら入りますが、メモリの少ないマイコンには入りません。', 'This is a large file. It fits an ESP32 and the like, but not a microcontroller with little memory.')),
+    h('div', { class: 'fields', style: 'margin-top:8px' },
+      textField(L('名前（コードでの名前）', 'Name (in the code)'), `f${i}-id`, f.id, (v) => change({ id: fileName(v, app.project.files.filter((x, k) => k !== i)) })),
+      text !== null && checkField(L('文字列として使う（末尾に 0 を付ける）', 'Use as a string (a 0 is put at the end)'), `f${i}-text`, !!f.text, (v) => change({ text: v || undefined })),
+      button(L('ファイルを差し替える', 'Replace the file'), app.attempt(async () => {
+        const file = await pickFile('');
+        if (!file) return;
+        if (!file.size || file.size > LARGEST_FILE) { app.say(L('入れられませんでした: {0}', 'Not added: {0}', file.name)); return; }
+        const now = new Uint8Array(await file.arrayBuffer());
+        change({ name: file.name.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120), size: now.length, data: packBytes(now), text: (f.text && textIn(now) !== null) || undefined });
+      }))),
+    h('p', { class: 'mono', style: 'margin:8px 0 0' }, `${name}::files::${f.id}, ${name}::files::${f.id}Size`));
+}
+
+const filesCard = (app) => h('section', { class: 'card' }, h('h2', {}, L('ほかのファイル', 'Other files')),
+  h('p', { class: 'dim' }, L('効果音、Web ページ、設定、証明書など、どんなファイルでもそのまま入ります。スケッチからは、配列と大きさ（バイト数）で使います。中身は変換しません。', 'A sound, a web page, settings, a certificate: any file goes in as it is. The sketch uses it as an array and its size in bytes. Nothing is converted.')),
+  h('p', { class: 'dim' }, L('パスワードや秘密鍵は入れないでください。ヘッダを見た人が読めます。', 'Put no passwords or private keys in: whoever has the header can read them.')),
+  button(L('ファイルを選ぶ', 'Choose files'), app.attempt(async () => addFiles(app, await pickFiles(''))), { 'data-k': 'add-files' }),
+  app.project.files.map((f, i) => fileCard(app, f, i)));
+
 export const imagesView = (app) => h('div', { class: 'page' },
   guide('images', L('使い方', 'How to'), L('アイコンや写真をヘッダに入れます。要らなければ飛ばせます。', 'Puts icons and photos in the header. Skip it if you need none.'), [
     L('画像を選ぶと、画面に収まる大きさに縮めて入ります。大きな写真でもそのまま選べます。', 'Choose pictures: they are shrunk to fit the screen. Large photos are fine as they are.'),
     L('使う大きさにします。小さいほど、プログラムも小さくなります。', 'Set the size you need. The smaller, the less memory the program takes.'),
-    L('「画面」で「＋ 画像」を押して置きます。スケッチから直接描くこともできます。', 'Place it under "Screens" with "＋ Image", or draw it from the sketch.')]),
+    L('「画面」で「＋ 画像」を押して置きます。スケッチから直接描くこともできます。', 'Place it under "Screens" with "＋ Image", or draw it from the sketch.'),
+    L('音や Web ページなど、画像でないファイルは、下の「ほかのファイル」から入れます。', 'What is not a picture, such as a sound or a web page, goes in under "Other files" below.')]),
   h('section', { class: 'card' }, h('h2', {}, L('画像を追加', 'Add a picture')),
     h('p', { class: 'dim' }, L('PNG、JPEG、WebP、SVG など。透明な所は描かれません。いくつかまとめて選んでも、このページに落としてもかまいません。', 'PNG, JPEG, WebP, SVG and so on. Transparent parts are not drawn. Pick several at once, or drop them on this page.')),
     button(L('画像を選ぶ', 'Choose pictures'), app.attempt(async () => addImages(app, await pickFiles('image/*'))), { class: 'primary' })),
   app.project.images.map((m, i) => imageCard(app, m, i)),
   reading.map((name) => h('section', { class: 'card', 'data-k': 'reading' }, h('div', { class: 'row' }, h('span', { class: 'spin' }), h('strong', {}, name), h('span', { class: 'dim' }, L('読み込んでいます…', 'Reading…'))))),
-  app.next('screens'));
+  filesCard(app), app.next('screens'));

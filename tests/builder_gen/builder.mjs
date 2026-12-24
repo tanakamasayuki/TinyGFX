@@ -13,8 +13,8 @@ import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
-const [model, { compile }, { generate, cString }, { exampleSketch }, raster, { packPixels }, { check }, ai, { encodePictures }] = await Promise.all(
-  ['model.js', 'compile.js', 'generate.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js'].map((f) => import(new URL(f, SRC))));
+const [model, { compile }, { generate, cString }, { exampleSketch }, raster, { packPixels }, { check }, ai, { encodePictures }, files] = await Promise.all(
+  ['model.js', 'compile.js', 'generate.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js', 'files.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, encode: (job) => encodePictures(imageTool, job) };
 const RULES = readFileSync(new URL('web/AI_SCREENS.md', ROOT), 'utf8');
 
@@ -168,7 +168,12 @@ const several = (project) => {
     { id: 'Setup', background: 0, items: [{ type: 'rect', id: 'start', own: true, box: true, x: 1, y: 1, w: 9, h: 9, r: 0, fill: true, color: 0xffff }, { type: 'area', id: 'graph', x: 20, y: 1, w: 9, h: 9 }] },
     { id: 'Alert', background: null, items: [value('shown', '-12.5', 0), value('v', '100%', 9), value('all', '0.05 V', 18), value('lcd', '-40', 27)] }] };
 };
+const fileOf = (id, content, o = {}) => { const bytes = Uint8Array.from(Buffer.from(content)); return { id, name: `${id}.x`, size: bytes.length, data: files.packBytes(bytes), ...o }; };
+/** Every byte there is, and a text with all that a C string stumbles over. */
+const RAW = Uint8Array.from({ length: 515 }, (_, i) => i & 255);
+const TEXT = `\ufeff<p class="a">室温 25℃ 😀</p>\r\n\t\\0 ??/ ???) \u007f\u202e1\n\n${'長い行 '.repeat(90)}\n%d "\\`;
 const VARIANTS = {
+  files: async () => ({ ...model.newProject(), files: [fileOf('raw', RAW), fileOf('page', TEXT, { text: true })] }),
   several: async () => several(committed('ColorDisplay')),
   pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bufferPages: 1 } }; },
   base: async () => model.newProject(),
@@ -252,7 +257,7 @@ async function unit() {
 
   // What is not used is not written.
   const bare = await header(model.newProject());
-  assert(!/FontCell|Image\.h|namespace detail|struct Area|namespace fonts/.test(bare));
+  assert(!/FontCell|Image\.h|namespace detail|struct Area|namespace fonts|namespace files/.test(bare));
   const color = model.normalize(sample('ColorDisplay'));
   const free = { ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } };
   assert(!/begin\(\)|TinyGFXBus|panels\//.test(await header(free)), 'fonts and screens stand alone');
@@ -264,6 +269,18 @@ async function unit() {
     'invertDisplay(false)', 'lcd.fillScreen', 'digitalWrite(9, LOW)'];
   const at = order.map((x) => (generate(tuned, { fonts: new Map(), images: new Map() })).indexOf(x));
   assert(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `${order[at.findIndex((x, i) => x < 0 || (i && x < at[i - 1]))]} is out of place`);
+
+  // Files: as they were, under names that do not meet, and text only where it is text.
+  const given = model.normalize({ ...model.newProject(), files: [fileOf('a', RAW, { text: true }), fileOf('aSize', 'x', { name: 'x??/\\' }), fileOf('a', TEXT, { text: true }), fileOf('1 "', 'y'), { id: 'none', data: '' }] });
+  assert.deepEqual(given.files.map((f) => [f.id, f.size, !!f.text]), [['a', 515, false], ['aSize2', 1, false], ['a2', Buffer.byteLength(TEXT), true], ['file', 1, false]].map((x, i) => (i === 3 ? [given.files[3].id, ...x.slice(1)] : x)));
+  assert.equal(new Set(given.files.flatMap((f) => [f.id, `${f.id}Size`])).size, 8);
+  assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(given))), given);
+  assert.deepEqual(model.cloneProject(given), given);
+  const held = await header(given);
+  assert.deepEqual([.../ a\[\] TINYGFX_FONT_PROGMEM = \{\n([^}]+)\}/.exec(held)[1].matchAll(/0x(..)/g)].map((m) => parseInt(m[1], 16)), [...RAW]);
+  assert(held.includes('static const char a2[]') && !/\?\?\/|\\$/m.test(held) && !held.includes('\u202e'), held);
+  assert(files.isSecret(Buffer.from('-----BEGIN RSA PRIVATE KEY-----')) && !files.isSecret(Buffer.from('-----BEGIN CERTIFICATE-----')));
+  assert(exampleSketch(given, await compile(given, deps)).includes('MyDisplay::files::a2, MyDisplay::files::a2Size'));
 
   // The page is told about what will go wrong.
   const p = model.normalize(sample('ColorDisplay'));

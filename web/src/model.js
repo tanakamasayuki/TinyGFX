@@ -3,6 +3,7 @@
 // A project file is JSON and complete in itself: glyphs and pictures are inside
 // it, so the same header comes out with no network and no original files.
 // docs/builder/CONCEPT.ja.md is the policy behind the shape.
+import { bytesOf, fileName, textIn } from './files.js';
 import { PANELS } from './panels.js';
 
 export const FORMAT = 'tinygfx-builder';
@@ -66,7 +67,7 @@ export function panelDefaults(id) {
 /** Its panel is a stand-in, and says so (`undecided`), until the user has chosen one. */
 export function newProject() {
   return { format: FORMAT, version: VERSION, name: 'MyDisplay', panel: { ...panelDefaults('ST7789_240x240'), undecided: true },
-    fonts: [], images: [], screens: [] };
+    fonts: [], images: [], files: [], screens: [] };
 }
 
 /** The size as drawn on (rotation applied), and whether it is monochrome. */
@@ -103,7 +104,7 @@ const CPP = new Set(('alignas alignof and and_eq asm auto bitand bitor bool brea
   + 'abs min max round radians degrees constrain bit lowByte highByte sq F PI HALF_PI TWO_PI HIGH LOW INPUT OUTPUT DEC HEX '
   + 'OCT BIN LSBFIRST MSBFIRST NULL SPI Wire Serial setup loop main TinyGFX std arduino byte word boolean').split(' '));
 /** Names the header itself uses inside the namespace. */
-const TAKEN = new Set(['fonts', 'images', 'detail', 'bus', 'panel', 'lcd', 'begin', 'buffer', 'Area']);
+const TAKEN = new Set(['fonts', 'images', 'files', 'detail', 'bus', 'panel', 'lcd', 'begin', 'buffer', 'Area']);
 
 export const isName = (s) => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(s)
   && !s.includes('__') && !CPP.has(s) && !/^[ABD]\d+$/.test(s);
@@ -301,7 +302,7 @@ export function normalize(raw) {
   if (!raw || raw.format !== FORMAT) throw new Error('not a TinyGFXBuilder project');
   if (!(raw.version >= 1 && raw.version <= VERSION)) throw new Error(`project version ${Number(raw.version)} is newer than this tool`);
   const project = { format: FORMAT, version: VERSION, name: makeName(raw.name, 'MyDisplay'),
-    panel: normalizePanel(raw.panel), fonts: [], images: [], screens: [] };
+    panel: normalizePanel(raw.panel), fonts: [], images: [], files: [], screens: [] };
   if (raw.embed === false) project.embed = false;  // the screens as a comment in the header: unless turned off
   for (const f of raw.fonts ?? []) project.fonts.push(normalizeFont(f, project));
   for (const m of raw.images ?? []) {
@@ -309,6 +310,14 @@ export function normalize(raw) {
     project.images.push({ id, name: oneLine(m.name, 120), width: int(m.width, 1, 1, 2048), height: int(m.height, 1, 1, 2048),
       dither: oneOf(m.dither, ['none', 'floyd-steinberg', 'bayer4'], 'none'), threshold: int(m.threshold, 128, 1, 255),
       invert: !!m.invert, data: str(m.data, 64e6) });
+  }
+  for (const f of raw.files ?? []) {
+    const data = str(f.data, 64e6);
+    const bytes = bytesOf(data);
+    if (!bytes.length) continue;
+    const o = { id: fileName(f.id, project.files), name: oneLine(f.name, 120), size: bytes.length, data };
+    if (f.text === true && textIn(bytes) !== null) o.text = true;
+    project.files.push(o);
   }
   for (const s of raw.screens ?? []) project.screens.push(normalizeScreen(s, project));
   return project;
@@ -325,6 +334,6 @@ export const shownOnly = (p) => ({ ...p, screens: p.screens.map((s) => ({ ...s, 
 
 /** A deep copy that shares the glyph data, which nothing changes in place. */
 export function cloneProject(p) {
-  return { ...structuredClone({ ...p, fonts: [], images: [] }), images: p.images.map((m) => ({ ...m })),
+  return { ...structuredClone({ ...p, fonts: [], images: [], files: [] }), images: p.images.map((m) => ({ ...m })), files: p.files.map((f) => ({ ...f })),
     fonts: p.fonts.map(({ data, ...f }) => ({ ...structuredClone(f), data })) };
 }

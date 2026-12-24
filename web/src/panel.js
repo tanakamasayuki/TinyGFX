@@ -84,7 +84,7 @@ export function panelView(app) {
   const { project } = app;
   const p = project.panel;
   const e = entryOf(p.id);
-  const set = (patch) => app.edit((q) => { Object.assign(q.panel, patch); q.panel = normalize({ ...q, fonts: [], images: [], screens: [] }).panel; });
+  const set = (patch) => app.edit((q) => { Object.assign(q.panel, patch); q.panel = normalize({ ...q, fonts: [], images: [], files: [], screens: [] }).panel; });
   const setBus = (patch) => set({ bus: { ...p.bus, ...patch } });
   const board = boardOf(p);
   const pin = (label, k, o = {}) => numField(label, `bus-${k}`, p.bus[k], (v) => setBus({ [k]: v }), { min: -1, max: 255, ...o });

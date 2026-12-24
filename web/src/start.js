@@ -56,7 +56,7 @@ export function startView(app) {
       h('ol', { class: 'steps' },
         step('1', 'panel', L('パネル', 'Panel'), L('持っているパネルかボードを選び、つないだピンを入れます。', 'Choose your panel or board, and enter the pins it is on.'), panelName(p.panel), { main: undecided }),
         step('2', 'fonts', L('フォント', 'Fonts'), L('書体、大きさ、使う文字を選びます。使う文字だけが入るので小さくなります。', 'Choose the typeface, the size and the characters. Only what is used goes in, which keeps it small.'), count(p.fonts), { main: !undecided && !p.fonts.length }),
-        step('3', 'images', L('画像', 'Images'), L('アイコンや写真を入れます。', 'Add icons and photos.'), count(p.images), { optional: true }),
+        step('3', 'images', L('画像・ファイル', 'Images, files'), L('アイコンや写真を入れます。音や Web ページなど、ほかのファイルも入ります。', 'Add icons and photos - and any other file, such as a sound or a web page.'), count([...p.images, ...p.files]), { optional: true }),
         step('4', 'screens', L('画面', 'Screens'), L('文字や図形をパネルの上に並べます。並べずに、スケッチから直接描いてもかまいません。', 'Arrange text and shapes on the panel. Or leave it, and draw from the sketch.'), count(p.screens), { optional: true, main: !undecided && p.fonts.length > 0 && !p.screens.length }),
         step('★', 'ai', L('AI に頼む', 'Ask an AI'), L('並べるのを、ChatGPT や Claude などに任せられます。言葉で頼んで、返事を貼るだけです。', 'Let ChatGPT, Claude or another do the arranging: ask in words, and paste the reply.'), null, { optional: true }),
         step('5', 'code', L('コード', 'Code'), L('ヘッダを保存して、例のスケッチを書き込みます。', 'Save the header, and upload the example sketch.'), `${p.name}.h`, { main: !undecided && p.screens.length > 0 }))),

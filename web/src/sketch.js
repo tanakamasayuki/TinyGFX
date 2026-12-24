@@ -2,7 +2,7 @@
 // functions for each screen - all of it, and only what has changed - with
 // numbers made into text the way that works on the smallest boards, too.
 import { shownOnly, surfaceOf } from './model.js';
-import { cString } from './generate.js';
+import { cString, inComment } from './generate.js';
 
 const bytes = (s) => new TextEncoder().encode(s).length;
 const literal = (s) => s.replace(/%/g, '%%');
@@ -69,6 +69,9 @@ export function exampleSketch(whole, ctx) {
     s += '//\n// The values are stand-ins, such as random numbers: put your clock and your sensors in\n// their place. They are whole numbers because printf() on small boards knows no others.\n';
   }
   s += `#include "${n}.h"\n`;
+  if (project.files.length) {
+    s += `\n// The files in the header, for whatever takes them:\n${project.files.map((f) => `//   ${n}::files::${f.id}, ${n}::files::${f.id}Size${f.name ? `  // ${inComment(f.name)}` : ''}\n`).join('')}${own ? '\n' : ''}`;
+  }
   if (own) s += `using ${n}::lcd;\n`;
   else s += '\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   TinyGFX lcd(panel);\n';
 
