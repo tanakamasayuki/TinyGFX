@@ -2,6 +2,7 @@
 // network; what it brings back is stored in the project.
 import * as fontTool from 'lgfx-font-tool';
 import * as imageTool from 'gfx-image-tool';
+import { encodePictures } from './encode.js';
 import { packPixels } from './pixels.js';
 
 /**
@@ -9,7 +10,7 @@ import { packPixels } from './pixels.js';
  * They are not saved: the project keeps only the glyphs and the pixels in use.
  */
 const files = new Map();  // sha256 -> bytes
-const originals = new Map();  // image id -> GfxImage
+const originals = new Map();  // image id -> { image, width, height }
 const google = new Map();  // family/weight -> what is loaded so far
 
 export async function addFontFile(file) {
@@ -100,29 +101,73 @@ export async function previewFont(f, codes) {
   return { lineHeight: font.lineHeight, ascent: font.ascent, glyph: (c) => font.glyphs.get(c) };
 }
 
+// ---- pictures --------------------------------------------------------------
+
+const LARGEST = 1024;  // pixels across or down: more than any panel has
+const drawn = (source, width, height, smooth) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const c = canvas.getContext('2d');
+  c.imageSmoothingEnabled = smooth;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(source, 0, 0, width, height);
+  return canvas;
+};
+
+/**
+ * Open a picture file: { image, width, height }. A photo is spread out once,
+ * away from this thread, and only a small copy of it stays.
+ */
 export async function readImage(blob) {
-  const bitmap = await createImageBitmap(blob);
-  try {
-    if (bitmap.width * bitmap.height > 32e6) throw new Error('the picture is too large');
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const c = canvas.getContext('2d', { willReadFrequently: true });
-    c.drawImage(bitmap, 0, 0);
-    return imageTool.createImage(bitmap.width, bitmap.height, c.getImageData(0, 0, bitmap.width, bitmap.height).data);
-  } finally {
-    bitmap.close();
+  let source;
+  try { source = await createImageBitmap(blob); } catch {
+    source = new Image();  // a drawing (SVG); it may come without a size of its own
+    source.src = URL.createObjectURL(blob);
+    try { await source.decode(); } finally { URL.revokeObjectURL(source.src); }
   }
+  const [w, h] = [source.naturalWidth ?? source.width, source.naturalHeight ?? source.height].map((n) => n || 256);
+  const k = Math.min(1, LARGEST / Math.max(w, h));
+  const [width, height] = [w, h].map((n) => Math.max(1, Math.round(n * k)));
+  const image = drawn(source, width, height, k < 1);
+  source.close?.();
+  return { image, width, height };
 }
-export const keepOriginal = (id, image) => originals.set(id, image);
+export const keepOriginal = (id, picture) => originals.set(id, picture);
 export const originalOf = (id) => originals.get(id);
 export const hasOriginal = (id) => originals.has(id);
 
 /** The original at another size, ready to store. */
 export async function resized(id, width, height) {
-  const o = originals.get(id);
-  const image = width === o.width && height === o.height ? o : imageTool.resizeImage(o, width, height, 'bilinear');
-  return { width, height, data: await packPixels(image.pixels) };
+  const { image, width: w, height: h } = originals.get(id);
+  const canvas = width === w && height === h ? image : drawn(image, width, height, true);
+  return { width, height, data: await packPixels(canvas.getContext('2d').getImageData(0, 0, width, height).data) };
 }
 
-export const tools = { fontTool, imageTool };
+let worker = null;
+let asked = 0;
+const waiting = new Map();  // number -> { ok, no }
+/** encodePictures() in a worker, or on the page where there can be none. */
+async function encode(job) {
+  if (worker === null) {
+    try {
+      worker = new Worker(new URL('./encode-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data: { id, made, error } }) => {
+        const w = waiting.get(id);
+        waiting.delete(id);
+        if (error === undefined) w.ok(made); else w.no(new Error(error));
+      };
+      worker.onerror = (e) => {
+        console.warn('no worker for the pictures', e.message);
+        worker = false;
+        for (const w of waiting.values()) w.ok(encodePictures(imageTool, w.job));
+        waiting.clear();
+      };
+    } catch { worker = false; }
+  }
+  if (!worker) return encodePictures(imageTool, job);
+  return new Promise((ok, no) => {
+    waiting.set(++asked, { ok, no, job });
+    worker.postMessage({ id: asked, library: import.meta.resolve('gfx-image-tool'), job });
+  });
+}
+
+export const tools = { fontTool, encode };

@@ -5,7 +5,7 @@
 // no network. SLOW=6 makes the browser that many times slower, as on a busy CI machine.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -14,7 +14,7 @@ const [chrome, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const SITE = fileURLToPath(new URL('../../web/', import.meta.url));
 const MODULES = fileURLToPath(new URL('node_modules/', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/markdown' };
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/\/$/, '/index.html');
   try {
@@ -78,15 +78,41 @@ const committed = (n) => readFileSync(new URL(`../common_libs/tgfx_builder/src/$
 
 try {
   await page.goto(url);
-  await page.getByRole('tab', { name: 'パネル' }).waitFor();
+  await page.getByRole('tab', { name: 'はじめに', selected: true }).waitFor();
+  await page.locator('.sample-card canvas').nth(2).waitFor();
+  await shot('start');
+  await page.locator('[data-k=go-panel]').click();
+  await page.locator('[data-k=panel-query]').waitFor();
   await shot('panel');
+
+  // The list of panels: narrowed down by words and by kind; the help stays closed once closed.
+  const cards = page.locator('button.panel');
+  const all = await cards.count();
+  await page.locator('[data-k=panel-query]').pressSequentially('oled 1.3');
+  await settle();
+  assert.deepEqual(await cards.evaluateAll((l) => l.map((x) => x.dataset.k)), ['panel-SH1106_128x64']);
+  await page.locator('[data-k=panel-query]').fill('');
+  await page.locator('[data-k=kind-board]').click();
+  await settle();
+  assert.equal(await cards.count(), 1);
+  await page.locator('[data-k=kind-all]').click();
+  await settle();
+  assert.equal(await cards.count(), all);
+  await page.locator('[data-k=guide-panel] > summary').click();
+  await page.locator('[data-k=kind-all]').click();
+  await settle();
+  assert.equal(await page.locator('[data-k=guide-panel]').evaluate((e) => e.open), false);
 
   // The panel alone, then with a font: no screen is ever needed.
   let h = await header();
   assert.equal(h.name, 'MyDisplay.h');
   assert(h.text.includes('static inline bool begin()') && !h.text.includes('FontCell'));
-  await page.locator('[data-k=panel]').selectOption({ label: 'M5Stack Core / BASIC' });
-  await settle();
+  await page.locator('[data-k="panel-SSD1306_128x64"]').click();
+  await page.locator('.wires').getByText('ボードの SDA').waitFor();
+  await shot('wiring');
+  await page.locator('[data-k=panel-change]').click();
+  await page.locator('[data-k="panel-board:m5stack-core"]').click();
+  await page.locator('[data-k=panel-name]').filter({ hasText: 'M5Stack Core / BASIC' }).waitFor();
   await tab('フォント');
   const stats = (text) => page.locator('[data-k=font-stats]').filter({ hasText: text }).waitFor();
   await page.locator('.face').filter({ hasText: 'Silkscreen' }).first().waitFor();
@@ -154,6 +180,44 @@ try {
   });
   await chooser.setFiles({ name: 'my logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await page.getByText('images::my_logo').waitFor();
+
+  // Photos: shrunk to the panel, without holding up the page. Something that is no picture does not stop the rest.
+  const photo = await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 4000, height: 3000 });
+    const g = c.getContext('2d');
+    for (let i = 0, s = 1; i < 3000; ++i) {
+      const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+      g.fillStyle = `hsl(${r() * 360} 60% ${r() * 90}%)`;
+      g.fillRect(r() * 4000, r() * 3000, r() * 500, r() * 500);
+    }
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  });
+  const files = [['a.jpg', photo], ['bad.png', btoa('no picture')], ['b.jpg', photo]].map(([name, data]) => {
+    writeFileSync(join(out, name), Buffer.from(data, 'base64'));
+    return join(out, name);
+  });
+  const [photos] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '画像を選ぶ' }).click()]);
+  await page.evaluate(() => {
+    window.stuck = 0;
+    let last = performance.now();
+    window.watch = setInterval(() => { const n = performance.now(); window.stuck = Math.max(window.stuck, n - last); last = n; }, 10);
+  });
+  await photos.setFiles(files);
+  await page.locator('[data-k=m2-stats]').filter({ hasText: '320×240・' }).waitFor({ timeout: 60000 });
+  const stuck = await page.evaluate(() => { clearInterval(window.watch); return Math.round(window.stuck); });
+  console.log(`two 12-megapixel photos: the page stood still for ${stuck} ms at most`);
+  assert(stuck < 1500 * Number(process.env.SLOW ?? 1), `the page stood still for ${stuck} ms`);
+  assert((await page.locator('#status').textContent()).includes('bad.png'));
+  await shot('images');
+  // Another name needs no conversion; half the size is half the size.
+  await page.locator('[data-k=m2-id]').fill('photo');
+  await page.keyboard.press('Tab');
+  await settle();
+  assert((await header()).text.includes('myDisplay_photo'));
+  await page.locator('.card').filter({ hasText: 'images::photo' }).getByRole('button', { name: '半分' }).click();
+  await page.locator('[data-k=m2-stats]').filter({ hasText: '160×120・' }).waitFor();
+  for (const n of ['photo', 'a']) await page.locator('.card').filter({ hasText: `images::${n}` }).getByRole('button', { name: '削除' }).click();
+  await settle();
 
   // A screen: add, drag, type, undo.
   await tab('画面');
@@ -293,11 +357,20 @@ try {
   // Asking an AI: a request goes out; its answer is shown before it is taken in, and one undo takes it back.
   const before = (await header()).text;
   await page.locator('[data-k=ai]').click();
+  await page.getByRole('tab', { name: 'AI に頼む', selected: true }).waitFor();
+  await page.getByRole('button', { name: '時計の画面' }).click();
+  await settle();
+  assert((await page.locator('[data-k=ai-wish]').inputValue()).startsWith('時計の画面'));
   await page.locator('[data-k=ai-wish]').fill('温度を大きく');
   await page.locator('[data-k=ai-copy]').click();
   await page.getByText('コピーしました').waitFor();
   const sent = await page.evaluate(() => navigator.clipboard.readText());
-  for (const x of ['320x240', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron']) assert(sent.includes(x), x);
+  for (const x of ['320x240', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', '### Before you reply, check']) assert(sent.includes(x), x);
+  await page.locator('[data-k=ai-link]').check();
+  await settle();
+  await page.locator('[data-k=ai-copy]').click();
+  await page.waitForFunction((n) => navigator.clipboard.readText().then((t) => t.length < n / 2 && t.includes('AI_SCREENS.md first')), sent.length);
+  await page.locator('[data-k=ai-link]').uncheck();
   await page.locator('[data-k=ai-reply]').fill('できません');
   await page.getByText('JSON）が見つかりません').waitFor();
   assert.equal(await page.locator('[data-k=ai-take]').count(), 0);
@@ -339,7 +412,7 @@ try {
   assert(h.text.includes('g.drawImage(&images::my_logo'));
   const saved = await downloaded(() => page.getByRole('button', { name: '保存', exact: true }).first().click());
   assert.equal(saved.name, 'MyDisplay.tinygfx.json');
-  await page.getByRole('button', { name: '新規' }).click();
+  await page.getByRole('button', { name: '新規' }).click();  // saved: nothing to ask
   await settle();
   assert.notEqual((await header()).text, h.text);
   const [open] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '開く' }).click()]);
@@ -374,16 +447,38 @@ try {
   await page.getByRole('button', { name: '別の場所に保存' }).last().click();
   await settle();
   assert.equal(await page.evaluate(() => window.asked.at(-1)), 'MyDisplay_example.ino');
-  await page.getByRole('button', { name: '新規' }).click();
+  // With unsaved work, opening something else asks first. Saving is offered; calling it off changes nothing.
+  await page.locator('[data-k=name]').fill('Unsaved');
+  await page.keyboard.press('Tab');
   await settle();
+  const ask = async (open, answer) => { await open.click(); await page.locator(`[data-k=ask-${answer}]`).click(); await page.locator('dialog').waitFor({ state: 'detached' }); await settle(); };
+  await tab('はじめに');
+  const example = page.locator('[data-k=sample-ColorDisplay]');
+  await example.click();
+  await page.locator('dialog').waitFor();
+  await shot('ask');
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#top .name').inputValue(), 'Unsaved');
+  await ask(example, 'no');
+  assert.equal(await page.locator('#top .name').inputValue(), 'Unsaved');
+  await ask(example, 'drop');
+  await page.waitForFunction(() => document.querySelector('#top .name').value === 'ColorDisplay');
+  await page.locator('[data-k=undo]').click();
+  await settle();
+  assert.equal(await page.locator('#top .name').inputValue(), 'Unsaved', 'the work is gone');
+  await ask(page.getByRole('button', { name: '新規' }), 'save');
+  assert.deepEqual(await page.evaluate(() => [window.asked.at(-1), window.written.length]), ['Unsaved.tinygfx.json', 5]);
+  assert.equal(await page.locator('#top .name').inputValue(), 'MyDisplay');
   await page.evaluate(() => { window.refuse = true; });
   await exportTo();  // asked again, and called off: nothing is written
-  assert.equal(await page.evaluate(() => window.written.length), 4);
+  assert.equal(await page.evaluate(() => window.written.length), 5);
   await page.evaluate(() => { delete window.showSaveFilePicker; });
 
   // The examples give, in the browser, the headers that are committed.
-  for (const [n, label] of [['MinimalDisplay', '初期化とフォントだけ'], ['ColorDisplay', 'カラー'], ['MonoDisplay', 'モノクロ']]) {
-    await page.getByLabel('見本を開く').selectOption({ label });
+  for (const n of ['MinimalDisplay', 'ColorDisplay', 'MonoDisplay']) {
+    await tab('はじめに');
+    await page.locator(`[data-k=sample-${n}]`).click();
     await page.waitForFunction((v) => document.querySelector('#top .name').value === v, n);
     await settle();
     assert.equal((await header()).text, committed(n), `${n} differs from Node's`);
@@ -402,12 +497,14 @@ try {
     await page.setViewportSize({ width, height });
     for (const l of ['ja', 'en', 'zh-Hans', 'zh-Hant', 'ko', 'es', 'fr', 'de']) {
       await page.getByLabel('Language').selectOption(l);
-      for (const t of ['panel', 'fonts', 'images', 'screens', 'code']) {
+      for (const t of ['start', 'panel', 'fonts', 'images', 'screens', 'ai', 'code']) {
         await page.locator(`[data-k=tab-${t}]`).click();
         await settle();
+        if (t === 'panel') { await page.locator('[data-k=panel-change]').click(); await settle(); }
         const over = await page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth,
           ...[...document.querySelectorAll('#view, .editor aside, .split aside, .card')].map((x) => x.scrollWidth - x.clientWidth)));
         assert(over <= 0, `${l} ${t}: ${over}px too wide at ${width}`);
+        if (t === 'panel') await page.locator('.card > .row').getByRole('button').first().click();
         if (l === 'de' || (l === 'ko' && width > 1000)) await shot(`${l}-${t}-${width}`);
       }
     }

@@ -3,10 +3,10 @@
 import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken, surfaceOf } from './model.js';
 import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
-import { aiPrompt, readReply } from './ai.js';
-import { L, button, checkField, colorField, h, numField, paint, selectField, textField } from './ui.js';
+import { RULES_URL, aiPrompt, readReply } from './ai.js';
+import { L, button, checkField, colorField, guide, h, numField, paint, selectField, textField } from './ui.js';
 
-const ui = { screen: 0, item: -1, zoom: 0, clip: null, ai: false, wish: '', reply: '', trial: null, trying: null };
+const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', byLink: false, reply: '', trial: null, trying: null };
 
 /** How the editor behaves: the browser's, not the project's. */
 const PREFS = 'tinygfx-builder.editor';
@@ -57,7 +57,7 @@ function magnet(box, others, W, H, reach) {
 // ---- with an AI -------------------------------------------------------------
 
 /** A screen as a picture; one without a background on a checkerboard. */
-function pictureOf(project, screen, ctx) {
+export function pictureOf(project, screen, ctx) {
   const { width: W, height: H, mono } = surfaceOf(project);
   const s = new Surface(W, H, mono);
   if (screen.background === null) checkerboard(s);
@@ -69,11 +69,30 @@ function checkerboard(s) {
   for (let y = 0; y < s.height; y += 8) for (let x = 0; x < s.width; x += 8) s.fillRect(x, y, 8, 8, (x + y) & 8 ? 0x2104 : 0x3186);
 }
 
-/** Two steps: copy a request into any AI chat, and paste its answer - which is shown before anything changes. */
-function aiView(app, catalogue) {
+let rules = null;  // AI_SCREENS.md, once it is here
+let fetching = false;
+function loadRules(app) {
+  if (rules !== null || fetching) return;
+  fetching = true;
+  fetch('AI_SCREENS.md').then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).then((t) => { rules = t; app.render(); }, (e) => { fetching = false; console.warn(e); });
+}
+
+const WISHES = () => [
+  L('今の画面を、見やすく整えて', 'Tidy up the screens, so that they are easier to read'),
+  L('温度を大きく、湿度をその下に。下半分はグラフ用に空けて', 'Temperature large, humidity below it. Keep the lower half free for a graph'),
+  L('時計の画面。時刻を中央に大きく、日付と曜日を上に小さく', 'A clock: the time large in the middle, the date and weekday small at the top'),
+  L('設定の画面を足して。ボタンを 3 つ並べて、タッチで選べるように', 'Add a settings screen with three buttons to touch'),
+  L('「接続が切れました」と出す小さなダイアログを足して', 'Add a small dialog that says "Connection lost"')];
+
+/** Copy a request into any AI chat, and paste its answer - which is shown before anything changes. */
+export function aiView(app, catalogue) {
   const { project, ctx } = app;
-  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? []);
-  const shown = h('pre', {}, prompt());
+  loadRules(app);
+  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? [], ui.byLink ? null : rules ?? '');
+  const shown = h('pre', {});
+  const size = h('span', { class: 'dim', 'data-k': 'ai-size' });
+  const update = () => { const text = prompt(); shown.textContent = text; size.textContent = L('約 {0} 文字', 'about {0} characters', (Math.round(text.length / 100) * 100).toLocaleString()); };
+  update();
   const area = (k, label, rows, placeholder, after) => h('textarea', { 'data-k': `ai-${k}`, 'aria-label': label, rows: String(rows), placeholder, value: ui[k],
     oninput: (e) => { ui[k] = e.target.value; after(); } });
 
@@ -93,7 +112,7 @@ function aiView(app, catalogue) {
     if (ui.trying !== key) return;  // something else was pasted meanwhile
     ui.trying = null;
     ui.trial = trial;
-    if (result.isConnected) show(); else if (ui.ai) app.render();
+    if (result.isConnected) show(); else app.render();
   };
 
   const outcome = ({ reply, error, project: next, ctx: nextCtx, warnings }) => {
@@ -116,22 +135,38 @@ function aiView(app, catalogue) {
       remarks.length > 0 && h('ul', { class: 'warns', style: 'margin:10px 0' }, remarks.map((x) => h('li', {}, x))),
       h('p', { style: 'margin:10px 0 0' }, button(L('取り込む', 'Take it in'), () => {
         app.edit((p) => { p.screens = next.screens; p.fonts = next.fonts; });
-        Object.assign(ui, { screen: reply.changed[0]?.index ?? ui.screen, item: -1, ai: false, reply: '', trial: null });
+        Object.assign(ui, { screen: reply.changed[0]?.index ?? ui.screen, item: -1, reply: '', trial: null });
+        app.go('screens');
         app.say(L('取り込みました（↶ で戻せます）', 'Taken in (↶ undoes it)'));
       }, { class: 'primary', 'data-k': 'ai-take' }), ' ', warnings.length > 0 && h('span', { class: 'dim' }, L('気になる所は、取り込んでからもう一度コピーすると、AI に伝わります。', 'Take it in and copy again: the AI is told of these.')))].flat();
   };
   let wait = 0;
   attemptReply();
 
+  const { width: W, height: H, mono } = surfaceOf(project);
   return h('div', { class: 'page' },
-    h('div', { class: 'row' }, h('h2', {}, L('AI に画面を頼む', 'Ask an AI for the screens')), h('span', { class: 'grow' }), button(L('戻る', 'Back'), () => { ui.ai = false; app.render(); })),
-    h('section', { class: 'card' }, h('h3', {}, L('1. 頼みたいことを書いて、コピーする', '1. Say what you want, and copy')),
-      area('wish', L('頼みたいこと', 'What you want'), 3, L('例: 温度を大きく、湿度を小さく。下半分はグラフ用に空ける', 'e.g. Temperature large, humidity small; keep the lower half free for a graph'), () => { shown.textContent = prompt(); }),
-      h('p', { class: 'dim', style: 'margin-top:6px' }, L('ChatGPT や Claude などのチャットに、そのまま貼り付けます。今の画面、フォント、見つかっている問題、書き方の説明も一緒に入ります。このツールからは何も送信しません。',
-        'Paste it as it is into ChatGPT, Claude or another chat. The screens, the fonts, the problems found and how to write them are included. This tool sends nothing itself.')),
-      button(L('コピー', 'Copy'), () => app.copy(prompt(), `${project.name}_ai.txt`), { class: 'primary', 'data-k': 'ai-copy' }),
+    guide('ai', L('使い方', 'How to'), L('画面を並べるのを、いつも使っている AI のチャットに任せます。', 'Leave the arranging to the AI chat you use anyway.'), [
+      L('ほしい画面を、ふだんの言葉で書きます。細かい決まりは知らなくてかまいません。', 'Say in your own words what you want. There are no rules you need to know.'),
+      L('「コピー」を押し、ChatGPT、Claude、Gemini などのチャットに貼り付けて送ります。', 'Press "Copy", then paste it into ChatGPT, Claude, Gemini or another chat, and send it.'),
+      L('返事を全部コピーして、下の「AI の返事」に貼ります。今の画面と並べて見せるので、よければ取り込みます。', 'Copy the whole reply and paste it below. It is shown next to the screens you have; take it in if you like it.'),
+      L('気に入らなければ、チャットで続けて直してもらい、新しい返事を貼り直します。', 'If not, go on in the chat, and paste the new reply.')],
+    h('p', { class: 'dim' }, L('このツールからは何も送信しません。AI に渡るのは、自分で貼り付けた文だけです。', 'This tool sends nothing itself. The AI gets only what you paste.'))),
+    h('section', { class: 'card' }, h('h2', {}, L('1. 頼みたいことを書く', '1. Say what you want')),
+      area('wish', L('頼みたいこと', 'What you want'), 4, L('例: 温度を大きく、湿度を小さく。下半分はグラフ用に空ける', 'e.g. Temperature large, humidity small; keep the lower half free for a graph'), update),
+      h('p', { class: 'dim', style: 'margin:8px 0 4px' }, L('例を押すと入ります。直して使えます。', 'Press an example to put it in, and change it as you like.')),
+      h('div', { class: 'row' }, WISHES().map((w) => button(w, () => { ui.wish = ui.wish.trim() ? `${ui.wish.trim()}\n${w}` : w; app.render(); }, { class: 'chip wrap' })))),
+    h('section', { class: 'card' }, h('h2', {}, L('2. コピーして、チャットに貼る', '2. Copy it into the chat')),
+      h('p', {}, L('頼みたいことに、AI に要る次のものを足してコピーします。', 'Your request is copied together with what the AI needs:')),
+      h('ul', { class: 'has' }, h('li', {}, L('書き方のルール全文と、完成した例', 'the rules in full, with a finished example')),
+        h('li', {}, L('パネルの大きさと色（{0}×{1}、{2}）', 'the size and colours of the panel ({0}×{1}, {2})', W, H, mono ? L('モノクロ', 'Monochrome') : L('カラー', 'Colour'))),
+        h('li', {}, L('フォント {0} 個の寸法と、足せる書体の一覧', 'the measures of the fonts ({0}), and the typefaces that can be added', project.fonts.length)),
+        h('li', {}, L('画像 {0} 個の名前と大きさ', 'the names and sizes of the pictures ({0})', project.images.length)),
+        h('li', {}, L('今の画面 {0} 個と、見つかっている問題', 'the screens there are ({0}), and the problems found in them', project.screens.length))),
+      h('div', { class: 'row' }, button(L('コピー', 'Copy'), () => app.copy(prompt(), `${project.name}_ai.txt`), { class: 'primary big', 'data-k': 'ai-copy', disabled: !ui.byLink && rules === null }), size),
+      h('p', { style: 'margin:10px 0 0' }, checkField(L('ルールは URL で渡す（文が短くなります。Web を開ける AI だけ）', 'Give the rules as a link (shorter; only for an AI that can open web pages)'), 'ai-link', ui.byLink, (v) => { ui.byLink = v; app.render(); })),
+      h('p', { class: 'dim', style: 'margin:4px 0 0' }, L('ルールの文書: ', 'The rules: '), h('a', { href: 'AI_SCREENS.md', target: '_blank' }, RULES_URL)),
       h('details', {}, h('summary', {}, L('コピーされる内容', 'What is copied')), shown)),
-    h('section', { class: 'card' }, h('h3', {}, L('2. AI の返事を貼り付ける', '2. Paste the reply')),
+    h('section', { class: 'card' }, h('h2', {}, L('3. AI の返事を貼り付ける', '3. Paste the reply')),
       area('reply', L('AI の返事', 'The reply'), 5, L('前後に文章が付いたままでかまいません', 'Words around the data do no harm'), () => { clearTimeout(wait); wait = setTimeout(attemptReply, 250); }), result));
 }
 
@@ -143,16 +178,24 @@ const sized = (it, dx, dy) => {
   return it.type === 'circle' ? { ...it, r: Math.max(0, it.r + dx + dy) } : it;
 };
 
-export function editorView(app, catalogue) {
-  if (ui.ai) return aiView(app, catalogue);
+export function editorView(app) {
   const { project, ctx } = app;
-  const askAi = button(L('AI に頼む', 'Ask an AI'), () => { ui.ai = true; app.render(); }, { 'data-k': 'ai' });
+  const askAi = button(L('AI に頼む', 'Ask an AI'), () => app.go('ai'), { 'data-k': 'ai', class: 'ai' });
   const { width: W, height: H, mono } = surfaceOf(project);
+  const help = guide('screens', L('使い方', 'How to'), L('文字や図形を、パネルと同じ画素で並べます。', 'Arrange text and shapes, pixel for pixel as on the panel.'), [
+    L('上の「＋」のボタンで部品を足し、ドラッグで動かします。角の印で大きさが変わります。', 'Add items with the "＋" buttons and drag them into place. The mark at the corner changes the size.'),
+    L('動いている間に変わる文字（温度、時刻など）は「値の文字」にします。スケッチから 1 行で書き換えられます。', 'For text that changes while running (a temperature, the time) use "Value": the sketch updates it with one line.'),
+    L('グラフのように自分で描く所は「予約」で空けておきます。', 'Where the sketch draws by itself, a graph say, keep the place free with "Reserved".'),
+    L('色や文字、細かい位置は、部品を選ぶと直せます。はみ出しなどの問題は「コード」に出ます。', 'Select an item to change its colour, its text or its exact place. Problems, such as text that does not fit, are listed under "Code".')]);
   if (!project.screens.length) {
-    return h('div', { class: 'page' }, h('section', { class: 'card' },
+    return h('div', { class: 'page' }, help, h('section', { class: 'card' },
       h('h2', {}, L('画面はまだありません', 'No screens yet')),
-      h('p', { class: 'dim' }, L('画面を作らなくても、パネルの初期化とフォントだけで使えます。', 'You do not need one: the panel setup and the fonts work on their own.')),
-      button(L('画面を追加', 'Add a screen'), () => app.edit((p) => { p.screens.push({ id: makeName('Main', 'Main', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = 0; ui.item = -1; }), { class: 'primary' }), ' ', askAi));
+      h('div', { class: 'ways' },
+        h('div', {}, h('h3', {}, L('自分で並べる', 'Arrange it yourself')), h('p', { class: 'dim' }, L('空の画面を作り、文字や図形を置いていきます。', 'Begin with an empty screen, and put text and shapes on it.')),
+          button(L('画面を追加', 'Add a screen'), () => app.edit((p) => { p.screens.push({ id: makeName('Main', 'Main', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = 0; ui.item = -1; }), { class: 'primary' })),
+        h('div', {}, h('h3', {}, L('AI に作ってもらう', 'Have an AI make it')), h('p', { class: 'dim' }, L('ほしい画面を言葉で書いて、チャットの返事を貼ります。フォントも選んでくれます。', 'Describe it, and paste the reply from a chat. It chooses the fonts, too.')), askAi),
+        h('div', {}, h('h3', {}, L('作らない', 'Do without')), h('p', { class: 'dim' }, L('画面を作らなくても、パネルの初期化とフォントだけで使えます。', 'You do not need one: the panel setup and the fonts work on their own.')), button(L('コードへ進む', 'Go to the code'), () => app.go('code')))),
+      !project.fonts.length && h('p', { class: 'dim', style: 'margin:12px 0 0' }, L('文字を置くには、先に「フォント」で 1 つ選びます。', 'To place text, choose a font under "Fonts" first.'))));
   }
   ui.screen = Math.min(ui.screen, project.screens.length - 1);
   const screen = project.screens[ui.screen];
@@ -338,7 +381,8 @@ export function editorView(app, catalogue) {
       button('＋', () => app.edit((p) => { p.screens.push({ id: makeName('Screen', 'Screen', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = p.screens.length - 1; ui.item = -1; }), { title: L('画面を追加', 'Add a screen') }),
       button(L('複製', 'Duplicate'), () => app.edit((p) => { const s = structuredClone(p.screens[ui.screen]); s.id = makeName(s.id, 'Screen', screenNamesTaken(p)); p.screens.push(s); ui.screen = p.screens.length - 1; })),
       button(L('削除', 'Delete'), () => app.edit((p) => { p.screens.splice(ui.screen, 1); ui.item = -1; })),
-      button('↑', () => shift(-1), { title: L('前へ', 'Earlier'), disabled: ui.screen === 0, 'data-k': 'screen-up' }), button('↓', () => shift(1), { title: L('後ろへ', 'Later'), disabled: ui.screen === project.screens.length - 1, 'data-k': 'screen-down' }), askAi),
+      button('↑', () => shift(-1), { title: L('前へ', 'Earlier'), disabled: ui.screen === 0, 'data-k': 'screen-up' }), button('↓', () => shift(1), { title: L('後ろへ', 'Later'), disabled: ui.screen === project.screens.length - 1, 'data-k': 'screen-down' }),),
+    h('div', { style: 'margin-top:8px' }, askAi),
     h('div', { class: 'fields', style: 'margin:10px 0' },
       textField(L('名前', 'Name'), 'screen-name', screen.id, (v) => app.edit((p) => { const s = p.screens[ui.screen]; s.id = makeName(v, 'Screen', screenNamesTaken(p, s)); }), { class: 'wide' }),
       h('div', { class: 'wide' }, checkField(L('背景を塗る', 'Fill the background'), 'screen-fill', screen.background !== null, (v) => editScreen({ background: v ? 0 : null }))),
@@ -423,6 +467,6 @@ export function editorView(app, catalogue) {
       h('div', { class: 'row' }, button(L('奥へ', 'Backward'), () => reorder(-1), { disabled: ui.item === 0 }), button(L('手前へ', 'Forward'), () => reorder(1), { disabled: ui.item === screen.items.length - 1 }),
         button(L('複製', 'Duplicate'), duplicate), button(L('削除', 'Delete'), remove))]);
 
-  return h('div', { class: 'editor' }, left, stage, right);
+  return h('div', { class: 'full' }, help, h('div', { class: 'editor' }, left, stage, right));
 }
-export const showItem = (screen, item) => Object.assign(ui, { screen, item, ai: false, reply: '', trial: null });
+export const showItem = (screen, item) => Object.assign(ui, { screen, item, reply: '', trial: null });

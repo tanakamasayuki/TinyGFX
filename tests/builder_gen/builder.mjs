@@ -13,9 +13,10 @@ import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
-const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }, ai] = await Promise.all(
-  ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js'].map((f) => import(new URL(f, SRC))));
-const deps = { fontTool, imageTool };
+const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }, ai, { encodePictures }] = await Promise.all(
+  ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js'].map((f) => import(new URL(f, SRC))));
+const deps = { fontTool, encode: (job) => encodePictures(imageTool, job) };
+const RULES = readFileSync(new URL('web/AI_SCREENS.md', ROOT), 'utf8');
 
 const read = (path) => model.normalize(JSON.parse(readFileSync(path, 'utf8')));
 const header = async (project) => generate(project, await compile(project, deps));
@@ -263,7 +264,7 @@ async function unit() {
   // Through an AI and back: what is sent can be taken in unchanged.
   for (const n of Object.keys(SAMPLES)) {
     const q = model.normalize(sample(n));
-    const sent = ai.aiPrompt(q, await compile(q, deps), 'x');
+    const sent = ai.aiPrompt(q, await compile(q, deps), 'x', [], RULES);
     const now = /# Screens now\n(.+)\n/.exec(sent)[1];
     if (!q.screens.length) { assert.equal(now, '{"screens":[]}'); continue; }
     const same = (text) => {
@@ -278,8 +279,23 @@ async function unit() {
     assert.equal(kept.replace(/\n\/\/ TinyGFXBuilder screens: .+\n$/, ''), await header(model.normalize(sample(n))), n);
   }
   const faces = [{ family: 'Roboto', script: 'latin', by: '' }, { family: 'Roboto Mono', script: 'latin', mono: true, by: '' }];
-  const asked = ai.aiPrompt(p, await compile(p, deps), '', faces);
+  const asked = ai.aiPrompt(p, await compile(p, deps), '', faces, RULES);
   assert(asked.includes('- Main / temp: the sample is ') && asked.includes('latin: Roboto, Roboto Mono (fixed width)'), 'problems and typefaces are passed on');
+  assert(asked.includes('`sample` is the **longest**'), 'the rules are not in the text');
+  const link = ai.aiPrompt(p, await compile(p, deps), '', faces, null);
+  assert(link.includes(ai.RULES_URL) && !link.includes('**longest**') && link.length < asked.length / 2);
+  // The rules name everything the tool can read, and their example is one it takes in without a remark.
+  for (const x of [...model.ITEM_TYPES, 'align', 'valign', 'size', 'bg', 'sample', 'chars', 'note', 'hidden', 'own', 'box', 'background', 'typeface', 'weight', 'italic']) assert(new RegExp(`\\b${x}\\b`).test(RULES), `${x} is not in the rules`);
+  const example = JSON.parse(/```json\n([\s\S]+?)```/.exec(RULES)[1]);
+  const fresh = { ...model.newProject(), name: 'Example' };
+  const taken = ai.readReply(fresh, RULES, faces);
+  assert.deepEqual([taken.skipped, taken.unknown, taken.lost, taken.newFonts], [0, [], [], ['label', 'big']]);
+  assert.deepEqual(model.readableScreens({ ...fresh, screens: taken.screens }).screens[0].items.map((i) => i.id), example.screens[0].items.map((i) => i.id));
+  for (const [i, it] of example.screens[0].items.entries()) for (const k of Object.keys(it)) assert(k in taken.screens[0].items[i], `${it.type}.${k} in the example is not kept`);
+  // As wide as Roboto is: the advice on widths holds, and nothing in the example reaches over.
+  const rough = (em) => ({ lineHeight: Math.round(em * 1.3), ascent: em, needed: [65], absent: [], lacking: [], blank: [], glyph: () => ({ xAdvance: Math.ceil(em * 0.6), width: 1, height: 1, xOffset: 0, yOffset: 0, bitmap: { data: [1] } }) });
+  assert.deepEqual(check({ ...fresh, screens: taken.screens, fonts: taken.fonts }, { fonts: new Map(taken.fonts.map((x) => [x.id, rough(x.source.em)])), empty: new Map(), images: new Map() }).map((x) => [x.code, x.name]), []);
+
   const reply = ai.readReply(color, JSON.stringify({
     fonts: [{ id: 'big', typeface: 'Orbitron', size: 9 }, { id: 'class', typeface: 'roboto', size: 40.4, weight: 700, italic: true }, { id: 'x', typeface: 'Comic Sans' }],
     screens: [
@@ -297,6 +313,23 @@ async function unit() {
   assert.deepEqual([source.name, source.em, source.weight, source.italic], ['Roboto', 40, 700, true]);
   assert.deepEqual(color, model.normalize(sample('ColorDisplay')), 'the project itself is not touched');
   for (const bad of ['', 'no', '{"screens":[]}', '{"a":1}', '[1]', 'null']) assert.equal(ai.readReply(color, bad), null, bad);
+
+  // Undo, and what counts as saved.
+  const { Store } = await import(new URL('store.js', SRC));
+  const st = new Store(() => {});
+  st.keep = async () => {};
+  assert(!st.dirty);
+  st.edit((q) => { q.name = 'One'; });
+  assert(st.dirty);
+  st.markSaved();
+  st.edit((q) => { q.name = 'Two'; });
+  st.replace(model.newProject());
+  assert(!st.dirty && st.past.length === 3);
+  st.undo();
+  assert(st.dirty && st.project.name === 'Two', 'another project cannot be taken back');
+  st.undo();
+  assert(!st.dirty && st.project.name === 'One');
+  clearTimeout(st.timer);
 
   // Hidden items stay in the project only; notes cannot get out of their comment;
   // a screen without a background does not clear; y may be the middle or the bottom.

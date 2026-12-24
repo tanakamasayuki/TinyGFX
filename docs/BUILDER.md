@@ -13,12 +13,14 @@ Nothing to install, eight languages to use it in, and each of the three works wi
 
 Graphs, anything that moves, and drawing that depends on state are drawn directly by your sketch with TinyGFX.
 
+It opens on **Start**: the way through, and examples to open and try. Each tab has a "How to" at the top, which stays closed once you close it.
+
 ## 1. First, some text
 
-1. Under **Panel**, choose your panel and enter the pin numbers under "Wiring". M5Stack Core / BASIC, at the top of the list, fills in the pins too
+1. Under **Panel**, choose your panel from the list and enter the pin numbers under "Wiring". Connect it as the table there shows. M5Stack Core / BASIC fills in the pins, too
 2. Under **Fonts**, choose a card: by purpose, or by typeface
 3. Under **Code**, save the header (`MyDisplay.h`) in the sketch folder
-4. Copy the "Example sketch" from the same place and upload it
+4. Copy the example (`MyDisplay_example.ino`) from the same place and upload it
 
 ```cpp
 #include "MyDisplay.h"
@@ -56,7 +58,16 @@ Afterwards you can change all of it: typeface, size, weight, italic, ink and cha
 - For a font made from your own file, **check that the licence lets you pass it on.** The glyphs are in both the project
   file and the header. For Google Fonts, the licence is written into the header for you
 
-## 3. Screens
+## 3. Images
+
+Choose PNG, JPEG and other pictures under **Images**. They are shrunk to fit the screen, so photos can be chosen as they are.
+
+- Change the size with the width, or with buttons such as "Half". The shape stays
+- The format that comes out smallest for the picture is chosen for you. Pictures with few colours are small, photos are large
+  (about 150 KB at most for 320×240)
+- Transparent parts are not drawn. For a monochrome panel you choose how the picture becomes black and white
+
+## 4. Screens
 
 Add a screen under **Screens** and place items on it. Drag to move them; the fields on the right take exact numbers.
 
@@ -109,17 +120,19 @@ Below the screen, **showing the grid** and **snapping** (to the grid / to items 
 
 ### Asking an AI
 
-"**Ask an AI**" under Screens lets ChatGPT, Claude or another chat lay out the screens.
+The **Ask an AI** tab lets ChatGPT, Claude or another chat lay out the screens.
 
 1. Write what you want in your own words, press "Copy" and paste it into the chat
 2. Copy the whole reply and paste it into this tool. The screen now and the screen after are shown side by side. If you like it, press "Take it in"
 
-- What you copy also explains the format and includes the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
+- What you copy holds the rules in full with a finished example, the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
+- The rules are published as [AI_SCREENS.md](https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md). For an AI that can open web pages,
+  "Give the rules as a link" makes the text shorter. One that cannot will guess, so leave it off normally
 - It can add screens or change the ones you have. If there is no font yet, the AI picks one from Google Fonts
 - Before you take it in, you are told how large the added fonts are, what runs off the screen and which names go away. Undo works afterwards as well
 - This tool sends nothing to an AI. The AI gets only what you paste into the chat
 
-## 4. Monochrome OLEDs
+## 5. Monochrome OLEDs
 
 Wrap the drawing in `panel.render()`. This works whether the "Buffer" is the whole screen or smaller.
 
@@ -134,7 +147,7 @@ With a smaller buffer the inside runs several times, so prepare the values first
 With a whole-screen buffer you can also draw on `lcd` and then call `MyDisplay::panel.display()`, which lets you
 redraw only the values that changed ([GUIDE_ADVANCED.md](GUIDE_ADVANCED.md)).
 
-## 5. No flicker (TileCanvas)
+## 6. No flicker (TileCanvas)
 
 The screen functions draw on any `TinyGFX&`, so they work inside a `TinyGFXTileCanvas` as they are.
 `MyDisplay::begin()` has already set up the panel, so don't call `canvas.begin()`; only match the rotation.
@@ -144,20 +157,21 @@ MyDisplay::begin();
 canvas.setRotation(MyDisplay::lcd.getRotation());
 ```
 
-## 6. Saving
+## 7. Saving
 
 - "Save" gives you `MyDisplay.tinygfx.json`. Glyphs and pictures are inside, so this one file is enough to carry on
   and to export the same header again. Keeping it next to the sketch is a good idea
 - In Chrome and Edge, the second save onwards **writes over the same file**. Save the header in the sketch folder once, and from then on
   it is change, press, build. To use another place, choose "Save elsewhere" under Code. Other browsers download the file each time
 - With "Keep the screen layouts as a comment" under Code, the screens can be brought back from the header alone: paste the header where the AI's reply goes
+- If there is unsaved work when you open an example or another project, you are asked whether to save it first. ↶ still brings it back afterwards, until you close the page
 - Work in progress is also kept in the browser, but is lost if you clear the browser's data
 - Your font files and the pictures before shrinking are not included. You choose them again to add characters or to resize a picture
 - Your project, font files and pictures are not sent anywhere. The page loads its libraries from a CDN (jsDelivr) and
   typefaces from Google Fonts, so opening the page and making fonts need a connection. Only the parts of a typeface that hold
   your characters are fetched, so Google can tell roughly which kinds of characters you use
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Where to look |
 | --- | --- |

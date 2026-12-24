@@ -325,6 +325,6 @@ export const shownOnly = (p) => ({ ...p, screens: p.screens.map((s) => ({ ...s, 
 
 /** A deep copy that shares the glyph data, which nothing changes in place. */
 export function cloneProject(p) {
-  return { ...structuredClone({ ...p, fonts: [] }),
+  return { ...structuredClone({ ...p, fonts: [], images: [] }), images: p.images.map((m) => ({ ...m })),
     fonts: p.fonts.map(({ data, ...f }) => ({ ...structuredClone(f), data })) };
 }

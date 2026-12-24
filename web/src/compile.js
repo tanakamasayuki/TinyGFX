@@ -1,8 +1,8 @@
 // Project -> what gets drawn and written: each font packed as a CellFont, each
-// picture encoded for TinyGFX. The two libraries are passed in, so this runs
-// the same in a browser and in Node.
+// picture encoded for TinyGFX. What does the work is passed in, so this runs the
+// same in a browser and in Node.
 import { neededCodes, surfaceOf } from './model.js';
-import { unpackPixels } from './pixels.js';
+import { NAME } from './encode.js';
 
 const lowerFirst = (s) => s[0].toLowerCase() + s.slice(1);
 
@@ -52,55 +52,46 @@ function packFont(project, f, needed, fontTool) {
   };
 }
 
-let encoded = null;  // the last set of pictures and what it became
-async function compileImages(project, imageTool) {
-  const key = JSON.stringify([project.name, surfaceOf(project).mono, project.images]);
-  if (encoded?.key !== key) encoded = { key, result: await encodeImages(project, imageTool) };
-  return encoded.result;
+const encoded = [];  // the last few sets of pictures and what they became, the newest first
+const settings = (m) => [m.width, m.height, m.dither, m.threshold, m.invert, m.data];
+const same = (a, b) => a.mono === b.mono && a.pictures.length === b.pictures.length
+  && a.pictures.every((m, i) => settings(m).every((v, k) => v === settings(b.pictures[i])[k]));
+
+/**
+ * The pictures: a Map when they are at hand, or a promise of one. `encode` does
+ * the slow part; see encodePictures(). Names are put in here, so that changing
+ * one encodes nothing again.
+ */
+export function compileImages(project, encode) {
+  const job = { mono: surfaceOf(project).mono, pictures: project.images };
+  const named = (made) => new Map(made.map((m, i) => {
+    const { id } = project.images[i];
+    return [id, { ...m, source: m.source.replaceAll(NAME, symbolOf(project, id)) }];
+  }));
+  if (!job.pictures.length) return new Map();
+  let entry = encoded.find((e) => same(e.job, job));
+  if (!entry) {
+    entry = { job: { mono: job.mono, pictures: job.pictures.map((m) => ({ ...m })) }, made: null };
+    entry.work = encode(entry.job).then((made) => { entry.made = made; return made; });
+    entry.work.catch(() => encoded.splice(encoded.indexOf(entry), 1));
+    encoded.unshift(entry);
+    encoded.length = Math.min(encoded.length, 6);
+  }
+  return entry.made ? named(entry.made) : entry.work.then(named);
 }
 
-async function encodeImages(project, imageTool) {
-  const out = new Map();
-  if (!project.images.length) return out;
-  const { mono } = surfaceOf(project);
-  const inputs = [];
-  for (const m of project.images) {
-    const rgba = await unpackPixels(m.data, m.width, m.height);
-    const image = imageTool.createImage(m.width, m.height, rgba);
-    const inverted = mono && m.invert;
-    inputs.push({ key: m.id, image, monochrome: mono, threshold: m.threshold, alphaThreshold: 128,
-      invert: inverted, dither: mono ? m.dither : 'none',
-      ...(mono ? { allowedFormats: ['bitmap1-msb', 'bitmap1-vertical'] } : {}) });
-  }
-  // Together, not one by one: a decoder is paid for once per format.
-  const best = imageTool.optimizeTinyImageSet(inputs);
-  for (const r of best.images) {
-    const name = symbolOf(project, r.key);
-    const { source } = imageTool.emitCSource(r.encoded, 'tinygfx', { name, fragment: true });
-    const ref = /\nstatic const TinyGFXImageRef \w+ = \{&\w+, &(\w+)\};\n/.exec(source);
-    if (!ref) throw new Error('the image tool wrote a picture this tool cannot read');
-    const shown = imageTool.decodeEncodedImage(r.encoded, { target: 'tinygfx' });
-    const n = shown.width * shown.height;
-    const px = new Uint16Array(n);
-    const on = new Uint8Array(n);
-    for (let i = 0; i < n; ++i) {
-      const [R, G, B, A] = shown.pixels.subarray(i * 4, i * 4 + 4);
-      px[i] = ((R & 0xf8) << 8) | ((G & 0xfc) << 3) | (B >> 3);
-      on[i] = A ? 1 : 0;
-    }
-    out.set(r.key, { width: shown.width, height: shown.height, px, on, ops: ref[1], format: r.format, bytes: r.bytes,
-      source: `${source.replace(ref[0], '\n').trim()}\n` });
-  }
-  return out;
-}
-
-/** { fonts, images }: maps from id to what drawScreen() and generate() use. */
-export async function compile(project, { fontTool, imageTool }) {
+/** { fonts, empty }: maps from id to what drawScreen() and generate() use. */
+export function compileFonts(project, fontTool) {
   const fonts = new Map();
   const empty = new Map();
   for (const f of project.fonts) {
     const c = compileFont(project, f, fontTool);
     (c.empty ? empty : fonts).set(f.id, c);
   }
-  return { fonts, empty, images: await compileImages(project, imageTool) };
+  return { fonts, empty };
+}
+
+/** All of it: { fonts, empty, images }. */
+export async function compile(project, { fontTool, encode }) {
+  return { ...compileFonts(project, fontTool), images: await compileImages(project, encode) };
 }

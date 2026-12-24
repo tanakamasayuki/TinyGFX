@@ -57,37 +57,40 @@ ALTERNATIVE = 0x12  # COM lines interleaved (the datasheet reset)
 
 # --- the catalogue ---------------------------------------------------------
 #
+# `inch` is the size it is sold as, for TinyGFXBuilder to show; leave it out
+# where it is not known.
+#
 # `note` is what a reader needs to recognise their own module, and what to try
 # when the picture is wrong. It is not a changelog.
 
 PAGED = [
-    dict(driver="SSD1306", w=128, h=64,
+    dict(driver="SSD1306", w=128, h=64, inch="0.96",
          note="The 0.96 inch module sold on every marketplace, I2C or SPI.\n"
               "If yours is 0.91 inch it is the 128x32 next door."),
-    dict(driver="SSD1306", w=128, h=64, suffix="SeqCom", com_pins=SEQUENTIAL,
+    dict(driver="SSD1306", w=128, h=64, inch="0.96", suffix="SeqCom", com_pins=SEQUENTIAL,
          note="A 128x64 whose COM lines are wired sequentially.\n"
               "Try this one when the 128x64 comes out as every other row."),
-    dict(driver="SSD1306", w=128, h=32, com_pins=SEQUENTIAL,
+    dict(driver="SSD1306", w=128, h=32, inch="0.91", com_pins=SEQUENTIAL,
          note="The 0.91 inch module. Half the height, and it wires its COM\n"
               "lines sequentially rather than alternately."),
-    dict(driver="SSD1306", w=96, h=16, com_pins=SEQUENTIAL, col0=0,
+    dict(driver="SSD1306", w=96, h=16, inch="0.69", com_pins=SEQUENTIAL, col0=0,
          note="The 0.69 inch bar. **The one module that does not sit centred\n"
               "in memory** - it is flush left, so the derived offset is wrong\n"
               "for it and is overridden here."),
     dict(driver="SSD1306", w=96, h=40, com_pins=SEQUENTIAL, col0=0,
          note="A 96x40. Like the 96x16 it sits flush left rather than centred,\n"
               "so the derived offset is overridden here."),
-    dict(driver="SSD1306", w=72, h=40,
+    dict(driver="SSD1306", w=72, h=40, inch="0.42",
          note="The 0.42 inch module."),
-    dict(driver="SSD1306", w=64, h=48,
+    dict(driver="SSD1306", w=64, h=48, inch="0.66",
          note="The 0.66 inch module."),
     dict(driver="SSD1306", w=64, h=32,
          note="A 64x32. **Note it wants the alternative COM layout despite\n"
               "being 32 tall**, which is why the layout is not guessed from\n"
               "the height."),
-    dict(driver="SSD1306", w=48, h=64,
+    dict(driver="SSD1306", w=48, h=64, inch="0.71",
          note="The 0.71 inch portrait module."),
-    dict(driver="SH1106", w=128, h=64,
+    dict(driver="SH1106", w=128, h=64, inch="1.3",
          note="The 1.3 inch module, sold as an \"SSD1306\" more often than not.\n"
               "132 columns of memory behind 128 of glass, so the picture sits\n"
               "two columns in - which the driver derives, the glass being\n"
@@ -95,51 +98,51 @@ PAGED = [
 ]
 
 DCS = [
-    dict(driver="ST7789", w=240, h=240, gram=(240, 320), offset=(0, 0),
+    dict(driver="ST7789", w=240, h=240, inch="1.3", gram=(240, 320), offset=(0, 0),
          note="The 1.3 inch square module. Its memory is 240x320, so the GRAM\n"
               "size has to be told apart from the panel size or rotations 2\n"
               "and 3 land 80 rows out."),
-    dict(driver="ST7789", w=135, h=240, gram=(240, 320), offset=(52, 40),
+    dict(driver="ST7789", w=135, h=240, inch="1.14", gram=(240, 320), offset=(52, 40),
          note="The size a TTGO T-Display uses. Small glass centred in a large\n"
               "memory: both the GRAM size and the offset are needed, and\n"
               "either alone gets rotation wrong."),
-    dict(driver="ST7789", w=240, h=320, gram=(240, 320), offset=(0, 0),
+    dict(driver="ST7789", w=240, h=320, inch="2.0", gram=(240, 320), offset=(0, 0),
          note="The full 2.0 inch panel, filling its memory exactly."),
-    dict(driver="ST7789", w=240, h=280, gram=(240, 320), offset=(0, 20),
+    dict(driver="ST7789", w=240, h=280, inch="1.69", gram=(240, 320), offset=(0, 20),
          note="The 1.69 inch module. Full width, 40 rows short of the memory,\n"
               "and centred down it."),
-    dict(driver="ST7789", w=170, h=320, gram=(240, 320), offset=(35, 0),
+    dict(driver="ST7789", w=170, h=320, inch="1.9", gram=(240, 320), offset=(35, 0),
          note="The 1.9 inch bar, centred across its memory."),
-    dict(driver="ST7789", w=172, h=320, gram=(240, 320), offset=(34, 0),
+    dict(driver="ST7789", w=172, h=320, inch="1.47", gram=(240, 320), offset=(34, 0),
          note="The 1.47 inch bar, centred across its memory."),
     # An ST7735 is the same chip behind at least four pieces of glass. The
     # memory is 132x162 and the panel sits somewhere inside it, so **the offset
     # is what separates these entries** - along with the colour order on one.
-    dict(driver="ST7735", w=128, h=160, gram=(132, 162), offset=(2, 1),
+    dict(driver="ST7735", w=128, h=160, inch="1.8", gram=(132, 162), offset=(2, 1),
          note="The 1.8 inch module. Glass centred in the 132x162 memory."),
-    dict(driver="ST7735", w=128, h=160, suffix="FlushRgb", gram=(132, 162),
+    dict(driver="ST7735", w=128, h=160, inch="1.8", suffix="FlushRgb", gram=(132, 162),
          offset=(0, 0), rgb=True,
          note="A 1.8 inch whose glass is flush with the memory **and wired RGB\n"
               "rather than BGR**. Try this when the 128x160 comes out shifted\n"
               "two pixels with red and blue swapped."),
-    dict(driver="ST7735", w=128, h=128, gram=(132, 162), offset=(2, 3),
+    dict(driver="ST7735", w=128, h=128, inch="1.44", gram=(132, 162), offset=(2, 3),
          note="The 1.44 inch square module. **Not centred vertically** - it\n"
               "sits 3 rows down a 162-row memory, not 17."),
-    dict(driver="ST7735", w=80, h=160, gram=(132, 162), offset=(26, 1), invert=True,
+    dict(driver="ST7735", w=80, h=160, inch="0.96", gram=(132, 162), offset=(26, 1), invert=True,
          note="The 0.96 inch bar, centred in the memory. IPS glass, so it comes\n"
               "up inverted (INVON) - confirmed on hardware."),
-    dict(driver="ST7735", w=80, h=160, suffix="Offset24", gram=(132, 162),
+    dict(driver="ST7735", w=80, h=160, inch="0.96", suffix="Offset24", gram=(132, 162),
          offset=(24, 0),
          note="A 0.96 inch bar that sits at column 24 rather than centred.\n"
               "Try this when the 80x160 is shifted a couple of pixels."),
-    dict(driver="ST7796", w=320, h=480, gram=(320, 480), offset=(0, 0),
+    dict(driver="ST7796", w=320, h=480, inch="3.5", gram=(320, 480), offset=(0, 0),
          note="The 3.5 inch breakout. Its memory is exactly the panel, so\n"
               "nothing is offset."),
-    dict(driver="ILI9341", w=240, h=320, gram=(240, 320), offset=(0, 0),
+    dict(driver="ILI9341", w=240, h=320, inch="2.4 / 2.8", gram=(240, 320), offset=(0, 0),
          note="The 2.4 and 2.8 inch SPI breakouts. Portrait memory, inversion\n"
               "off, and mounted mirrored on X - which is what makes rotation 0\n"
               "want MADCTL 0x48."),
-    dict(driver="ILI9342", w=320, h=240, gram=(320, 240), offset=(0, 0),
+    dict(driver="ILI9342", w=320, h=240, inch="2.0", gram=(320, 240), offset=(0, 0),
          note="M5Stack Core and BASIC. Landscape memory from the start, so\n"
               "nothing is offset. Older BASIC units come up inverted;\n"
               "invertDisplay(false) after begin() is the fix."),
@@ -329,6 +332,7 @@ def patch_keywords(check=False):
 def patch_builder(check=False):
     """The list of panels TinyGFXBuilder offers. Returns the files that differ."""
     rows = [dict(id=name(e), driver=drv, width=e["w"], height=e["h"], mono=paged,
+                 **({"inch": e["inch"]} if "inch" in e else {}),
                  note=" ".join(e["note"].replace("**", "").split()))
             for drv in ORDER
             for entries, paged in ((DCS, False), (PAGED, True))

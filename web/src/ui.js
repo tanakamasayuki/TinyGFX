@@ -92,6 +92,36 @@ export function colorField(label, k, value, mono, set) {
 
 export const button = (label, onclick, o = {}) => h('button', { type: 'button', onclick, ...o }, label);
 
+// ---- how to use it ---------------------------------------------------------
+
+const READ = 'tinygfx-builder.read';
+let read = new Set();
+try { read = new Set(JSON.parse(localStorage.getItem(READ)) ?? []); } catch { /* nothing read yet */ }
+
+/** What a tab is for, and how to go about it: open until it has been closed once. */
+export function guide(id, title, lead, steps, ...more) {
+  return h('details', { class: 'guide', 'data-k': `guide-${id}`, open: !read.has(id), ontoggle: (e) => {
+    if (e.target.open) read.delete(id); else read.add(id);
+    try { localStorage.setItem(READ, JSON.stringify([...read])); } catch { /* private mode */ }
+  } }, h('summary', {}, h('strong', {}, title), h('span', { class: 'dim' }, lead)),
+  h('ol', {}, steps.map((s) => h('li', {}, s))), more);
+}
+
+const REPO = 'https://github.com/tanakamasayuki/TinyGFX/blob/main/docs/';
+/** A page of the documentation: in Japanese, or in English for everyone else. */
+export const docLink = (name, text) => h('a', { href: `${REPO}${name}${lang === 'ja' ? '.ja' : ''}.md`, target: '_blank', rel: 'noopener' }, text);
+
+/** Ask something in a dialog. Resolves to the value of the button pressed; null when it is called off. */
+export function ask(title, text, choices) {
+  return new Promise((resolve) => {
+    const box = h('dialog', { class: 'ask', onclose: () => { box.remove(); resolve(box.returnValue || null); } },
+      h('h2', {}, title), h('p', {}, text),
+      h('div', { class: 'row' }, h('span', { class: 'grow' }), choices.map(([value, label, main]) => button(label, () => box.close(value), { class: main ? 'primary' : '', 'data-k': `ask-${value || 'no'}` }))));
+    document.body.append(box);
+    box.showModal();
+  });
+}
+
 // ---- files -----------------------------------------------------------------
 
 const places = new Map();  // file name -> where it was saved last (or opened from)

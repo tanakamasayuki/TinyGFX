@@ -5,7 +5,7 @@
 import { codesOf, makeName, neededCodes, rangesOf } from './model.js';
 import { Surface, textWidth } from './raster.js';
 import { addFontFile, canBuild, googleFonts, previewFont, tools } from './sources.js';
-import { L, button, checkField, h, numField, paint, pickFile, selectField, textField } from './ui.js';
+import { L, button, checkField, guide, h, numField, paint, pickFile, selectField, textField } from './ui.js';
 
 const { fontTool } = tools;
 const ui = { font: 0, adding: false, query: '', kind: 'all', samples: new Map(), open: new Set(), scope: '' };
@@ -269,11 +269,15 @@ export function fontsView(app) {
   ui.font = Math.min(ui.font, fonts.length - 1);
   if (ui.font < 0) ui.font = 0;
   const adding = ui.adding || !fonts.length;
-  return h('div', { class: 'split' },
+  return h('div', { class: 'wide-page' }, guide('fonts', L('使い方', 'How to'), L('文字を出すには、フォントが 1 つ以上要ります。', 'Showing text needs at least one font.'), [
+    L('「用途から選ぶ」のカードを 1 つ押すのが早道です。書体も大きさも使う文字も決まります。', 'The quick way is a card under "Pick by purpose": it sets typeface, size and characters.'),
+    L('大きさ、太さ、使う文字を直します。プレビューは、パネルに出るのと同じ画素です。', 'Adjust the size, the weight and the characters. The preview shows the very pixels of the panel.'),
+    L('大きさ（B）を見ます。漢字をまとめて入れると大きくなるので、小さなマイコンでは使う字だけにします。', 'Watch the size in bytes. Whole sets of kanji are large; on a small microcontroller take only what you use.')]),
+  h('div', { class: 'split' },
     h('aside', { class: 'card' }, h('h3', {}, L('フォント', 'Fonts')),
       h('ul', { class: 'list' }, fonts.map((f, i) => h('li', {}, h('button', { type: 'button', 'aria-current': !adding && i === ui.font ? 'true' : undefined, onclick: () => { ui.font = i; ui.adding = false; app.render(); } },
         f.id, h('small', {}, ` ${f.source.em}px ${app.ctx.fonts.has(f.id) ? `${app.ctx.fonts.get(f.id).bytes.toLocaleString()} B` : '…'}`))))),
       button(L('＋ フォントを追加', '＋ Add a font'), () => { ui.adding = true; app.render(); }, { class: adding ? '' : 'primary', disabled: adding })),
-    h('div', { class: 'stack' }, adding ? addView(app) : settingsView(app, fonts[ui.font], ui.font)));
+    h('div', { class: 'stack' }, adding ? addView(app) : settingsView(app, fonts[ui.font], ui.font))), app.next('images'));
 }
 export const resetFonts = () => { ui.font = 0; ui.adding = false; ui.samples.clear(); };
