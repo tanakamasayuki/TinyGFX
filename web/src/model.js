@@ -61,7 +61,7 @@ export function panelDefaults(id) {
   if (!p) throw new Error(`unknown panel: ${id}`);
   const bus = defaultBus(p.mono);
   return { id, rotation: 0, rst: p.mono ? -1 : GENERIC.rst, bus: busOf(bus.type, bus), backlight: null,
-    deselect: [], ...(p.mono ? { bufferPages: 0 } : { bandRows: 0 }) };
+    deselect: [], bandRows: 0 };
 }
 
 /** Its panel is a stand-in, and says so (`undecided`), until the user has chosen one. */
@@ -215,14 +215,15 @@ function normalizePanel(p = {}) {
       ? { pin: pin(p.backlight.pin, 0), on: p.backlight.on ? 1 : 0 } : null,
     deselect: (Array.isArray(p.deselect) ? p.deselect : []).map((x) => pin(x, -1)).filter((x) => x >= 0).slice(0, 8),
   };
+  // Rows drawn at a time. 0: straight to the panel, or for a monochrome one a buffer for the whole screen.
+  out.bandRows = int(p.bandRows, 0, 0, Math.min(e.width, e.height));
+  if (e.mono) out.bandRows = out.bandRows < e.height ? out.bandRows & ~7 : 0;  // its memory is 8 rows to a byte
   if (p.undecided === true) out.undecided = true;
   if (typeof p.invert === 'boolean') out.invert = p.invert;
   if (e.mono) {
-    out.bufferPages = int(p.bufferPages, 0, 0, e.height >> 3);
     if (p.columnOffset != null) out.columnOffset = int(p.columnOffset, 0, 0, 255);
     if (p.contrast != null) out.contrast = int(p.contrast, 0xcf, 0, 255);
   } else {
-    out.bandRows = int(p.bandRows, 0, 0, Math.min(e.width, e.height));  // 0: straight to the panel
     if (typeof p.bgr === 'boolean') out.bgr = p.bgr;
     if (Array.isArray(p.mirror)) out.mirror = [!!p.mirror[0], !!p.mirror[1]];
     if (Array.isArray(p.offset)) out.offset = [int(p.offset[0], 0), int(p.offset[1], 0)];

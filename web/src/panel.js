@@ -124,6 +124,7 @@ export function panelView(app) {
   if (!e) return h('div', { class: 'page' }, help, now, ui.choosing && gallery(app, p, choose), app.next('fonts'));
 
   const b = p.bus;
+  const ramOf = (rows) => (rows * (e.mono ? e.width / 8 : (p.rotation & 1 ? e.height : e.width) * 2)).toLocaleString();
   const wiring = h('section', { class: 'card' }, h('h2', {}, L('配線', 'Wiring')),
     h('p', { class: 'dim' }, board ? L('ボードの中でつながっているので、このままで使えます。', 'These are connected inside the board; leave them as they are.')
       : L('はじめに入っている番号は例です。つないだとおりに直します。−1 は「つながっていない」です。', 'The numbers to begin with are examples: change them to what you connected. −1 means "not connected".')),
@@ -139,11 +140,11 @@ export function panelView(app) {
       b.type === 'spi' && numField(L('クロック（MHz）', 'Clock (MHz)'), 'bus-freq', b.freq / 1e6, (v) => setBus({ freq: v * 1e6 }), { min: 1, max: 80 }),
       numField(L('バックライト', 'Backlight'), 'bl', p.backlight?.pin, (v) => set({ backlight: v === null || v < 0 ? null : { pin: v, on: p.backlight?.on ?? 1 } }), { min: -1, max: 255, empty: none }),
       p.backlight && selectField(L('点灯', 'Lit when'), 'bl-on', p.backlight.on, [[1, 'HIGH'], [0, 'LOW']], (v) => set({ backlight: { ...p.backlight, on: v } })),
-      e.mono && selectField(L('バッファ', 'Buffer'), 'pages', p.bufferPages, [[0, L('画面全体（{0} B）', 'Whole screen ({0} B)', e.width * e.height / 8)], ...[1, 2, 4].filter((n) => n < e.height / 8).map((n) => [n, L('{0} ページ（{1} B）', '{0} page(s) ({1} B)', n, e.width * n)])], (v) => set({ bufferPages: v })),
-      !e.mono && selectField(L('描き方', 'Drawing'), 'band', p.bandRows, [[0, L('直接（バッファなし）', 'Straight to the panel (no buffer)')], ...[...new Set([1, 2, 4, 8, 16, 32, p.bandRows])].filter(Boolean).sort((x, y) => x - y)
-        .map((n) => [n, L('帯 {0} 行（RAM {1} B）', 'In bands of {0} row(s) (RAM {1} B)', n, ((p.rotation & 1 ? e.height : e.width) * n * 2).toLocaleString())])], (v) => set({ bandRows: v })),
-      !e.mono && h('p', { class: 'dim wide', style: 'margin:0' }, L('直接は、いちばん小さく済みますが、描き直すとちらつきます。帯は、少しずつ RAM に描いてから送るので、ちらつきません。行が多いほど速くなります。', 'Straight is the smallest, but flickers when a screen is drawn again. Bands are drawn in RAM and then sent, so nothing flickers; the more rows, the faster.')),
-      e.mono && h('p', { class: 'dim wide', style: 'margin:0' }, L('描く絵を RAM にためる大きさです。RAM が 2 KB くらいのマイコンでは小さくします。', 'How much RAM holds the picture while it is drawn. Make it small on a microcontroller with about 2 KB.'))),
+      selectField(L('描き方', 'Drawing'), 'band', p.bandRows, [[0, e.mono ? L('画面全体をためる（RAM {0} B）', 'The whole screen (RAM {0} B)', ramOf(e.height)) : L('直接（バッファなし）', 'Straight to the panel (no buffer)')],
+        ...[...new Set([...(e.mono ? [8, 16, 32] : [1, 2, 4, 8, 16, 32]), p.bandRows])].filter((n) => n && (!e.mono || n < e.height)).sort((x, y) => x - y)
+          .map((n) => [n, L('帯 {0} 行（RAM {1} B）', 'In bands of {0} row(s) (RAM {1} B)', n, ramOf(n))])], (v) => set({ bandRows: v })),
+      h('p', { class: 'dim wide', style: 'margin:0' }, e.mono ? L('画面全体は、変わったところだけを送れるので速く描けます。帯は、RAM が 2 KB くらいのマイコン向けです。どちらもちらつきません。', 'The whole screen is fast, as only what has changed is sent. Bands are for a microcontroller with about 2 KB of RAM. Neither flickers.')
+        : L('直接は、いちばん小さく済みますが、描き直すとちらつきます。帯は、少しずつ RAM に描いてから送るので、ちらつきません。行が多いほど速くなります。', 'Straight is the smallest, but flickers when a screen is drawn again. Bands are drawn in RAM and then sent, so nothing flickers; the more rows, the faster.'))),
     !board && wires(p, e)),
     fold('panel-details', L('映りがおかしいとき・細かい設定', 'When the picture is wrong, and other settings'), [h('div', { class: 'fields' },
       tri(L('色の反転', 'Inversion'), 'invert', L('反転する', 'On'), L('反転しない', 'Off')),

@@ -4,7 +4,7 @@
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/FontCell.h>
 
-uint8_t buffer[128 * 1];
+uint8_t buffer[128 * 1];  // 8 of the rows at a time
 TinyGFXBusI2C bus(Wire, /*address*/ 0x3C);
 TinyGFXPanelSSD1306_128x64 panel(bus, buffer, /*bufferPages*/ 1);
 TinyGFX lcd(panel);
@@ -31,6 +31,8 @@ void setup() {
 }
 
 void loop() {
+  // When temp has changed, draw that part again:
+  // panel.render(lcd, drawMain, 64, 0, 48, 14);
 }
 
 // ---- data ------------------------------------------------------------------

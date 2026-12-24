@@ -4,7 +4,7 @@
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftSPI.h>
 #include <TinyGFX/panels/ST7789_240x240.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/FontCell.h>
 #include <TinyGFX/BusCapture.h>
 #include <tgfx_host_probe.h>

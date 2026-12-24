@@ -290,6 +290,60 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
     return true;
   }
 
+  /// The loop behind render() over a part of the screen, with any buffer. Only
+  /// the pages the part touches are sent. With a whole-screen buffer the rest
+  /// of the buffer stays as it is; with a smaller one the scene is drawn again
+  /// a band at a time, over the whole of those pages.
+  ///
+  /// It is not a template on the callable: a second drawing function costs a
+  /// call, not another copy of the loop.
+  template <class Panel, class G, class F>
+  static void renderPart(Panel& panel, G& gfx, F& draw, int16_t x, int16_t y, int16_t w, int16_t h) {
+    Call<G, F> call = {&gfx, &draw};
+    runPart(panel, gfx, &Call<G, F>::go, &call, x, y, w, h);
+  }
+
+  template <class G, class F>
+  struct Call {
+    G* gfx;
+    F* draw;
+    static void go(void* self) { Call& c = *static_cast<Call*>(self); (*c.draw)(*c.gfx); }
+  };
+
+  template <class Panel, class G>
+  static void runPart(Panel& panel, G& gfx, void (*draw)(void*), void* ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
+    TinyGFXDriverPaged& self = panel;
+    if (x < 0) { w = (int16_t)(w + x); x = 0; }
+    if (y < 0) { h = (int16_t)(h + y); y = 0; }
+    if (w > (int16_t)(self._width - x)) w = (int16_t)(self._width - x);
+    if (h > (int16_t)(self._height - y)) h = (int16_t)(self._height - y);
+    if (w <= 0 || h <= 0) return;  // nothing of it is on the screen
+    int16_t ax;
+    int16_t ay;
+    int16_t bx;
+    int16_t by;
+    self.toBuffer(x, y, &ax, &ay);
+    self.toBuffer((int16_t)(x + w - 1), (int16_t)(y + h - 1), &bx, &by);
+    if (ay > by) { const int16_t t = ay; ay = by; by = t; }
+    ay = (int16_t)(ay >> 3);
+    by = (int16_t)(by >> 3);
+    if (self._bandPages == 0) {
+      gfx.setClipRect(x, y, w, h);
+      gfx.fillRect(x, y, w, h, 0);
+      draw(ctx);
+      gfx.resetClipRect();
+      panel.display();
+      return;
+    }
+    for (; ay <= by; ay = (int16_t)(ay + self._bandPages)) {
+      self.setBandPage(ay);
+      self.clearBuffer();
+      draw(ctx);
+      if (self._dirtyHi > by - ay) self._dirtyHi = (int16_t)(by - ay);
+      panel.display();
+    }
+  }
+
   /// `buffer` normally holds the whole screen: w * h / 8 bytes.
   ///
   /// Pass `bufferPages` to hand over less than that - `w * bufferPages` bytes -

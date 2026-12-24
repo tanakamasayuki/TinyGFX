@@ -84,6 +84,28 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
   void setSleep(bool sleep) { cmd(sleep ? 0x10 : 0x11); }
   void displayOn(bool on) { cmd(on ? 0x29 : 0x28); }
 
+  // ---- the calls of a panel with a buffer --------------------------------
+  //
+  // So that a sketch written for a monochrome panel, or for bands
+  // (TinyGFX/Bands.h), builds for this one as it is. Without a buffer the
+  // drawing goes straight to the screen, so a part drawn again can flicker.
+  // Here a part is a clip rectangle: a drawing function that sets the clip
+  // itself draws outside the part too.
+
+  /// Nothing is waiting: everything drawn is on the screen already.
+  void display() {}
+
+  template <class G, class F>
+  bool render(G& gfx, F draw) { draw(gfx); return true; }
+
+  template <class G, class F>
+  bool render(G& gfx, F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
+    gfx.setClipRect(x, y, w, h);
+    draw(gfx);
+    gfx.resetClipRect();
+    return true;
+  }
+
   // ---- read-back --------------------------------------------------------
   //
   // Not calling these costs nothing at all: an inline member function that is

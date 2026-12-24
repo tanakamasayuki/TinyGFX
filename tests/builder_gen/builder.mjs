@@ -94,7 +94,7 @@ const SAMPLES = {
     return p;
   },
   async MonoDisplay() {
-    const p = project('MonoDisplay', { ...model.panelDefaults('SSD1306_128x64'), bufferPages: 1 });
+    const p = project('MonoDisplay', { ...model.panelDefaults('SSD1306_128x64'), bandRows: 8 });
     await font(p, 'body', 'DotGothic16', 16, '', 176);
     p.screens.push({ id: 'Main', background: 0, items: [
       { type: 'line', x: 0, y: 16, x2: 127, y2: 16, color: 0xffff },
@@ -181,7 +181,7 @@ const TEXT = `\ufeff<p class="a">室温 25℃ 😀</p>\r\n\t\\0 ??/ ???) \u007f\
 const VARIANTS = {
   files: async () => ({ ...model.newProject(), files: [fileOf('raw', RAW), fileOf('page', TEXT, { text: true })] }),
   several: async () => several(committed('ColorDisplay')),
-  pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bufferPages: 1 } }; },
+  pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bandRows: 8 } }; },
   bands: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 1, rotation: 1 } }; },
   color: async () => committed('ColorDisplay'),
   mono: async () => committed('MonoDisplay'),
@@ -192,7 +192,7 @@ const VARIANTS = {
     mirror: [true, false], offset: [2, 1], backlight: { pin: 9, on: 0 }, deselect: [7, 8] } }),
   oled: async () => ({ ...committed('MonoDisplay'), panel: { ...model.panelDefaults('SH1106_128x64'), rst: 7, contrast: 80, invert: false,
     columnOffset: 2, rotation: 2, bus: { type: 'softi2c', sda: 3, scl: 4, address: 0x3d } } }),
-  spioled: async () => ({ ...committed('MonoDisplay'), screens: [], panel: { ...model.panelDefaults('SSD1306_128x32'), bufferPages: 1,
+  spioled: async () => ({ ...committed('MonoDisplay'), screens: [], panel: { ...model.panelDefaults('SSD1306_128x32'), bandRows: 8,
     bus: { type: 'spi', dc: 3, cs: 4 } } }),
   esp32spi: async () => ({ ...committed('ColorDisplay'), panel: { ...model.panelDefaults('ILI9341_240x320'),
     bus: { type: 'spi', dc: 27, cs: 14, freq: 40000000, sck: 18, miso: 19, mosi: 23 } } }),
@@ -270,7 +270,7 @@ async function unit() {
 
   // What is not used is not written.
   const bare = await sketchOf(model.newProject());
-  assert(!/FontCell|Image\.h|TileCanvas|extern|---- data/.test(bare));
+  assert(!/FontCell|Image\.h|Bands\.h|extern|---- data/.test(bare));
   const color = model.normalize(sample('ColorDisplay'));
   const free = { ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } };
   assert(!/TinyGFXBus|panels\/|^TinyGFX lcd/m.test(await sketchOf(free)), 'fonts and screens stand alone');
@@ -280,8 +280,8 @@ async function unit() {
     bgr: true, mirror: [true, false], offset: [0, 80], rotation: 3, backlight: { pin: 9, on: 0 }, deselect: [7] } });
   const order = ['pinMode(7, OUTPUT)', 'setOffset(0, 80)', 'setRgbOrder(true)', 'setMirror(true, false)', 'lcd.begin()', 'setRotation(3)',
     'invertDisplay(false)', 'lcd.fillScreen', 'digitalWrite(9, LOW)'];
-  for (const bandRows of [0, 4]) {  // in bands it is the canvas that starts the panel and draws
-    const names = bandRows ? order.map((x) => x.replace('lcd.begin', 'canvas.begin').replace('lcd.fillScreen', 'canvas.render')) : order;
+  for (const bandRows of [0, 4]) {
+    const names = bandRows ? order.map((x) => x.replace('lcd.fillScreen', 'panel.render(lcd')) : order;
     const made = await sketchOf({ ...tuned, panel: { ...tuned.panel, bandRows } });
     const at = names.map((x) => made.indexOf(x));
     assert(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `${names[at.findIndex((x, i) => x < 0 || (i && x < at[i - 1]))]} is out of place`);
@@ -320,7 +320,7 @@ async function unit() {
   const plain = makeSketch(color, await compile(color, deps));
   assert(plain.includes('void drawMain(TinyGFX& g) {\n  g.fillScreen(0x0000);\n  g.fillRect(0, 0, 240, 28, 0x1945);'));
   assert(plain.includes('g.drawRightString("-12.5", 200, 50);  // temp') && plain.includes('// graph: x 8, y 140, 224 x 92'));
-  assert(/void setup\(\) \{\n  lcd.begin\(\);\n  drawMain\(lcd\);\n\}\n\nvoid loop\(\) \{\n\}\n/.test(plain));
+  assert(/void setup\(\) \{\n  lcd.begin\(\);\n  drawMain\(lcd\);\n\}\n\nvoid loop\(\) \{\n  \/\/ When battery has changed, draw that part again:\n  \/\/ panel\.render\(lcd, drawMain, 180, 6, 52, 16\);\n\}\n/.test(plain));
   assert(!/snprintf|millis|namespace|static inline|struct /.test(plain));
   const layered = structuredClone(color);
   layered.screens[0].items = [{ ...color.screens[0].items.find((i) => i.id === 'temp'), bg: null }, color.screens[0].items[0]];

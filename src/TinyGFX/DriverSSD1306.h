@@ -109,9 +109,25 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
     return renderPageRange(*this, gfx, draw, firstPage, pageCount);
   }
 
+  /// The same, over a part of the screen given in pixels, with any buffer and
+  /// at any rotation: the way to change a value without drawing the rest. A
+  /// colour panel in bands (TinyGFX/Bands.h) takes the same call.
+  ///
+  ///   panel.render(lcd, drawMain, 68, 48, 60, 16);
+  ///
+  /// Only the pages (8 rows) it touches are sent, over the full width. With a
+  /// whole-screen buffer the part is a clip rectangle, so there the drawing
+  /// function must not set the clip itself.
+  template <class G, class F>
+  bool render(G& gfx, F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
+    renderPart(*this, gfx, draw, x, y, w, h);
+    return true;
+  }
+
   // Deliberately not virtual - not worth charging everyone for
   void invertDisplay(bool invert) { cmd(invert ? 0xA7 : 0xA6); }
   void setSleep(bool sleep) { cmd(sleep ? 0xAE : 0xAF); }
+  void displayOn(bool on) { setSleep(!on); }  // the same command here; a colour panel has both
   void setContrast(uint8_t value) { cmd(0x81); cmd(value); }
 };
 

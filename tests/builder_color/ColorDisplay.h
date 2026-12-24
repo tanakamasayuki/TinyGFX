@@ -40,6 +40,8 @@ void setup() {
 }
 
 void loop() {
+  // When battery has changed, draw that part again:
+  // panel.render(lcd, drawMain, 180, 6, 52, 16);
 }
 
 // ---- data ------------------------------------------------------------------

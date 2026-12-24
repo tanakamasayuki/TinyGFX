@@ -90,12 +90,15 @@ function screenFunction(screen, name, ctx, names, sized) {
 
 /** The bus and the panel, as globals. */
 function panelGlobals(p, e, width) {
-  const band = p.bandRows ? `${width} * ${p.bandRows}` : '';
   const cls = `TinyGFXPanel${e.id}`;
-  const pages = p.bufferPages;
-  return (e.mono ? `uint8_t buffer[${pages ? `${e.width} * ${pages}` : `${cls}::kBufferBytes`}];\n` : '') + busLine(p.bus)
-    + `${cls} panel(bus, ${e.mono ? `buffer${pages ? `, /*bufferPages*/ ${pages}` : ''}` : `/*rst*/ ${p.rst}`});\n`
-    + (band ? `uint16_t band[${band}];  // ${p.bandRows} of the rows at a time\nTinyGFXTileCanvas canvas(panel, band, ${band});\n` : 'TinyGFX lcd(panel);\n');
+  const rows = p.bandRows;
+  const pages = rows >> 3;  // of a monochrome panel
+  const note = rows ? `  // ${rows} of the rows at a time` : '';
+  return (e.mono ? `uint8_t buffer[${rows ? `${e.width} * ${pages}` : `${cls}::kBufferBytes`}];${note}\n` : rows ? `uint16_t buffer[${width} * ${rows}];${note}\n` : '')
+    + busLine(p.bus)
+    + (e.mono ? `${cls} panel(bus, buffer${rows ? `, /*bufferPages*/ ${pages}` : ''});\n`
+      : rows ? `TinyGFXBands<${cls}> panel(buffer, bus, /*rst*/ ${p.rst});\n` : `${cls} panel(bus, /*rst*/ ${p.rst});\n`)
+    + 'TinyGFX lcd(panel);\n';
 }
 
 /** What setup() does before anything is drawn. */
@@ -110,9 +113,8 @@ function panelStart(p, e) {
   if (e.mono && p.rst >= 0) {
     s += `  pinMode(${p.rst}, OUTPUT);  // reset\n  digitalWrite(${p.rst}, LOW);\n  delay(10);\n  digitalWrite(${p.rst}, HIGH);\n  delay(10);\n`;
   }
-  const top = p.bandRows ? 'canvas' : 'lcd';
-  s += `${busBegin(p.bus)}  ${top}.begin();\n`;
-  if (p.rotation) s += `  ${top}.setRotation(${p.rotation});\n`;
+  s += `${busBegin(p.bus)}  lcd.begin();\n`;
+  if (p.rotation) s += `  lcd.setRotation(${p.rotation});\n`;
   // And these are commands: before begin() they would be lost or overwritten.
   if (p.invert !== undefined) s += `  panel.invertDisplay(${p.invert});\n`;
   if (p.contrast !== undefined) s += `  panel.setContrast(${p.contrast});\n`;
@@ -128,7 +130,7 @@ export function makeSketch(whole, ctx) {
 
   // Everything is global here, so no two may meet.
   const names = new Map();
-  const taken = ['bus', 'panel', 'lcd', 'buffer', 'canvas', 'band', 'setup', 'loop'];
+  const taken = ['bus', 'panel', 'lcd', 'buffer', 'setup', 'loop'];
   const name = (kind, id) => {
     const made = makeName(calledIn(kind, id), kind, taken);
     taken.push(made, `${made}Size`);
@@ -142,7 +144,7 @@ export function makeSketch(whole, ctx) {
 
   let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n#include <TinyGFX.h>\n`;
   if (e) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
-  if (e && p.bandRows) s += '#include <TinyGFX/TileCanvas.h>\n';
+  if (e && p.bandRows && !mono) s += '#include <TinyGFX/Bands.h>\n';
   if (ctx.fonts.size) s += '#include <TinyGFX/FontCell.h>\n';
   if (ctx.images.size) s += '#include <TinyGFX/Image.h>\n';
   s += e ? `\n${panelGlobals(p, e, width)}` : '\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   TinyGFX lcd(panel);\n';
@@ -168,18 +170,16 @@ export function makeSketch(whole, ctx) {
   for (const x of screens) s += `\n${screenFunction(x, names.get(`draw ${x.id}`), ctx, names, sized)}`;
 
   s += `\nvoid setup() {\n${e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}`;
-  // In bands or pages the drawing is a function that is called several times over.
-  const paged = !!e && mono && p.bufferPages > 0;
-  const band = !!e && p.bandRows > 0;
-  const inParts = (draw) => (band ? `canvas.render(${draw});` : `panel.render(lcd, ${draw});`);
-  const send = mono && !paged ? '  panel.display();\n' : '';
+  // In bands the drawing is a function that is called several times over.
+  const bands = !!e && p.bandRows > 0;
+  const send = mono && !bands ? '  panel.display();\n' : '';
   if (screens.length) {
     const [first] = screens;
     const nameOf = (x) => names.get(`draw ${x.id}`);
     // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
-    const call = (x) => (!paged && !band ? `${nameOf(x)}(lcd);`
-      : inParts(x.background === null && x !== first ? `[](TinyGFX& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)));
-    if (first.background === null && !paged && !band) s += '  lcd.fillScreen(0x0000);\n';
+    const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
+      : `panel.render(lcd, ${x.background === null && x !== first ? `[](TinyGFX& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
+    if (first.background === null && !bands) s += '  lcd.fillScreen(0x0000);\n';
     s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
   } else {
     const [first] = ctx.fonts;
@@ -188,10 +188,14 @@ export function makeSketch(whole, ctx) {
     const text = first ? String.fromCodePoint(...(typed.length ? typed : first[1].needed).filter((c) => !first[1].absent.includes(c)).slice(0, 8)) : '';
     const body = (g, pad) => (first ? `${pad}${g}.setFont(&${names.get(`font ${first[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
       : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
-    s += paged || band ? `  ${inParts(`[](TinyGFX& g) {\n${body('g', '    ')}  }`)}\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
+    s += bands ? `  panel.render(lcd, [](TinyGFX& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
   }
   // Last: what the panel holds at power-on is never seen.
   if (e && p.backlight) s += `  pinMode(${p.backlight.pin}, OUTPUT);  // backlight\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n`;
-  s += '}\n\nvoid loop() {\n}\n';
+  // How to show a change, by the first value there is.
+  const [first] = screens;
+  const value = e && first && first.background !== null && first.items.find((it) => it.type === 'value' && ctx.fonts.has(it.font));
+  const font = value && ctx.fonts.get(value.font);
+  s += `}\n\nvoid loop() {\n${value ? `  // When ${value.id} has changed, draw that part again:\n  // panel.render(lcd, ${names.get(`draw ${first.id}`)}, ${value.x}, ${textTop(font, value)}, ${value.w}, ${font.lineHeight * value.size});\n` : ''}}\n`;
   return tables ? `${s}${heading('data')}${tables.trimEnd()}\n` : s;
 }

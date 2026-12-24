@@ -15,7 +15,7 @@
   "rst": -1,
   "backlight": null,
   "deselect": [],
-  "bufferPages": 1
+  "bandRows": 8
  },
  "fonts": [
   {
