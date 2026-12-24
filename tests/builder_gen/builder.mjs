@@ -1,7 +1,7 @@
 // TinyGFXBuilder without its page: the modules the page runs, driven by Node.
 //
 //   node builder.mjs samples [--check] [name]  sample projects, and the sketches the tests run
-//   node builder.mjs preview <project> <screen> <values.json> <out.ppm>
+//   node builder.mjs preview <project> <jobs.json>    its screens as images: [[screen, values, out.ppm], ...]
 //   node builder.mjs variant <name>         a sketch, as the page gives it
 //   node builder.mjs sketch <project>       a project's sketch, to stdout
 //   node builder.mjs unit                   the rules that need no compiler
@@ -24,7 +24,8 @@ const sketchOf = async (project) => makeSketch(project, await compile(project, d
 async function preview(project, screenId, values) {
   const { width, height, mono } = model.surfaceOf(project);
   const s = new raster.Surface(width, height, mono);
-  raster.drawScreen(s, project.screens.find((x) => x.id === screenId), await compile(project, deps), values);
+  const ctx = await compile(project, deps);
+  for (const id of screenId.split('+')) raster.drawScreen(s, project.screens.find((x) => x.id === id), ctx, values);  // 'Main+Dialog': the one over the other
   return s;
 }
 
@@ -184,6 +185,10 @@ const VARIANTS = {
   pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bandRows: 8 } }; },
   bands: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 1, rotation: 1 } }; },
   color: async () => committed('ColorDisplay'),
+  classcolor: async () => ({ ...several(committed('ColorDisplay')), code: { form: 'class', print: true, trim: true, example: 'all' } }),
+  classbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { form: 'class' }, panel: { ...p.panel, bandRows: 1 } }; },
+  classmono: async () => { const p = committed('MonoDisplay'); return { ...p, code: { form: 'class' }, panel: { ...p.panel, bandRows: 0 } }; },
+  classpages: async () => ({ ...several(committed('MonoDisplay')), code: { form: 'class' } }),
   // Every setting of "How it is made" at once: with print(), and without what is not used.
   setcolor: async () => ({ ...committed('ColorDisplay'), code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...model.panelDefaults('ST7789_240x240'), bus: { type: 'spi', dc: 3, cs: 4, freq: 24e6 } } }),
   setbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...p.panel, bandRows: 1 } }; },
@@ -215,6 +220,7 @@ const RUN = {
   'builder_color/ColorDisplay.h': (p) => (p.name === 'ColorDisplay' ? p : null),
   'builder_color/ColorBands.h': (p) => (p.name === 'ColorDisplay' ? { ...p, panel: { ...p.panel, bandRows: 7 } } : null),
   'builder_mono/MonoDisplay.h': (p) => (p.name === 'MonoDisplay' ? p : null),
+  'builder_mono/MonoClass.h': (p) => (p.name === 'MonoDisplay' ? { ...p, code: { ...p.code, form: 'class' } } : null),
 };
 
 async function samples(checkOnly, only) {
@@ -362,7 +368,32 @@ async function unit() {
   Object.assign(boxed.screens[0].items.find((i) => i.id === 'temp'), { bg: 0x1945 });
   const box = await written(boxed, {});
   assert(box.includes('g.drawRightString("-12.5", 200, 50, 132);') && box.includes('g.drawRightString("100%", 232, 6);'));
-  assert.deepEqual(model.normalize({ ...color, code: { print: 1, fill: 'x); evil(', example: 9 } }).code, { print: false, trim: false, fill: '', example: 'first' });
+  assert.deepEqual(model.normalize({ ...color, code: { print: 1, fill: 'x); evil(', example: 9 } }).code, { form: 'plain', print: false, trim: false, fill: '', example: 'first' });
+
+  // A class for each screen: the same calls whatever the way of drawing, and names that meet nothing.
+  const one = async (p, panel = {}, code = {}) => written(p, { form: 'class', ...code }, panel);
+  const forms = await Promise.all([one(color), one(color, { bandRows: 4 }), one(mono), one(mono, { bandRows: 0 })]);
+  for (const t of forms) assert(t.includes('\n  mainScreen.show();\n') && t.includes('  void temp(const char* text) {') && t.includes('char tempText[8] = "-12.5";') && !/void draw\w+\(TinyGFX& g\) \{\n\}/.test(t));
+  assert(forms[0].includes('&& shown == this) drawTemp(lcd);') && forms[1].includes('canvas.render(lcd, [this]') && forms[2].includes('panel.render(lcd, [this]') && forms[3].includes('&& shown == this) { drawTemp(lcd); panel.display(); }'));
+  assert(forms[0].includes('  // mainScreen.battery("100%");  // up to 7 bytes') && (await one(color, {}, { example: 'all' })).includes('  // mainScreen.redraw(graphX, graphY, graphW, graphH);'));
+  const odd = several(color);
+  odd.screens.push({ ...odd.screens[0], id: 'clock' }, { ...odd.screens[1], id: 'ClockScreen' });
+  for (const [i, id] of ['show', 'draw', 'redraw', 'keep', 'lcd', 'fontBody', 'clockScreen', 'delay', 'a', 'aText', 'drawA'].entries()) odd.screens[1].items.push({ ...odd.screens[0].items[0], id, y: i * 9 });
+  const strange = await one(odd);
+  const inside = /class SetupScreen \{[\s\S]+?\n\};/.exec(strange)[0];
+  const members = [...inside.matchAll(/^  (?:void|char) (\w+)/gm)].map((m) => m[1]);
+  assert.equal(new Set(members).size, members.length, `${members}`);
+  for (const x of ['keep', 'lcd', 'fontBody', 'clockScreen']) assert(!members.includes(x), `${x} hides the one outside`);
+  assert.equal(new Set(strange.match(/^class \w+/gm)).size, 5);
+  assert.equal(new Set(strange.match(/^\w+Screen\w* \w+;/gm)).size, 5);
+  // Written over by itself only when that is all there is to do: nothing on top, one colour behind.
+  const busy = structuredClone(color);
+  const [temp, battery] = ['temp', 'battery'].map((id) => busy.screens[0].items.find((i) => i.id === id));
+  Object.assign(temp, { bg: null });
+  battery.bg = null;
+  busy.screens[0].items.push({ type: 'line', x: 70, y: 60, x2: 90, y2: 60, color: 0xffff });
+  const over = await one(busy);
+  assert(/sizeof\(tempText\)\)\) redraw\(68, 50, 132, \d+\);/.test(over) && over.includes('&& shown == this) drawBattery(lcd);') && over.includes('g.setTextColor(0x9F35, 0x1945);'));
 
   const layered = structuredClone(color);
   layered.screens[0].items = [{ ...color.screens[0].items.find((i) => i.id === 'temp'), bg: null }, color.screens[0].items[0]];
@@ -529,7 +560,10 @@ else if (cmd === 'sketch') {  // with other settings: '{"code":{"trim":true},"pa
 }
 else if (cmd === 'variant') process.stdout.write(await variant(args[0]));
 else if (cmd === 'preview') {
-  const s = await preview(read(args[0]), args[1], JSON.parse(args[2]));
-  writeFileSync(args[3], Buffer.concat([Buffer.from(`P6\n${s.width} ${s.height}\n255\n`), Buffer.from(s.toBytes(3))]));
+  const project = read(args[0]);
+  for (const [screen, values, out] of JSON.parse(readFileSync(args[1], 'utf8'))) {
+    const s = await preview(project, screen, values);
+    writeFileSync(out, Buffer.concat([Buffer.from(`P6\n${s.width} ${s.height}\n255\n`), Buffer.from(s.toBytes(3))]));
+  }
 } else if (cmd === 'unit') await unit();
 else { console.error('samples [--check] | sketch | preview | variant | unit'); process.exitCode = 2; }

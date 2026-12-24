@@ -25,6 +25,7 @@
   "bandRows": 0
  },
  "code": {
+  "form": "plain",
   "print": false,
   "trim": false,
   "fill": "",

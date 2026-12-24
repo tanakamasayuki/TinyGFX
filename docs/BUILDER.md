@@ -98,6 +98,47 @@ Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes th
 - `#define TINYGFX_MONO_BUFFER_PAGES`, at the top for an OLED, leaves out code that is not needed.
   When you change the size of the buffer, change it together with the number given to `panel(...)`. If they differ, nothing appears
 
+### Choosing the form
+
+"**Form**" in "How it is made" makes a screen a **function** or a **class**. To begin with it is a function.
+
+| Form | Good for |
+| --- | --- |
+| **A function for each screen** | Changing whatever you like in what comes out. The shortest. The examples in this guide use it |
+| **A class for each screen** | Many values that change, several screens, or a way of drawing or a layout you may still change |
+
+The class has a function for each value, so that one line changes it. That line is the same drawing straight, in bands or on an OLED.
+
+```cpp
+void setup() {
+  lcd.begin();
+  mainScreen.show();                 // shows the screen "Main"
+}
+
+void loop() {
+  char text[8];
+  const int16_t t = readTenths();    // 215 for 21.5 degrees
+  snprintf(text, sizeof text, "%d.%d", t / 10, t % 10);   // a number into text (example 3)
+  mainScreen.temp(text);             // changes the value "temp"; the same value again draws nothing
+  delay(500);
+}
+```
+
+| The call | What it does |
+| --- | --- |
+| `mainScreen.show()` | Shows the screen, with the values given last |
+| `mainScreen.temp("21.5")` | Changes a value. **While another screen is showing it is only remembered**, and appears with the next `show()` |
+| `mainScreen.redraw(x, y, w, h)` | Draws that part again. Does nothing while the screen is not showing |
+
+- `temp` is the name you gave the value under Screens. A name that cannot be used, or is taken, comes out slightly changed
+- A value has a longest length. `char tempText[8]` holds 7 bytes, and **the rest is cut off** (a Japanese character takes 3 bytes).
+  Raise the number if you need more. With your longest value as the "Example", it comes out large enough
+- A screen without a background, such as a dialog, is written to go over the first screen. Close it with `mainScreen.show()`.
+  Values of the screen below that changed meanwhile are there when it closes
+- Keep your own drawing outside `draw()`, and you can replace the class as a whole after a change to the layout.
+  Only what has to be drawn with every `show()` is called from inside `draw()`
+- Compared with writing the same by hand, the examples take 48 to 120 B more on a CH32V003 and up to 170 B more on an Uno (with bands it can be less)
+
 ### Choosing what goes into the sketch
 
 "How it is made" has these choices as well. The sketch runs with all of them left alone, and changes on the page as soon as you change one.
@@ -135,6 +176,7 @@ This is easiest when `draw…()` holds only what never changes, and the values a
 ## 3. Making it yours, by example
 
 They all use `lcd`, `drawMain`, `fontBody` and `fontBig` of the example "A colour screen".
+With the [class](#choosing-the-form) form, the class takes care of examples 1, 2, 4, 5, 6, 7 and 10 for you.
 [examples/BuilderDisplay](../examples/BuilderDisplay) is a complete sketch made of examples 1 to 4 and 8.
 
 | Example | When |

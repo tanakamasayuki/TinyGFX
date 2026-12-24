@@ -36,8 +36,14 @@ def node(*args, script="builder.mjs"):
     return r.stdout
 
 
-def preview(project: Path, screen, values, out: Path):
-    """What the page shows for a screen, as an image."""
+def previews(project: Path, jobs, folder: Path):
+    """What the page shows, as images. A job is a screen and its values; 'Main+Dialog' is the one over the other."""
     from PIL import Image
-    node("preview", project, screen, json.dumps(values), out)
-    return Image.open(out).convert("RGB")
+    outs = [folder / f"shown{i}.ppm" for i in range(len(jobs))]
+    (folder / "jobs.json").write_text(json.dumps([[s, v, str(o)] for (s, v), o in zip(jobs, outs)]))
+    node("preview", project, folder / "jobs.json")
+    return [Image.open(o).convert("RGB") for o in outs]
+
+
+def preview(project: Path, screen, values, folder: Path):
+    return previews(project, [(screen, values)], folder)[0]

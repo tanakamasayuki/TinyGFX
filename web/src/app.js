@@ -192,7 +192,8 @@ function codeView() {
     L('Arduino IDE で TinyGFX をインストールします。', 'Install TinyGFX in the Arduino IDE.'),
     L('{0} を保存して開き、書き込みます。まず映るかを確かめます。', 'Save {0}, open it and upload. First see that it shows.', sketchFile()),
     L('あとは自分のものとして書き換えます。変わる文字は、"…" を自分の変数に置き換えます。', 'From there it is yours to change. For text that changes, put your own variable in place of the "…".'),
-    L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、draw…() の関数だけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its draw…() function over again.')],
+    store.project.code.form === 'class' ? L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、その画面のクラスだけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its class over again.')
+      : L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、draw…() の関数だけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its draw…() function over again.')],
   h('p', { class: 'dim' }, docLink('GUIDE_BEGINNER', L('何も映らないとき', 'When nothing shows'))));
   if (app.converting) return h('div', { class: 'page' }, help, h('section', { class: 'card' }, h('p', { class: 'dim', style: 'margin:0' }, L('画像を変換しています…', 'Converting the pictures…'))));
   const sketch = makeSketch(store.project, app.ctx);

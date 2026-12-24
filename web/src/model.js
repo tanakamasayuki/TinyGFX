@@ -191,12 +191,13 @@ const creditOf = (a) => Object.fromEntries(['typeface', 'author', 'license', 'li
   .filter((k) => a?.[k]).map((k) => [k, oneLine(a[k], 300)]));
 
 /**
- * How the sketch is written, beside `panel.bandRows`: with print(); without what
+ * How the sketch is written, beside `panel.bandRows`: a function for each screen,
+ * or a class (`form`); with print(); without what
  * it does not use; what matters in a fill, speed or size ('' is TinyGFX's own
  * choice); which examples of a change stand in loop().
  */
 function normalizeCode(c) {
-  return { print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small', 'fast'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
+  return { form: oneOf(c?.form, ['plain', 'class'], 'plain'), print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small', 'fast'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
 }
 
 function normalizePanel(p = {}) {

@@ -12,6 +12,10 @@
 namespace made {
 #include "MonoDisplay.h"
 }
+// The same project, as a class.
+namespace classes {
+#include "MonoClass.h"
+}
 
 static const int W = 128, H = 64;
 
@@ -54,6 +58,11 @@ void setup() {
   for (unsigned i = 0; i < sizeof(model); ++i) model[i] = 0xA5;  // anything at power-on
   made::setup();
   shot("setup");
+  for (unsigned i = 0; i < sizeof(model); ++i) model[i] = 0xA5;
+  classes::setup();
+  shot("class");
+  classes::mainScreen.temp("7");
+  shot("changed");
   tgfxTestDone();
 }
 void loop() {}

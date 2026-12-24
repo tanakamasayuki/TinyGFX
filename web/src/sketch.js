@@ -2,7 +2,8 @@
 // more: plain TinyGFX calls, one for each item and in the order of the screen,
 // for the user to change. It is not read back, so it needs no names to hold on to.
 import { PANELS } from './panels.js';
-import { codesOf, makeName, shownOnly, surfaceOf } from './model.js';
+import { codesOf, isName, makeName, shownOnly, surfaceOf } from './model.js';
+import { boxOf } from './check.js';
 import { Surface, anchorOf, drawItem, textTop } from './raster.js';
 import { symbolOf } from './compile.js';
 import { fileSource } from './files.js';
@@ -83,32 +84,119 @@ function boxesIn(screen, { width, height, mono }, ctx) {
   return shown;
 }
 
-/** One function that draws a screen. */
-function screenFunction(screen, name, ctx, names, sized, gfx, boxes) {
-  const over = screen.background === null;
-  let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${over ? '// Goes over what is on the display.\n' : ''}void ${name}(${gfx}& g) {\n`;
-  if (!over) s += `  g.fillScreen(${hex4(screen.background)});\n`;
-  const set = {};
-  const once = (call, args) => { if (set[call] !== args) s += `  g.${call}(${set[call] = args});\n`; };
+/**
+ * The values that can be written over by themselves, straight on the panel, each
+ * with the colour to do it on: nothing lies over them, and what is behind them is
+ * of one colour or is hidden by their own. Again seen by drawing it all twice.
+ */
+function flatIn(screen, { width, height, mono }, ctx) {
+  const flat = new Map();
+  const two = (a, b) => [a, b].map((c) => { const s = new Surface(width, height, mono); s.fillRect(0, 0, width, height, c); return s; });
+  const under = two(screen.background ?? 0, screen.background ?? 0xffff);
+  const near = (a, b) => a.x < b.x + b.w + 8 && b.x < a.x + a.w + 8 && a.y < b.y + b.h + 8 && b.y < a.y + a.h + 8;
+  screen.items.forEach((it, at) => {
+    if (it.type !== 'value' || !ctx.fonts.has(it.font)) { for (const s of under) drawItem(s, it, ctx); return; }
+    const box = boxOf(it, ctx);
+    const mask = new Surface(width, height);
+    mask.fillRect(box.x, box.y, box.w, box.h, 1);
+    const inside = [...mask.px.keys()].filter((i) => mask.px[i]);
+    const touches = (o) => {
+      if (o.type === 'area' || !near(box, boxOf(o, ctx))) return false;
+      const over = two(0, 0xffff);
+      for (const s of over) { drawItem(s, o, ctx); if (o.type === 'value') { const b = boxOf(o, ctx); s.fillRect(b.x, b.y, b.w, b.h, 0); } }
+      return inside.some((i) => over[0].px[i] === over[1].px[i]);
+    };
+    const color = it.bg ?? (inside.length ? under[0].px[inside[0]] : screen.background ?? 0);
+    if ((it.bg != null || inside.every((i) => under.every((s) => s.px[i] === color))) && !screen.items.slice(at + 1).some(touches)) flat.set(it, color);
+    under.forEach((s, k) => { drawItem(s, it, ctx); s.fillRect(box.x, box.y, box.w, box.h, k ? 0xffff : 0); });  // it may show anything
+  });
+  return flat;
+}
+
+/**
+ * The lines that draw a screen. `held` tells of a value in a class: what holds
+ * its text, and the function that draws it, if it has one of its own.
+ */
+function drawLines(screen, { ctx, names, sized, boxes, held = new Map() }, pad) {
+  let s = screen.background === null ? '' : `${pad}g.fillScreen(${hex4(screen.background)});\n`;
+  let set = {};
+  const once = (call, args) => { if (set[call] !== args) s += `${pad}g.${call}(${set[call] = args});\n`; };
   for (const it of screen.items) {
     const about = inComment([it.id, it.note].filter(Boolean).join(': '));
-    const line = (code) => { s += `  ${code}${about ? `  // ${about}` : ''}\n`; };
+    const line = (code) => { s += `${pad}${code}${about ? `  // ${about}` : ''}\n`; };
+    const own = held.get(it);
     if (it.type === 'area') {
       const at = names.get(it);
-      s += `  // ${about}: left free for your own drawing (${at}X, ${at}Y, ${at}W, ${at}H)\n`;
+      s += `${pad}// ${about}: left free for your own drawing (${at}X, ${at}Y, ${at}W, ${at}H)\n`;
     } else if (it.type === 'image') {
       if (names.has(`image ${it.image}`)) line(`g.drawImage(&${names.get(`image ${it.image}`)}, ${it.x}, ${it.y});`);
+    } else if (own?.on !== undefined) {
+      s += `${pad}${own.draw}(g);${it.note ? `  // ${inComment(it.note)}` : ''}\n`;
+      set = {};
     } else if (it.type === 'text' || it.type === 'value') {
       const f = ctx.fonts.get(it.font);
-      const text = it.type === 'text' ? it.text : it.sample;
-      if (!f || !text) continue;
+      const text = own ? own.text : cString(it.type === 'text' ? it.text : it.sample);
+      if (!f || text === '""') continue;
       once('setFont', `&${names.get(`font ${it.font}`)}`);
       if (sized) once('setTextSize', `${it.size}`);
       once('setTextColor', hex4(it.color) + (it.bg == null ? '' : `, ${hex4(it.bg)}`));
-      line(`g.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(text)}, ${anchorOf(it)}, ${textTop(f, it)}${boxes.has(it) ? `, ${it.w}` : ''});`);
+      line(`g.${textCall(it, f, text, boxes.has(it))};`);
     } else line(shape(it));
   }
-  return `${s}}\n`;
+  return s;
+}
+const textCall = (it, f, text, wide) => `draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${text}, ${anchorOf(it)}, ${textTop(f, it)}${wide ? `, ${it.w}` : ''})`;
+
+/** One function that draws a screen. */
+const screenFunction = (screen, name, o) => `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${
+  screen.background === null ? '// Goes over what is on the display.\n' : ''}void ${name}(${o.gfx}& g) {\n${drawLines(screen, o, '  ')}}\n`;
+
+/** What the classes below share. `keeps`: whether there is a value at all. */
+const shared = (keeps) => `
+// The screen that is on the display.
+const void* shown = nullptr;
+${keeps ? `
+// Takes over a text, as much of it as there is room for. False when it is the same as before.
+bool keep(char* to, const char* from, uint16_t room) {
+  bool changed = false;
+  while (--room) {
+    if (*to != *from) changed = true;
+    *to++ = *from;
+    if (!*from++) break;
+  }
+  return changed;
+}
+` : ''}`;
+/** Room for the longest text of a value, and a little more. */
+const roomFor = (it) => ((new TextEncoder().encode(it.sample).length >> 3) + 1) << 3;
+
+/**
+ * One class for a screen: show(), and for each value a function of its name.
+ * `by` draws in bands; without it, it goes straight to the panel, or into a buffer
+ * of the whole screen that `send` then sends.
+ */
+function screenClass(screen, { cls, object, below }, o) {
+  const { ctx, names, sized, held, gfx, by, send } = o;
+  const over = below ? `${below}.draw(g); ` : '';
+  let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${below ? `// Goes over ${below}.\n` : screen.background === null ? '// Goes over what is on the display.\n' : ''}class ${cls} {\n public:\n`;
+  s += by ? '  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }\n' : `  void show() { shown = this; draw(lcd);${send} }\n`;
+  const values = [...held].filter(([it]) => screen.items.includes(it));
+  for (const [it, v] of values) {
+    const f = ctx.fonts.get(it.font);
+    const again = v.on !== undefined ? ` && shown == this) ${send ? `{ ${v.draw}(lcd);${send} }` : `${v.draw}(lcd);`}` : `) redraw(${it.x}, ${textTop(f, it)}, ${it.w}, ${f.lineHeight * it.size});`;
+    s += `  void ${v.name}(const char* text) {${it.note ? `  // ${inComment(it.note)}` : ''}\n    if (keep(${v.text}, text, sizeof(${v.text}))${again}\n  }\n`;
+  }
+  s += `\n  // Draws a part again, if this screen is on the display.\n  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {\n    if (shown != this) return;\n`;
+  s += by ? `    ${by}.render(lcd, [this](${gfx}& g) { ${over}draw(g); }, x, y, w, h);\n`
+    : `    lcd.setClipRect(x, y, w, h);\n${below ? `    ${below}.draw(lcd);\n` : ''}    draw(lcd);\n    lcd.clearClipRect();\n${send ? `   ${send}\n` : ''}`;
+  s += `  }\n\n  void draw(${gfx}& g) {\n${drawLines(screen, o, '    ')}  }\n`;
+  if (values.length) s += '\n private:\n';
+  for (const [it, v] of values) {
+    if (v.on === undefined) continue;
+    s += `  void ${v.draw}(${gfx}& g) {\n    g.setFont(&${names.get(`font ${it.font}`)});\n${sized ? `    g.setTextSize(${it.size});\n` : ''}    g.setTextColor(${hex4(it.color)}, ${hex4(v.on)});\n    g.${textCall(it, ctx.fonts.get(it.font), v.text, true)};\n  }\n`;
+  }
+  for (const [it, v] of values) s += `  char ${v.text}[${roomFor(it)}] = ${cString(it.sample)};\n`;
+  return `${s}};\n${cls} ${object};\n`;
 }
 
 /** The bus and the panel, as globals. */
@@ -164,7 +252,7 @@ function settings({ panel: p, code, screens }, mono, ctx) {
   if (screens.length) {
     if (!items.some((it) => it.size > 1)) say('FONT_SCALE', 0, 'not used here: setTextSize()');
     // Straight to the panel, a value that changes is written over the old one on a colour.
-    if (!items.some((it) => it.bg != null || (it.type === 'value' && !p.bandRows && !mono))) say('FONT_BG', 0, 'not used here: a colour behind the text');
+    if (!items.some((it) => it.bg != null || (it.type === 'value' && !p.bandRows && !(mono && known && code.form === 'plain')))) say('FONT_BG', 0, 'not used here: a colour behind the text');
   }
   // With these two, a font that does need it would show wrong letters.
   if (!fonts.some((f) => f.sparse)) say('FONT_SPARSE', 0, 'no font here lists its characters; take this out when you add a font');
@@ -188,7 +276,9 @@ export function makeSketch(whole, ctx) {
     names.set(`${kind} ${id}`, made);
     return made;
   };
-  for (const x of screens) name('draw', x.id);
+  const classes = project.code.form === 'class';
+  if (classes) taken.push('shown', 'keep');
+  else for (const x of screens) name('draw', x.id);
   for (const id of ctx.fonts.keys()) name('font', id);
   for (const id of ctx.images.keys()) name('image', id);
   for (const f of project.files) name('file', f.id);
@@ -201,6 +291,33 @@ export function makeSketch(whole, ctx) {
     names.set(it, made);
   }
   const gfx = project.code.print ? 'TinyGFXPrint' : 'TinyGFX';
+  const bands = !!e && p.bandRows > 0;
+  const surface = { width, height, mono };
+  const objects = new Map();  // screen -> its class, what it is called, and the one it goes over
+  const held = new Map();  // value -> its function, what holds its text, and what draws it
+  if (classes) {
+    for (const x of screens) {
+      const plain = /screen$/i.test(x.id) ? x.id : `${x.id}Screen`;
+      let id = plain;
+      const both = () => [id[0].toUpperCase() + id.slice(1), id[0].toLowerCase() + id.slice(1)];
+      for (let i = 2; both().some((n) => taken.includes(n) || !isName(n)); ++i) id = `${plain}_${i}`;
+      const [cls, object] = both();
+      objects.set(x, { cls, object, below: x.background === null && x !== screens[0] ? objects.get(screens[0]).object : null });
+      taken.push(cls, object);
+    }
+    for (const x of screens) {
+      const scope = [...taken, 'show', 'draw', 'redraw', 'text', 'g', 'x', 'y', 'w', 'h'];
+      const flat = !bands ? flatIn(x, surface, ctx) : new Map();
+      for (const it of x.items) {
+        if (it.type !== 'value' || !ctx.fonts.has(it.font)) continue;
+        let made;
+        const all = () => [made, `${made}Text`, `draw${made[0].toUpperCase()}${made.slice(1)}`];
+        for (let i = 1; !made || all().some((n) => scope.includes(n)); ++i) made = makeName(i > 1 ? `${it.id}${i}` : it.id, 'value');
+        scope.push(...all());
+        held.set(it, { name: made, text: all()[1], draw: all()[2], on: flat.get(it) });
+      }
+    }
+  }
 
   let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n${settings(project, mono, ctx)}#include <TinyGFX.h>\n`;
   if (e) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
@@ -233,21 +350,24 @@ export function makeSketch(whole, ctx) {
   }
 
   const sized = screens.some((x) => x.items.some((it) => it.size > 1));
-  for (const x of screens) s += `\n${screenFunction(x, names.get(`draw ${x.id}`), ctx, names, sized, gfx, boxesIn(x, { width, height, mono }, ctx))}`;
+  const by = mono ? 'panel' : 'canvas';
+  if (classes && screens.length) s += shared(held.size > 0);
+  for (const x of screens) {
+    const o = { ctx, names, sized, gfx, boxes: boxesIn(x, surface, ctx), held, by: bands ? by : '', send: mono && !bands ? ' panel.display();' : '' };
+    s += `\n${classes ? screenClass(x, objects.get(x), o) : screenFunction(x, names.get(`draw ${x.id}`), o)}`;
+  }
 
   s += `\nvoid setup() {\n${e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}`;
   // In bands the drawing is a function that is called several times over.
-  const bands = !!e && p.bandRows > 0;
-  const by = mono ? 'panel' : 'canvas';
   const send = mono && !bands ? '  panel.display();\n' : '';
   if (screens.length) {
     const [first] = screens;
     const nameOf = (x) => names.get(`draw ${x.id}`);
     // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
-    const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
+    const call = (x) => (classes ? `${objects.get(x).object}.show();` : !bands ? `${nameOf(x)}(lcd);`
       : `${by}.render(lcd, ${x.background === null && x !== first ? `[](${gfx}& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
     if (first.background === null && !bands) s += '  lcd.fillScreen(0x0000);\n';
-    s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
+    s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${classes ? '' : send}`;
   } else {
     const [first] = ctx.fonts;
     // Something to see: what was typed in for the font, or else the first of all it has.
@@ -262,13 +382,18 @@ export function makeSketch(whole, ctx) {
   s += '}\n\nvoid loop() {\n';
   // How to show a change: by the first value there is, or by everything that may change.
   const [first] = screens;
-  if (e && first && first.background !== null && project.code.example !== 'none') {
+  if (first && (classes || (e && first.background !== null)) && project.code.example !== 'none') {
     const may = [...first.items.filter((it) => it.type === 'value' && ctx.fonts.has(it.font) && it.sample), ...first.items.filter((it) => it.type === 'area')];
     s += may.slice(0, project.code.example === 'all' ? may.length : 1).map((it) => change(it)).join('\n');
   }
   function change(it) {
     const at = names.get(it);
     const font = ctx.fonts.get(it.font);
+    if (classes) {
+      const { object } = objects.get(first);
+      return at ? `  // When ${it.id} has changed, draw that part again:\n  // ${object}.redraw(${at}X, ${at}Y, ${at}W, ${at}H);\n`
+        : `  // When ${it.id} has changed:\n  // ${object}.${held.get(it).name}(${cString(it.sample)});  // up to ${roomFor(it) - 1} bytes\n`;
+    }
     if (mono || bands) {
       return `  // When ${it.id} has changed, draw that part again:\n  // ${by}.render(lcd, ${names.get(`draw ${first.id}`)}, ${
         at ? `${at}X, ${at}Y, ${at}W, ${at}H` : `${it.x}, ${textTop(font, it)}, ${it.w}, ${font.lineHeight * it.size}`});\n`;

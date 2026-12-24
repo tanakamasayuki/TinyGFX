@@ -18,6 +18,7 @@
   "bandRows": 8
  },
  "code": {
+  "form": "plain",
   "print": false,
   "trim": false,
   "fill": "",

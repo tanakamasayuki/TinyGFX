@@ -9,6 +9,7 @@
   "mono": true
  },
  "code": {
+  "form": "plain",
   "print": false,
   "trim": false,
   "fill": "",

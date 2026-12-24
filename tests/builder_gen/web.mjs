@@ -570,6 +570,20 @@ try {
     await page.waitForFunction((v) => document.querySelector('#top .name').value === v, n);
     await settle();
     assert.equal((await sketch()).text, inNode(n), `${n} differs from Node's`);
+    if (n === 'ColorDisplay') {  // the other form, and back
+      const plain = (await sketch()).text;
+      await tab('コード');
+      await page.locator('[data-k=way-class]').click();
+      await settle();
+      const text = (await sketch()).text;
+      assert(text.includes('class MainScreen {') && text.includes('  mainScreen.show();') && !text.includes('void drawMain('));
+      assert.equal(await page.locator('[data-k=way-class]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('.ways.making pre').count(), 2, 'the calls of the functions are shown for a class');
+      await shot('class');
+      await page.locator('[data-k=undo]').click();  // back to what is not a change
+      await settle();
+      assert.equal((await sketch()).text, plain);
+    }
     if (n !== 'MinimalDisplay') { await tab('画面'); await settle(); await shot(n); }
   }
   await tab('コード');

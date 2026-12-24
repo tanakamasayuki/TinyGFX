@@ -21,9 +21,12 @@ export function makingCard(app) {
   const way = (id, on, title, choose, texts, lines, more) => h('div', { class: on ? 'on' : '' },
     h('div', { class: 'row' }, h('h3', {}, title), h('span', { class: 'grow' }),
       button(on ? L('使用中', 'In use') : L('これにする', 'Use this'), choose, { 'data-k': `way-${id}`, 'aria-pressed': String(on) })),
-    h('ul', { class: 'has' }, texts.map((t) => h('li', {}, t))), h('pre', {}, lines), more);
+    h('ul', { class: 'has' }, texts.map((t) => h('li', {}, t))), lines && h('pre', {}, lines), more);
   const draw = calledIn('draw', project.screens[0]?.id ?? 'Main');
+  const classes = code.form === 'class';
+  const value = project.screens[0]?.items.find((it) => it.type === 'value' && !it.hidden)?.id ?? 'temp';
   const bands = p.bandRows > 0;
+  const calls = (lines) => !classes && lines;  // a class is called the same in every way
   const choices = e && [...new Set([...(mono ? [8, 16, 32] : [1, 2, 4, 8, 16, 32]), p.bandRows])].filter((n) => n && (!mono || n < e.height)).sort((x, y) => x - y);
   const count = bands && selectField(L('1 回に描く行数', 'Rows at a time'), 'band', p.bandRows,
     choices.map((n) => [n, L('{0} 行 — RAM {1} B、{2} 回に分けて', '{0} — RAM {1} B, {2} times over', n, ram(n), Math.ceil((mono ? e.height : height) / n))]), rows);
@@ -35,19 +38,29 @@ export function makingCard(app) {
         way('whole', !bands, L('画面全体をためる', 'The whole screen in RAM'), () => bands && rows(0), [
           L('RAM を {0} B 使います。', 'Takes {0} B of RAM.', ram(e.height)),
           L('変わったところだけを送るので、速く描けます。ちらつきません。', 'Only what has changed is sent, so it is fast. Nothing flickers.'),
-          L('描いたあと、display() で画面に送ります。', 'After drawing, display() sends it to the screen.')], `${draw}(lcd);\npanel.display();`),
+          L('描いたあと、display() で画面に送ります。', 'After drawing, display() sends it to the screen.')], calls(`${draw}(lcd);\npanel.display();`)),
         way('bands', bands, L('帯に分けて描く', 'In bands'), () => bands || rows(8), [
           L('RAM が 2 KB くらいのマイコン向けです。ちらつきません。', 'For a microcontroller with about 2 KB of RAM. Nothing flickers.'),
           L('描く関数が、帯の数だけ繰り返し呼ばれます。時間のかかる計算は、描く前に済ませます。', 'The drawing function is called once for every band. Do slow work before drawing, not in it.'),
-          L('一部だけ描き直すときは、場所を付けます。', 'To draw only a part again, say where.')], `panel.render(lcd, ${draw});\npanel.render(lcd, ${draw}, x, y, w, h);`, count)] : [
+          L('一部だけ描き直すときは、場所を付けます。', 'To draw only a part again, say where.')], calls(`panel.render(lcd, ${draw});\npanel.render(lcd, ${draw}, x, y, w, h);`), count)] : [
         way('direct', !bands, L('直接描く', 'Straight to the panel'), () => bands && rows(0), [
           L('バッファの RAM が要らず、プログラムもいちばん小さくなります。', 'Needs no RAM for a buffer, and makes the smallest program.'),
           L('変わった文字だけを、背景の色といっしょに上書きすれば、ちらつきません。', 'Write only the text that has changed, on the colour behind it, and nothing flickers.'),
-          L('画面全体や重なった絵を描き直すと、消えてから描かれるのが見えます。', 'Drawing a whole screen again, or things that overlap, shows it being cleared first.')], `${draw}(lcd);\nlcd.drawRightString(text, x, y, w);`),
+          L('画面全体や重なった絵を描き直すと、消えてから描かれるのが見えます。', 'Drawing a whole screen again, or things that overlap, shows it being cleared first.')], calls(`${draw}(lcd);\nlcd.drawRightString(text, x, y, w);`)),
         way('bands', bands, L('帯に分けて描く', 'In bands'), () => bands || rows(1), [
           L('数行ずつ RAM に描いてから送ります。重なった絵も、画面全体の描き直しも、ちらつきません。', 'A few rows at a time are drawn in RAM and then sent. Overlapping things and whole screens can be drawn again without flicker.'),
           L('描く関数が、帯の数だけ繰り返し呼ばれます。時間のかかる計算は、描く前に済ませます。', 'The drawing function is called once for every band. Do slow work before drawing, not in it.'),
-          L('行が多いほど速くなり、RAM を使います。プログラムは 0.7〜1.5 KB 大きくなります。', 'More rows are faster and take more RAM. The program grows by 0.7 to 1.5 KB.')], `canvas.render(lcd, ${draw});\ncanvas.render(lcd, ${draw}, x, y, w, h);`, count)])],
+          L('行が多いほど速くなり、RAM を使います。プログラムは 0.7〜1.5 KB 大きくなります。', 'More rows are faster and take more RAM. The program grows by 0.7 to 1.5 KB.')], calls(`canvas.render(lcd, ${draw});\ncanvas.render(lcd, ${draw}, x, y, w, h);`), count)])],
+    project.screens.length > 0 && [h('h3', {}, L('書き方', 'Form')),
+      h('div', { class: 'ways making' },
+        way('plain', !classes, L('画面ごとの関数', 'A function for each screen'), () => set({ form: 'plain' }), [
+          L('TinyGFX の描画関数を並べただけです。いちばん短く、どこでも自由に書き換えられます。', 'Plain TinyGFX calls and nothing else: the shortest, and easy to change anywhere.'),
+          L('値を書き換える行は、自分で書きます。描き方を変えると、その行も変わります。', 'You write the lines that change a value. With another way of drawing, they change too.')], `${draw}(lcd);`),
+        way('class', classes, L('画面ごとのクラス', 'A class for each screen'), () => set({ form: 'class' }), [
+          L('値を変える 1 行は、どの描き方でも同じです。同じ値なら何も描きません。', 'One line changes a value, the same for every way of drawing. A value that has not changed is not drawn.'),
+          L('値を覚えているので、ほかの画面から戻しても、今の値が出ます。', 'It remembers its values, so coming back from another screen shows them as they are now.'),
+          L('配置を直したら、クラスごと差し替えられます。手で書くより、見本で最大 170 B 大きくなります。', 'After a change to the layout, replace the class as a whole. In the examples it takes up to 170 B more than writing it by hand.')],
+        `mainScreen.show();\nmainScreen.${value}("…");`))],
     h('h3', {}, L('スケッチに入れるもの', 'What goes into the sketch')),
     h('div', { class: 'making' },
       e && project.screens.length > 0 && [selectField(L('loop() の書き換え例', 'Examples in loop()'), 'code-example', code.example, [['first', L('1 つだけ', 'One')], ['all', L('最初の画面の、変わるもの全部', 'All that changes on the first screen')], ['none', L('なし', 'None')]], (v) => set({ example: v })),
