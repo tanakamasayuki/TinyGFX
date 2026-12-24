@@ -146,6 +146,7 @@ lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);   // 画面のぶんだけ塗�
 | `int16_t drawString(const char* s, x, y)` | 戻り値は描いた幅 |
 | `drawCenterString(s, cx, y)` | `cx` を中心に揃える（+116 B。呼ばなければ 0） |
 | `drawRightString(s, rx, y)` | 右端を `rx` に揃える（両方使って +232 B） |
+| `drawString(s, x, y, w)` / `drawCenterString(s, cx, y, w)` / `drawRightString(s, rx, y, w)` | 幅 `w` の場所に描く。文字が届かない所を、文字の背景色で塗る。変わる値の上書きに使う（呼ばなければ 0）。背景色が無ければ塗らない。`w` より長い文字は切らない |
 | `int16_t drawChar(uint16_t cp, x, y)` | 引数は文字コード（Unicode のコードポイント） |
 | `int16_t textWidth(const char* s)` | 描いたときの幅 |
 | `static uint16_t nextCode(const char*& p)` | UTF-8 を 1 文字読んで `p` を進める |
@@ -236,6 +237,7 @@ lcd.println(123);
 | `TinyGFXText<パネル>(TinyGFXBus& bus)` | パネルは型で渡す（`TinyGFXText<TINYGFX_PANEL>` など） |
 | `begin()` | パネルを初期化して全部消す。1 つのパネルに 2 つ置くなら片方だけで呼ぶ |
 | `clear()` / `clearLine(uint8_t row)` | 全部／1 行を消す。カーソルはその先頭へ |
+| `clearTo(uint8_t col)` | カーソルから `col` 列目の手前までを消す。送るのはその分だけで、右にあるものは残る |
 | `clearToEndOfLine()` | カーソルから行末までを消す。カーソルは動かない。反転中なら点灯で埋める |
 | `setCursor(uint8_t col, uint8_t row)` | 文字単位の列（5 px）と行（8 px） |
 | `setCursorPixel(uint8_t x, uint8_t row)` | ピクセル単位の列と行（8 px） |
@@ -260,7 +262,7 @@ lcd.println(123);
 | | |
 | --- | --- |
 | `setCursor(uint8_t col, uint8_t row)` | 列は 7 px 単位。行は `TinyGFXText` と同じ 8 px 単位で、1 行が 2 行ぶんを使う |
-| `clearLine(row)` / `clearToEndOfLine()` | 2 行ぶんを消す |
+| `clearLine(row)` / `clearTo(col)` / `clearToEndOfLine()` | 2 行ぶんを消す |
 | `'\n'` | 2 行下の先頭へ |
 | `kRows` | 8 px 単位の行数（128x64 なら 8）。1 行の始まりに使えるのは `kRows - 2` まで |
 
@@ -369,6 +371,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | `drawJpg` / `drawPng` / `drawBmp` | 変換ツールで `drawImage` 用に変換する |
 | 回転・拡大して貼る（`pushImageRotateZoom`） | — |
 | `drawArc` / `drawEllipse` / `drawBezier` | — |
+| `setTextPadding` | `drawString(s, x, y, w)` のように幅を渡す。設定にすると、使わない人も約 110 B 払うことになる |
 | `setTextDatum` | `drawCenterString` / `drawRightString`。`setTextDatum` は `drawString` が毎回参照する状態になるので、揃えを使わない人も約 200 B 払うことになる |
 | `setSwapBytes` | `tinygfx_swapBytes565()`。描画のたびに分岐が入るのを避けるため |
 | `createSprite` | `TinyGFXMemoryTarget` に `TinyGFX` を作る |

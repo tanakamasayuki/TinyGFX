@@ -160,19 +160,21 @@ void setup() {
 void drawTemp(TinyGFX& g, const char* text) {
   g.setFont(&fontBig);
   g.setTextColor(0xFFFF, 0x0000);
-  const int16_t w = g.drawRightString(text, 200, 50);               // 描いた幅が返る
-  if (w < 132) g.fillRect(200 - 132, 50, 132 - w, g.fontHeight(), 0x0000);
+  g.drawRightString(text, 200, 50, 132);   // 最後の 132 が、値の場所の幅
 }
 ```
 
-`132` は、いちばん長い値の幅です。ツールで置いた枠の幅を使います。余った所だけを塗るので、ちらつきません。
+最後に幅を渡すと、文字が届かない所も背景の色で塗ります。`132` は、いちばん長い値の幅です。ツールで置いた枠の幅を使います。
+余った所だけを塗るので、ちらつきません。
 
-左揃えなら、余りは右側です。
+左揃えと中央揃えも同じ書き方です。塗る場所は、揃え方に合わせて決まります。
 
 ```cpp
-const int16_t w = g.drawString(text, 68, 50);
-if (w < 132) g.fillRect(68 + w, 50, 132 - w, g.fontHeight(), 0x0000);
+g.drawString(text, 68, 50, 132);          // 左揃え: 余りは右側
+g.drawCenterString(text, 134, 50, 132);   // 中央揃え: 余りは両側
 ```
+
+**注意:** `setTextColor` に色を 1 つしか渡していないと、塗る色が無いので何も塗りません。幅より長い文字は、切らずにそのまま描きます。
 
 桁数がいつも同じ値（`12:34` など）なら、この処理は要りません。
 

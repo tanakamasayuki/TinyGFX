@@ -89,17 +89,18 @@ void loop() {
     if (samples[i] > hi) hi = samples[i];
   }
 
-  // The text: print over the old value, then clear what is left of it.
+  // The text: print over the old value, then clear what is left of it, up to
+  // the column where the longest one ends ("100" is three characters).
   text.setCursor(0, 1);
   text.print("now ");
   text.print(v);
-  text.clearToEndOfLine();
+  text.clearTo(4 + 3);
   text.setCursor(0, 2);
   text.print("min ");
   text.print(lo);
   text.print("  max ");
   text.print(hi);
-  text.clearToEndOfLine();
+  text.clearTo(4 + 3 + 6 + 3);
 
   // Pages 3-7 only. A lambda rather than the bare function name lets the
   // compiler inline the drawing (about 70 B smaller on a CH32V003).

@@ -43,6 +43,10 @@ def test_textonly(dut):
 
     assert r["eol_diff"] == 0, "clearToEndOfLine() left the old digits, or moved the cursor"
     assert r["eol_invert_diff"] == 0, "inverted, clearToEndOfLine() did not light the rest of the row"
+    assert r["to_bytes"] == 10, f"clearTo() sent {r['to_bytes']} bytes for two characters"
+    assert r["to_nothing_bytes"] == r["to_bytes"], "clearTo() a column already passed cleared something"
+    assert r["to_diff"] == 0, "clearTo() left the old digits, cleared too far, or moved the cursor"
+    assert r["to_edge_bytes"] == 128 - 24 * 5, "clearTo() went past the edge of the glass"
     assert r["clearline_left"] == 0, "clearLine() left something on the row"
     assert r["clearline_others_touched"] == 0, "clearLine() touched other rows"
 

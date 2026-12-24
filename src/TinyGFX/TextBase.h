@@ -47,7 +47,7 @@ class TinyGFXTextBase : public Print {
 
   /// Clear the whole screen. The cursor goes to the top left.
   void clear() {
-    for (uint8_t p = 0; p < kRows; ++p) clearPage(p, 0);
+    for (uint8_t p = 0; p < kRows; ++p) clearPage(p, 0, Panel::kWidth);
     setCursor(0, 0);
   }
 
@@ -66,7 +66,22 @@ class TinyGFXTextBase : public Print {
   /// Cleared means the background of the current mode: dark, or lit after
   /// setInverted(true) - which makes a highlighted line run to the edge.
   void clearToEndOfLine() {
-    for (uint8_t p = 0; p < Font::kPages; ++p) clearPage((uint8_t)(_row + p), _x);
+    for (uint8_t p = 0; p < Font::kPages; ++p) clearPage((uint8_t)(_row + p), _x, Panel::kWidth);
+  }
+
+  /// Clear from the cursor up to character column `col`, not included; the
+  /// cursor stays put. Enough for a value whose longest form is known, and what
+  /// stands to the right of it stays:
+  ///
+  ///     text.setCursor(5, 2);
+  ///     text.print(value);       // 3 characters at most
+  ///     text.clearTo(8);         // 5 + 3
+  ///
+  /// It sends only those columns, where clearToEndOfLine() sends the whole rest
+  /// of the line. Nothing is cleared when the cursor is there already.
+  void clearTo(uint8_t col) {
+    const uint8_t end = col < kColumns ? (uint8_t)(col * Font::kWidth) : (uint8_t)Panel::kWidth;
+    for (uint8_t p = 0; p < Font::kPages; ++p) clearPage((uint8_t)(_row + p), _x, end);
   }
 
   /// Move to character `col` of row `row` (both from 0). Rows are 8 pixels.
@@ -131,16 +146,16 @@ class TinyGFXTextBase : public Print {
   using Print::write;
 
  private:
-  /// Clear page `page` from pixel column `x` to the right edge.
-  void clearPage(uint8_t page, uint8_t x) {
+  /// Clear page `page` from pixel column `x` up to `end`, not included.
+  void clearPage(uint8_t page, uint8_t x, uint8_t end) {
     if (page >= kRows) return;
     _bus->beginTransaction();
     Panel::setPosition(*_bus, page, column(x));
     // A byte at a time is the smallest code, and inside one transaction the
     // I2C buses join the bytes into full transmissions anyway.
-    for (; x < Panel::kWidth; ++x) _bus->writeData(&_invert, 1);
+    for (; x < end; ++x) _bus->writeData(&_invert, 1);
     _bus->endTransaction();
-    _synced = false;  // the controller's position is at the end of the page now
+    _synced = false;  // the controller's position is at `end` now
   }
 
   /// One character, inside the caller's transaction.

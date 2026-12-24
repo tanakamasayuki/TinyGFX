@@ -44,25 +44,20 @@ void drawMain(TinyGFX& g) {
 
 // ---- the values ------------------------------------------------------------
 
-/// Text that ends at `right`. With a second colour, setTextColor() fills behind
-/// each character, so the old value disappears as the new one is written. Only
-/// what a shorter value leaves uncovered, on the left, has to be filled: `room`
-/// is how wide the longest value is.
-static void writeRight(TinyGFX& g, const char* text, int16_t right, int16_t y, int16_t room,
-                       uint16_t color, uint16_t behind) {
-  g.setTextColor(color, behind);
-  const int16_t w = g.drawRightString(text, right, y);
-  if (w < room) g.fillRect((int16_t)(right - room), y, (int16_t)(room - w), g.fontHeight(), behind);
-}
+// With a second colour, setTextColor() fills behind each character, so the old
+// value disappears as the new one is written. The last number is how wide the
+// longest value is: what a shorter one does not cover of it is filled too.
 
 static void drawBattery(TinyGFX& g, const char* text) {
   g.setFont(&fontBody);
-  writeRight(g, text, 232, 6, 52, 0x9F35, 0x1945);  // on the bar at the top, not on black
+  g.setTextColor(0x9F35, 0x1945);  // on the bar at the top, not on black
+  g.drawRightString(text, 232, 6, 52);
 }
 
 static void drawTemp(TinyGFX& g, const char* text) {
   g.setFont(&fontBig);
-  writeRight(g, text, 200, 50, 132, 0xFFFF, 0x0000);
+  g.setTextColor(0xFFFF, 0x0000);
+  g.drawRightString(text, 200, 50, 132);
 }
 
 static void drawHumidity(TinyGFX& g, const char* text) {

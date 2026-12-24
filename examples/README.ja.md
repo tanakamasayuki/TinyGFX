@@ -78,9 +78,12 @@ void loop() {
   const char text[] = {(char)('0' + m / 600), (char)('0' + m / 60 % 10), ':',
                        (char)('0' + m % 60 / 10), (char)('0' + m % 10), 0};
   lcd.setTextColor(TFT_WHITE, TFT_NAVY);                      // 四角の色を背景に
-  lcd.drawString(text, 16, 14);
+  lcd.drawString(text, 16, 11);
 }
 ```
+
+桁数が変わる値なら、`lcd.drawString(text, 16, 11, 90);` のように、いちばん長いときの幅を最後に渡します。
+短くなって余った所も背景の色で塗るので、前の字が残りません。
 
 `fillRect()` で消してから書くと、消えた瞬間が見えてちらつきます。上書きならそれがありません。
 
@@ -245,14 +248,16 @@ text.print("Temp 23.5" TGFX_SYM_DEG "C");
 - 使う文字が決まっているなら、`TINYGFX_TEXT_FIRST` / `LAST` で範囲を絞るとフラッシュが減ります。
   数字だけでよければ `'+'` 〜 `':'` にします。
 
-**短くなった値の跡を消すには。** `100` の上に `99` と書くと、最後の `0` が残ります。書いた後に
-行の残りを消してください。
+**短くなった値の跡を消すには。** `100` の上に `99` と書くと、最後の `0` が残ります。書いた後に、
+いちばん長い値が届く列までを消してください。
 
 ```cpp
 text.setCursor(5, 2);
-text.print(value);
-text.clearToEndOfLine();
+text.print(value);      // 最大 3 文字
+text.clearTo(8);        // 5 + 3。8 列目より右は残る
 ```
+
+長さが決まらない文字なら `clearToEndOfLine()` で行末まで消せます。右に書いたものも消え、送る量も増えます。
 
 図形、日本語、好きな大きさの文字は出せません。それが要るなら [OledI2C](#oledi2c) の方法を使います。
 使える記号の一覧は [GUIDE_ADVANCED.ja.md](../docs/GUIDE_ADVANCED.ja.md#文字だけを出す-tinygfxtext) にあります。
@@ -337,16 +342,15 @@ static uint8_t readLevel() {
 | `drawTemp()` など | `drawMain()` にあった値の行 | 関数に分け、`...` の代わりに受け取った文字を描く |
 | `addToGraph()` | 空けておいた場所（コメントだけ） | 自分で描いた |
 
-**値は、消さずに上書きします。** 右揃えの値は桁が減ると左側に前の字が残るので、そこだけを塗ります。
+**値は、消さずに上書きします。** 後ろの色と、いちばん長い値の幅を渡します。
 
 ```cpp
-g.setTextColor(color, behind);                       // 後ろの色も渡す
-const int16_t w = g.drawRightString(text, right, y); // 描いた幅が返る
-if (w < room) g.fillRect(right - room, y, room - w, g.fontHeight(), behind);
+g.setTextColor(0x9F35, 0x1945);         // 文字の色, 後ろの色
+g.drawRightString(text, 232, 6, 52);    // 最後の 52 が幅
 ```
 
-`behind` には、その値の後ろにある色を渡します。電池は上の帯の上なので `0x1945`、温度は黒の上なので `0x0000` です。
-`room` は、いちばん長い値の幅です。
+後ろの色には、その値がある場所の色を渡します。電池は上の帯の上なので `0x1945`、温度は黒の上なので `0x0000` です。
+幅を渡しておくと、`100%` が `9%` になって余った左側も塗られるので、前の字が残りません。
 
 **グラフは、新しい棒の列だけを描きます。** 上の空きを黒、下を緑で塗るので、前の棒を消す必要がありません。
 

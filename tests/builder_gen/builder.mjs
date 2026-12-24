@@ -321,6 +321,7 @@ async function unit() {
   assert(plain.includes('void drawMain(TinyGFX& g) {\n  g.fillScreen(0x0000);\n  g.fillRect(0, 0, 240, 28, 0x1945);'));
   assert(plain.includes('g.drawRightString("-12.5", 200, 50);  // temp') && plain.includes('// graph: x 8, y 140, 224 x 92'));
   assert(/void setup\(\) \{\n  lcd.begin\(\);\n  drawMain\(lcd\);\n\}\n\nvoid loop\(\) \{\n  \/\/ When battery has changed, write it over the old one/.test(plain));
+  assert(plain.includes('  // lcd.drawRightString("100%", 232, 6, 52);  // 52 wide'));
   assert(!/snprintf|millis|namespace|static inline|struct /.test(plain));
   const layered = structuredClone(color);
   layered.screens[0].items = [{ ...color.screens[0].items.find((i) => i.id === 'temp'), bg: null }, color.screens[0].items[0]];

@@ -147,6 +147,7 @@ For making fonts, see [FONTS.md](FONTS.md).
 | `int16_t drawString(const char* s, x, y)` | Returns the drawn width |
 | `drawCenterString(s, cx, y)` | Centers on `cx` (+116 B; 0 if not called) |
 | `drawRightString(s, rx, y)` | Aligns the right edge to `rx` (+232 B for both) |
+| `drawString(s, x, y, w)` / `drawCenterString(s, cx, y, w)` / `drawRightString(s, rx, y, w)` | Draws in a place `w` wide: what the text does not cover is filled with the text background. For writing over a value that changes (0 if not called). Without a background color nothing is filled; text longer than `w` is not cut |
 | `int16_t drawChar(uint16_t cp, x, y)` | Takes a character code (Unicode code point) |
 | `int16_t textWidth(const char* s)` | Width when drawn |
 | `static uint16_t nextCode(const char*& p)` | Reads one UTF-8 character and advances `p` |
@@ -238,6 +239,7 @@ not use `TinyGFX`. See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#text-only-with-tiny
 | `TinyGFXText<Panel>(TinyGFXBus& bus)` | The panel is given as a type (`TinyGFXText<TINYGFX_PANEL>` and so on) |
 | `begin()` | Initialises the panel and clears it. With two on one panel, call it on one only |
 | `clear()` / `clearLine(uint8_t row)` | Clears everything / one row. The cursor goes to its start |
+| `clearTo(uint8_t col)` | Clears from the cursor up to column `col`, not included. Sends only that much, and what is further right stays |
 | `clearToEndOfLine()` | Clears from the cursor to the end of the row. The cursor stays. Fills lit while inverted |
 | `setCursor(uint8_t col, uint8_t row)` | Column (5 px) and row (8 px), in characters |
 | `setCursorPixel(uint8_t x, uint8_t row)` | Column in pixels, row (8 px) |
@@ -262,7 +264,7 @@ See [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md#big-text-with-tinygfxtext16).
 | | |
 | --- | --- |
 | `setCursor(uint8_t col, uint8_t row)` | Columns of 7 px. Rows of 8 px, as in `TinyGFXText`; a line takes two |
-| `clearLine(row)` / `clearToEndOfLine()` | Clear both rows of the line |
+| `clearLine(row)` / `clearTo(col)` / `clearToEndOfLine()` | Clear both rows of the line |
 | `'\n'` | Goes down two rows, to the start |
 | `kRows` | Rows of 8 px (8 on a 128x64). A line can start at up to `kRows - 2` |
 
@@ -371,6 +373,7 @@ Things that don't fit on small MCUs, or that would make people who don't use the
 | `drawJpg` / `drawPng` / `drawBmp` | Convert with the converter for use with `drawImage` |
 | Rotated / scaled blitting (`pushImageRotateZoom`) | — |
 | `drawArc` / `drawEllipse` / `drawBezier` | — |
+| `setTextPadding` | Pass the width: `drawString(s, x, y, w)`. As a setting it would cost about 110 B even to those who never use it |
 | `setTextDatum` | `drawCenterString` / `drawRightString`. `setTextDatum` becomes state that `drawString` checks every time, so even people who never align text would pay about 200 B |
 | `setSwapBytes` | `tinygfx_swapBytes565()`. Avoids adding a branch to every draw |
 | `createSprite` | Create a `TinyGFX` on a `TinyGFXMemoryTarget` |

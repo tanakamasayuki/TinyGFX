@@ -69,6 +69,7 @@ TinyGFX がなぜこういう形をしているかを、判断の根拠になっ
 
 - `setTextDatum`: 揃えの状態を `drawString` が毎回見ることになり、揃えを使わないスケッチも
   +204 B 払う。`drawCenterString` / `drawRightString` なら呼ばなければ 0 B。
+  変わる値の余りを塗る幅も、同じ理由で `setTextPadding` にせず引数にした（設定なら約 +110 B）。
 - `setSwapBytes`: 描画のたびに分岐が入り、使わないスケッチも +44 B / RAM +4 B 払う。
   代わりに、呼んだときだけ載る `tinygfx_swapBytes565()` を用意した。
 - クリップを切るスイッチ: 切っても小さくならず、帯描画が壊れる。クリップは常にある。

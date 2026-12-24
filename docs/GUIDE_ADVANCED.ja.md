@@ -208,21 +208,24 @@ void setup() {
 | フォント | 5x8 の 1 種類を内蔵（X11 misc-fixed 由来、CC0）。ASCII 95 字（英数字と記号）と、特殊記号 32 字 |
 | 位置 | `setCursor(列, 行)`。列は 5 ピクセル、行は 8 ピクセル（パネルの 1 ページ）単位 |
 | 描き方 | 背景ごと上書き。`setInverted(true)` で反転表示 |
-| そのほか | `clear()` / `clearLine(行)` / `clearToEndOfLine()` / `setFlip(true)`（上下逆さ）/ `setContrast(0〜255)` |
+| そのほか | `clear()` / `clearLine(行)` / `clearTo(列)` / `clearToEndOfLine()` / `setFlip(true)`（上下逆さ）/ `setContrast(0〜255)` |
 | できないこと | 図形・画像・ほかのフォント・拡大・日本語（UTF-8 は読まない）。大きい文字は次の `TinyGFXText16` |
 
 `print` は `Serial.print` と同じように使えます。`'\n'` で次の行の左端に移り、右端からはみ出す字は
 次の行に送られます。フォントに無い文字は何も描きません。1 回の `print` の文字は、I2C では
 まとめて送られます。
 
-数値の桁が減ったときは、書いたあとに `clearToEndOfLine()` で行の残りを消します。行全体を消してから
+数値の桁が減ったときは、書いたあとに、いちばん長い値が届く列までを `clearTo()` で消します。行全体を消してから
 書き直すより、ちらつきません。
 
 ```cpp
-text.setCursor(0, 2);
-text.print(count);
-text.clearToEndOfLine();   // 前の値の残りを消す
+text.setCursor(5, 2);
+text.print(value);         // 最大 3 文字
+text.clearTo(8);           // 5 + 3。前の値の残りを消す
 ```
+
+長さの上限が決まらない文字なら、`clearToEndOfLine()` で行末まで消します。ただし、値の右に書いたものも消え、
+送る量も増えます。上の例で `100` が `99` になったとき、`clearTo(8)` は 5 バイト、`clearToEndOfLine()` は 93 バイトです。
 
 **ASCII の記号**（`!` `.` `:` `-` `%` など）は ASCII の範囲に入っているので、普通に書けば出ます。
 

@@ -590,7 +590,6 @@ class TinyGFX {
     return (a < 0) ? 0 : (int16_t)(a * _textSize);
   }
 
-  /// Draw a string and return the width drawn. Newlines are not interpreted.
   /// Draw `str` centred on `cx`. Returns the width drawn.
   ///
   /// LovyanGFX offers this twice - as its own call, and as
@@ -610,6 +609,36 @@ class TinyGFX {
     return drawString(str, (int16_t)(rx - textWidth(str)), y);
   }
 
+  /// The same three for a value that changes, in a place `w` wide: whatever of
+  /// it the text does not cover is filled with the text's background, so a
+  /// shorter value leaves nothing of the one before. `x`, `cx` and `rx` mean
+  /// what they do above. Without a background color nothing is filled, and text
+  /// wider than `w` is not cut.
+  ///
+  ///     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  ///     lcd.drawRightString(text, 200, 50, 132);   // x 68 to 199
+  ///
+  /// The width is an argument rather than a setting (LovyanGFX has
+  /// setTextPadding()) for the reason given above: as state it cost every
+  /// sketch with text 106 to 112 B, as an argument nothing until it is used.
+  int16_t drawString(const char* str, int16_t x, int16_t y, int16_t w) {
+    const int16_t n = drawString(str, x, y);
+    if (_textHasBg && n < w) fillRect((int16_t)(x + n), y, (int16_t)(w - n), fontHeight(), _textBg);
+    return n;
+  }
+  int16_t drawCenterString(const char* str, int16_t cx, int16_t y, int16_t w) {
+    const int16_t left = (int16_t)(cx - w / 2);
+    const int16_t gap = (int16_t)(cx - textWidth(str) / 2 - left);
+    if (_textHasBg && gap > 0) fillRect(left, y, gap, fontHeight(), _textBg);
+    return drawString(str, (int16_t)(left + gap), y, (int16_t)(w - gap));
+  }
+  int16_t drawRightString(const char* str, int16_t rx, int16_t y, int16_t w) {
+    const int16_t n = drawRightString(str, rx, y);
+    if (_textHasBg && n < w) fillRect((int16_t)(rx - w), y, (int16_t)(w - n), fontHeight(), _textBg);
+    return n;
+  }
+
+  /// Draw a string and return the width drawn. Newlines are not interpreted.
   int16_t drawString(const char* str, int16_t x, int16_t y) {
     if (str == nullptr) return 0;
     const int16_t x0 = x;

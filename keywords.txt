@@ -187,6 +187,7 @@ bufferY0	KEYWORD2
 bufferRows	KEYWORD2
 clearLine	KEYWORD2
 clearToEndOfLine	KEYWORD2
+clearTo	KEYWORD2
 setInverted	KEYWORD2
 setCursorPixel	KEYWORD2
 setFlip	KEYWORD2

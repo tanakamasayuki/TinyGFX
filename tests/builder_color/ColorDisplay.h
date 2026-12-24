@@ -43,7 +43,7 @@ void loop() {
   // When battery has changed, write it over the old one, on the colour behind it:
   // lcd.setFont(&fontBody);
   // lcd.setTextColor(0x9F35, 0x1945);
-  // lcd.drawRightString("100%", 232, 6);
+  // lcd.drawRightString("100%", 232, 6, 52);  // 52 wide: a shorter one leaves nothing behind
 }
 
 // ---- data ------------------------------------------------------------------

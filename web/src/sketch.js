@@ -205,7 +205,7 @@ export function makeSketch(whole, ctx) {
     // Straight to the panel: letters on a colour go over the old ones without clearing first.
     s += `  // When ${value.id} has changed, write it over the old one, on the colour behind it:\n  // lcd.setFont(&${names.get(`font ${value.font}`)});\n`
       + `${sized ? `  // lcd.setTextSize(${value.size});\n` : ''}  // lcd.setTextColor(${hex4(value.color)}, ${hex4(value.bg ?? first.background)});\n`
-      + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[value.align]}String(${cString(value.sample)}, ${anchorOf(value)}, ${textTop(font, value)});\n`;
+      + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[value.align]}String(${cString(value.sample)}, ${anchorOf(value)}, ${textTop(font, value)}, ${value.w});  // ${value.w} wide: a shorter one leaves nothing behind\n`;
   }
   s += '}\n';
   return tables ? `${s}${heading('data')}${tables.trimEnd()}\n` : s;

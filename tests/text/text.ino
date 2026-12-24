@@ -133,6 +133,57 @@ void setup() {
     tgfxReport("plain_width", (long)w);
   }
 
+  // --- in a given width: what the text does not cover is filled -------------
+  //
+  // Written over any other value, it must look as if the place had been filled
+  // and the value drawn there - and not a pixel outside the place may change.
+  {
+    static uint16_t want[W * H];
+    static const char* const values[] = {"", "7", "42", "123", "12345"};
+    const int16_t places[] = {20, 21, 30, 33};
+    long bad = 0, tried = 0;
+    for (uint8_t size = 1; size <= 2; ++size) {
+      lcd.setTextSize(size);
+      for (uint8_t align = 0; align < 3; ++align) {
+        for (int16_t place : places) {
+          for (const char* before : values) for (const char* now : values) {
+            if (lcd.textWidth(before) > place || lcd.textWidth(now) > place) continue;
+            const int16_t x = align == 0 ? 3 : align == 1 ? 32 : 61;
+            const int16_t left = align == 0 ? x : align == 1 ? (int16_t)(x - place / 2) : (int16_t)(x - place);
+            lcd.setTextColor(FG, BGC);
+            bus.fill(0x1234);
+            lcd.fillRect(left, 5, place, lcd.fontHeight(), BGC);
+            if (align == 0) lcd.drawString(now, x, 5);
+            else if (align == 1) lcd.drawCenterString(now, x, 5);
+            else lcd.drawRightString(now, x, 5);
+            for (int32_t i = 0; i < (int32_t)W * H; ++i) want[i] = gram[i];
+            bus.fill(0x1234);
+            const char* const both[] = {before, now};
+            for (const char* s : both) {
+              if (align == 0) lcd.drawString(s, x, 5, place);
+              else if (align == 1) lcd.drawCenterString(s, x, 5, place);
+              else lcd.drawRightString(s, x, 5, place);
+            }
+            ++tried;
+            for (int32_t i = 0; i < (int32_t)W * H; ++i) if (gram[i] != want[i]) { ++bad; break; }
+          }
+        }
+      }
+    }
+    lcd.setTextSize(1);
+    tgfxReport("place_tried", tried);
+    tgfxReport("place_bad", bad);
+
+    // Without a background there is nothing to fill with
+    lcd.setTextColor(FG);
+    reset();
+    lcd.drawString("123", 2, 3);
+    const long bare = (long)bus.pixelCount();
+    reset();
+    tgfxReport("place_ret", (long)lcd.drawString("123", 2, 3, 40));
+    tgfxReport("place_transparent_extra", (long)bus.pixelCount() - bare);
+  }
+
   tgfxTestDone();
 }
 void loop() {}

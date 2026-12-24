@@ -327,10 +327,13 @@ int16_t h = lcd.fontHeight();              // 1 行の高さ
 
 ```cpp
 char buf[8];
-snprintf(buf, sizeof buf, "%5d", count);
+snprintf(buf, sizeof buf, "%d", count);
 lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-lcd.drawString(buf, 10, 50);
+lcd.drawString(buf, 10, 50, 60);           // 60 は、いちばん長い値の幅
 ```
+
+最後の `60` を付けると、値が短くなって文字が届かなくなった所も背景色で塗ります。前の値の端が残りません。
+`drawCenterString` と `drawRightString` でも同じように書けます。
 
 ### `print` を使う
 

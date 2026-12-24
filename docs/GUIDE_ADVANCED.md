@@ -213,21 +213,25 @@ void setup() {
 | Font | One built-in 5x8 font (from X11 misc-fixed, CC0): the 95 ASCII characters (letters, digits and punctuation) and 32 special symbols |
 | Position | `setCursor(column, row)`. Columns are 5 pixels, rows 8 pixels (one panel page) |
 | Drawing | Overwrites the background. `setInverted(true)` for dark-on-lit |
-| Also | `clear()` / `clearLine(row)` / `clearToEndOfLine()` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
+| Also | `clear()` / `clearLine(row)` / `clearTo(column)` / `clearToEndOfLine()` / `setFlip(true)` (upside down) / `setContrast(0-255)` |
 | Not available | Shapes, images, other fonts, scaling, Japanese (UTF-8 is not decoded). For bigger characters, `TinyGFXText16` below |
 
 `print` works like `Serial.print`. `'\n'` moves to the start of the next row, and a character that
 would run off the right edge goes to the next row. Codes the font does not have draw nothing. On I2C,
 the characters of one `print` are sent together.
 
-When a number gets shorter, call `clearToEndOfLine()` after printing it to clear the rest of the row.
-It flickers less than clearing the whole row and writing it again.
+When a number gets shorter, call `clearTo()` after printing it, with the column where the longest value
+ends. It flickers less than clearing the whole row and writing it again.
 
 ```cpp
-text.setCursor(0, 2);
-text.print(count);
-text.clearToEndOfLine();   // clear what the old value left behind
+text.setCursor(5, 2);
+text.print(value);         // 3 characters at most
+text.clearTo(8);           // 5 + 3: clear what the old value left behind
 ```
+
+When there is no telling how long the text can get, `clearToEndOfLine()` clears to the end of the row. That
+also removes what stands to the right of the value, and sends more: as `100` becomes `99` in the example,
+`clearTo(8)` sends 5 bytes and `clearToEndOfLine()` 93.
 
 **ASCII punctuation** (`!` `.` `:` `-` `%` and so on) is part of the ASCII range, so you just write it.
 

@@ -223,6 +223,17 @@ void setup() {
   expectAt("98", 0, 2, 2);
   tgfxReport("eol_diff", diff());
 
+  // --- clearTo: both rows, up to a column of 7 ------------------------------
+  reset(true);
+  sh.setCursor(1, 2);
+  sh.print("123 C");
+  sh.setCursor(1, 2);
+  sh.print("9");
+  sh.clearTo(4);
+  sh.print("8");
+  expectAt("98  C", 7, 2, 2);
+  tgfxReport("to_diff", diff());
+
   reset(true);
   for (int i = 0; i < RAM_W * PAGES; ++i) model[i] = 0xFF;
   sh.clearLine(2);

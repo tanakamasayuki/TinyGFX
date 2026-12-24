@@ -160,19 +160,21 @@ Turn on "Paint behind the text" on the page and it comes out like this.
 void drawTemp(TinyGFX& g, const char* text) {
   g.setFont(&fontBig);
   g.setTextColor(0xFFFF, 0x0000);
-  const int16_t w = g.drawRightString(text, 200, 50);               // returns the width drawn
-  if (w < 132) g.fillRect(200 - 132, 50, 132 - w, g.fontHeight(), 0x0000);
+  g.drawRightString(text, 200, 50, 132);   // the 132 is how wide the place of the value is
 }
 ```
 
-`132` is the width of the longest value: the width of the box you gave it on the page. Only the rest is filled, so nothing flickers.
+Given a width, it also fills what the letters do not reach with the background colour. `132` is the width of the longest value:
+the width of the box you gave it on the page. Only the rest is filled, so nothing flickers.
 
-Aligned left, the rest is on the right.
+Left and centre are written the same way. Which side is filled follows from the alignment.
 
 ```cpp
-const int16_t w = g.drawString(text, 68, 50);
-if (w < 132) g.fillRect(68 + w, 50, 132 - w, g.fontHeight(), 0x0000);
+g.drawString(text, 68, 50, 132);          // left: the rest is on the right
+g.drawCenterString(text, 134, 50, 132);   // centre: the rest is on both sides
 ```
+
+**Mind:** with only one colour in `setTextColor` there is no colour to fill with, and nothing is filled. Text longer than the width is not cut.
 
 A value that always has as many digits (`12:34`, say) needs none of this.
 

@@ -72,6 +72,7 @@ Conversely, **features that would make non-users pay are left out.**
 
 - `setTextDatum`: `drawString` would check the alignment state every time, so sketches that never
   align text would also pay +204 B. With `drawCenterString` / `drawRightString`, it's 0 B unless called.
+  The width a changing value is padded to is an argument, not a `setTextPadding`, for the same reason (as a setting: about +110 B).
 - `setSwapBytes`: adds a branch to every draw, so sketches that don't use it would pay +44 B and
   +4 B of RAM. Instead there is `tinygfx_swapBytes565()`, which is linked only when called.
 - A switch to disable clipping: disabling it doesn't make things smaller, and it breaks tiled

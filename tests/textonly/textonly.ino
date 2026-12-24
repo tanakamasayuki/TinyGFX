@@ -213,6 +213,26 @@ void setup() {
   for (int x = 5; x < W; ++x) expect[2 * RAM_W + 2 + x] = 0xFF;
   tgfxReport("eol_invert_diff", diff());
 
+  // --- clearTo: only up to a column, and what is beyond it stays ------------
+  reset(true);
+  sh.setCursor(2, 1);
+  sh.print("123 C");
+  sh.setCursor(2, 1);
+  sh.print("9");
+  dataBytes = 0;
+  sh.clearTo(5);
+  tgfxReport("to_bytes", (long)dataBytes);
+  sh.clearTo(3);                      // the cursor is there already
+  sh.clearTo(1);                      // and past this one
+  tgfxReport("to_nothing_bytes", (long)dataBytes);
+  sh.print("8");                      // the cursor did not move
+  expectAt("98  C", 10, 1, 2);
+  tgfxReport("to_diff", diff());
+  reset(true);
+  sh.setCursor(24, 1);
+  sh.clearTo(200);                    // stops at the edge of the glass
+  tgfxReport("to_edge_bytes", (long)dataBytes);
+
   // --- clearLine ----------------------------------------------------------------
   reset(true);
   for (int i = 0; i < RAM_W * PAGES; ++i) model[i] = 0xFF;

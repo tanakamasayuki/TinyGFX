@@ -329,10 +329,13 @@ than erasing it and drawing again.
 
 ```cpp
 char buf[8];
-snprintf(buf, sizeof buf, "%5d", count);
+snprintf(buf, sizeof buf, "%d", count);
 lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-lcd.drawString(buf, 10, 50);
+lcd.drawString(buf, 10, 50, 60);           // 60: how wide the longest value is
 ```
+
+With the `60` at the end, what a shorter value no longer covers is filled with the background too, so nothing
+of the old one is left. `drawCenterString` and `drawRightString` take it the same way.
 
 ### Using `print`
 

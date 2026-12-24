@@ -43,7 +43,7 @@ void setup() {
   lcd.setFont(&clockFont);
   lcd.setTextColor(TFT_WHITE);
   lcd.setTextSize(2);
-  lcd.drawString("12:34", 16, 14);
+  lcd.drawString("12:34", 16, 11);
 }
 
 void loop() {}

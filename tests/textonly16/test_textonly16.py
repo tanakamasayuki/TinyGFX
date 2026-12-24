@@ -38,6 +38,7 @@ def test_textonly16(dut):
     assert r["unknown_bytes"] == 0, "a code the font does not have drew something"
 
     assert r["eol_diff"] == 0, "clearToEndOfLine() left the old digits, or moved the cursor"
+    assert r["to_diff"] == 0, "clearTo() left the old digits, cleared too far, or moved the cursor"
     assert r["clearline_left"] == 0, "clearLine() left something on the line's two rows"
     assert r["clearline_others_touched"] == 0, "clearLine() touched other rows"
 

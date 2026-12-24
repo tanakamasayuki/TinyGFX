@@ -78,9 +78,12 @@ void loop() {
   const char text[] = {(char)('0' + m / 600), (char)('0' + m / 60 % 10), ':',
                        (char)('0' + m % 60 / 10), (char)('0' + m % 10), 0};
   lcd.setTextColor(TFT_WHITE, TFT_NAVY);                      // the rectangle's colour behind
-  lcd.drawString(text, 16, 14);
+  lcd.drawString(text, 16, 11);
 }
 ```
+
+If the number of digits changes, pass the width of the longest value last: `lcd.drawString(text, 16, 11, 90);`.
+What a shorter one leaves uncovered is filled with the background too, so nothing of the old one remains.
 
 Clearing with `fillRect()` and then writing lets the empty moment show, as a flicker. Overwriting has no such moment.
 
@@ -246,14 +249,17 @@ text.print("Temp 23.5" TGFX_SYM_DEG "C");
 - If you know which characters you use, narrowing the range with `TINYGFX_TEXT_FIRST` / `LAST` saves flash. For
   numbers alone, `'+'` to `':'`.
 
-**To clear what a shorter value leaves behind**: write `99` over `100` and the last `0` stays. Clear the rest of the
-row after writing.
+**To clear what a shorter value leaves behind**: write `99` over `100` and the last `0` stays. After writing, clear
+up to the column where the longest value ends.
 
 ```cpp
 text.setCursor(5, 2);
-text.print(value);
-text.clearToEndOfLine();
+text.print(value);      // 3 characters at most
+text.clearTo(8);        // 5 + 3; column 8 and beyond stay
 ```
+
+If there is no telling how long the text can get, `clearToEndOfLine()` clears to the end of the row. That removes
+what stands to the right as well, and sends more.
 
 Shapes, other scripts and text of any size are not possible here. Use the way of [OledI2C](#oledi2c) for those.
 The symbols are listed in [GUIDE_ADVANCED.md](../docs/GUIDE_ADVANCED.md#text-only-with-tinygfxtext).
@@ -338,17 +344,16 @@ Three things were changed.
 | `drawTemp()` etc. | The lines for the values in `drawMain()` | Functions of their own, drawing the text they are given in place of the `...` |
 | `addToGraph()` | An area kept free (only a comment) | Drawn by hand |
 
-**Values are overwritten, not cleared.** With right-aligned text, a shorter value leaves part of the old one on its
-left, so only that is filled.
+**Values are overwritten, not cleared.** Give the colour behind and how wide the longest value is.
 
 ```cpp
-g.setTextColor(color, behind);                       // the colour behind, too
-const int16_t w = g.drawRightString(text, right, y); // returns the width drawn
-if (w < room) g.fillRect(right - room, y, room - w, g.fontHeight(), behind);
+g.setTextColor(0x9F35, 0x1945);         // the text, and what is behind it
+g.drawRightString(text, 232, 6, 52);    // the 52 is the width
 ```
 
-`behind` is the colour that lies behind that value: `0x1945` for the battery, which is on the bar at the top, and
-`0x0000` for the temperature, which is on black. `room` is how wide the longest value is.
+The colour behind is that of the place the value is in: `0x1945` for the battery, which is on the bar at the top, and
+`0x0000` for the temperature, which is on black. With the width given, what is left over on the left when `100%`
+becomes `9%` is filled as well, so nothing of the old value remains.
 
 **The graph draws only the column of the new bar.** It fills black above and green below, so the old bar need not be
 cleared.

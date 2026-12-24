@@ -92,3 +92,9 @@ def test_text(dut):
     assert r["center_moved"] == 1, "centred and right-aligned landed in the same place"
     assert r["center_ret"] == w, f"drawCenterString returned {r['center_ret']} (want {w})"
     assert r["right_ret"] == w, f"drawRightString returned {r['right_ret']} (want {w})"
+
+    # --- in a given width ----------------------------------------------------
+    assert r["place_tried"] > 100, f"only {r['place_tried']} pairs of values were tried"
+    assert r["place_bad"] == 0, f"{r['place_bad']} of {r['place_tried']}: something left over, or drawn outside the width"
+    assert r["place_ret"] == w, "with a width, drawString does not return the width of the text"
+    assert r["place_transparent_extra"] == 0, "filled the rest without a background color"
