@@ -105,6 +105,19 @@ void loop() {
 - 描画関数は帯ごとに呼ばれます。座標は画面全体のもので、帯の位置と切り取りは
   `TinyGFXTileCanvas` が面倒を見ます。重い計算は `render` の外で済ませてください。
 - 帯の行数を変えても絵は 1 画素も変わりません。変わるのは速さと RAM だけです。
+- 自分の `lcd` も渡せます。直接描画と帯を、同じフォントと色の設定で使い分けられます。
+
+  ```cpp
+  TinyGFX lcd(panel);                              // canvas と並べて置く
+
+  lcd.begin();                                     // canvas.begin() は要らない
+  canvas.render(lcd, drawMain);                    // 帯で全体
+  canvas.render(lcd, drawMain, 180, 6, 52, 16);    // 帯で一部だけ（x, y, 幅, 高さ）
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);          // 単色の上の値は、直接上書きで足りる
+  lcd.drawRightString("23.5", 232, 6);
+  ```
+- 1 帯が何行もあるときは、塗りつぶしを速くする `TINYGFX_TILE_FAST_FILL` が効きます。既定は
+  AVR と CH32V003 で 0、ほかは 1 です（CH32V003 では約 200 B）。
 
 | 行数（幅 240） | RAM | 向いているボード |
 | --- | --- | --- |

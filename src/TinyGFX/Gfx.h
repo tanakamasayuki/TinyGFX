@@ -38,6 +38,16 @@ class TinyGFX {
  public:
   explicit TinyGFX(TinyGFXTarget& panel) : _panel(&panel) {}
 
+  /// Draw into `target` from here on, with the font and colours as they are.
+  /// Returns where it drew before, to be put back. For something that draws on
+  /// behalf of a sketch, such as TinyGFXTileCanvas: the clip rectangle is left
+  /// alone, and it must not be called between startWrite() and endWrite().
+  TinyGFXTarget& setTarget(TinyGFXTarget& target) {
+    TinyGFXTarget& was = *_panel;
+    _panel = &target;
+    return was;
+  }
+
   // ---- basics ----------------------------------------------------------
   /// Bring the panel up. Returns whether the **configuration** is usable.
   ///

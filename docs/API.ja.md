@@ -221,6 +221,8 @@ lcd.println(123);
 | `TinyGFX& gfx()` | フォントや色の設定はここに。`render` をまたいで残る |
 | `render(callable)` | `void(TinyGFX&)` で呼べるもの（ラムダなど）を帯の数だけ呼ぶ |
 | `render(void (*fn)(TinyGFX&, void*), void* ctx = nullptr)` | 関数ポインタ版 |
+| `render(callable, x, y, w, h)` | その範囲だけを描き直して送る。バッファが同じなら、幅が狭いほど 1 帯の行数が増える |
+| `render(lcd, callable)` / `render(lcd, callable, x, y, w, h)` | 自分の `lcd`（`TinyGFX` や `TinyGFXPrint`）で帯に描く。フォントと色は直接描画と共通。パネルは `lcd.begin()` で始め、`canvas.begin()` は要らない |
 | `setBackgroundColor(c)` / `setAutoClear(bool)` | 各帯を描く前に消す色／消すかどうか |
 | `int16_t tileRows()` | 1 帯の行数。バッファが 1 行に足りなければ 0 |
 
@@ -301,6 +303,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | `display()` | 変わったページをパネルに送る。呼ぶまで画面は変わらない |
 | `render(gfx, draw)` | 帯ごとに消す → `draw(gfx)` → 送る、をくり返して 1 画面描く。`draw` はラムダか関数 |
 | `render(gfx, draw, firstPage, pageCount)` | 同じことを `firstPage` から `pageCount` ページ（8 行単位）だけ。範囲の外は送らないので、`TinyGFXText` の文字が残る。1 ページのバッファ専用（ほかのバッファでは何もせず `false` を返す）。画面全体のバッファなら、描いて `display()` で足りる |
+| `render(gfx, draw, x, y, w, h)` | ピクセルで指定した範囲だけを描き直す。バッファの大きさも回転も問わない。送るのは範囲がかかる 8 行単位のページ全体。画面全体のバッファでは範囲をクリップで作るので、`draw` の中で `setClipRect` を使わないこと |
 | `clearBuffer(bool on = false)` | バッファを消す |
 | `setBandPage(int16_t page)` | 帯で描くとき、バッファがどのページを表すか |
 | `pushVBitmap(x, y, w, h, const uint8_t* data)` | 縦詰め 1bpp をバッファへそのまま写す。できなければ `false` |

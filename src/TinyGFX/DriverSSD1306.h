@@ -110,8 +110,8 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   }
 
   /// The same, over a part of the screen given in pixels, with any buffer and
-  /// at any rotation: the way to change a value without drawing the rest. A
-  /// colour panel in bands (TinyGFX/Bands.h) takes the same call.
+  /// at any rotation: the way to change a value without drawing the rest. On a
+  /// colour panel TinyGFXTileCanvas has the same call.
   ///
   ///   panel.render(lcd, drawMain, 68, 48, 60, 16);
   ///
@@ -127,7 +127,6 @@ class TinyGFXDriverSSD1306 : public TinyGFXDriverPaged {
   // Deliberately not virtual - not worth charging everyone for
   void invertDisplay(bool invert) { cmd(invert ? 0xA7 : 0xA6); }
   void setSleep(bool sleep) { cmd(sleep ? 0xAE : 0xAF); }
-  void displayOn(bool on) { setSleep(!on); }  // the same command here; a colour panel has both
   void setContrast(uint8_t value) { cmd(0x81); cmd(value); }
 };
 

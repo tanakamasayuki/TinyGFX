@@ -223,6 +223,8 @@ Draws and sends one band at a time, to avoid flicker (+944 B, plus RAM for the b
 | `TinyGFX& gfx()` | Set fonts and colors here. They persist across `render` calls |
 | `render(callable)` | Calls anything callable as `void(TinyGFX&)` (a lambda, etc.) once per band |
 | `render(void (*fn)(TinyGFX&, void*), void* ctx = nullptr)` | Function-pointer version |
+| `render(callable, x, y, w, h)` | Draws and sends that part only. The narrower it is, the more rows the same buffer holds |
+| `render(lcd, callable)` / `render(lcd, callable, x, y, w, h)` | Draws into the bands with your own `lcd` (`TinyGFX`, `TinyGFXPrint`), sharing its font and colors with direct drawing. Start the panel with `lcd.begin()`; `canvas.begin()` is not needed |
 | `setBackgroundColor(c)` / `setAutoClear(bool)` | Color to clear each band with before drawing / whether to clear |
 | `int16_t tileRows()` | Rows per band. 0 if the buffer can't hold one row |
 
@@ -303,6 +305,7 @@ To use a driver directly: `TinyGFXDriverST7789(bus, w, h, rst)` and so on.
 | `display()` | Sends changed pages to the panel. The screen doesn't change until you call it |
 | `render(gfx, draw)` | Draws a whole screen by repeating clear → `draw(gfx)` → send for each band. `draw` is a lambda or a function |
 | `render(gfx, draw, firstPage, pageCount)` | The same over `pageCount` pages (8 rows each) from `firstPage` only. Nothing outside is sent, so `TinyGFXText` text stays. One-page buffer only (does nothing and returns `false` with any other). With a whole-screen buffer, draw and `display()` instead |
+| `render(gfx, draw, x, y, w, h)` | Draws a part given in pixels again, with any buffer and at any rotation. The whole pages (8 rows) it touches are sent. With a whole-screen buffer the part is a clip rectangle, so `draw` must not call `setClipRect` |
 | `clearBuffer(bool on = false)` | Clears the buffer |
 | `setBandPage(int16_t page)` | When drawing in bands, which page the buffer represents |
 | `pushVBitmap(x, y, w, h, const uint8_t* data)` | Copies vertically packed 1bpp data straight into the buffer. Returns `false` if it can't |

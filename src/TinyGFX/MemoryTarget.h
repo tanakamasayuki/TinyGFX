@@ -9,11 +9,23 @@
 
 #include "Target.h"
 
+// Fill rectangles in the buffer directly instead of a pixel at a time through
+// the address window. With bands of many rows this about halves the time spent
+// drawing. Off where flash is scarce and a band is a row or two - AVR and the
+// CH32V003 (RV32E), about 200 bytes there.
+#ifndef TINYGFX_TILE_FAST_FILL
+#if defined(__AVR__) || defined(__riscv_32e) || defined(__riscv_e)
+#define TINYGFX_TILE_FAST_FILL 0
+#else
+#define TINYGFX_TILE_FAST_FILL 1
+#endif
+#endif
+
 class TinyGFXMemoryTarget : public TinyGFXTarget {
  public:
   /// `buffer` needs current-width * rows pixels. `rows` defaults to h (full screen).
   TinyGFXMemoryTarget(uint16_t* buffer, int16_t w, int16_t h)
-      : _buf(buffer), _natW(w), _natH(h), _bufY0(0), _bufRows(h) {
+      : _buf(buffer), _natW(w), _natH(h), _bufY0(0), _bufRows(h), _bufX0(0), _bufCols(w) {
     _width = w;
     _height = h;
   }
@@ -25,12 +37,25 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
     else       { _width = _natW; _height = _natH; }
     _bufY0 = 0;
     _bufRows = _height;
+    _bufX0 = 0;
+    _bufCols = _width;
   }
 
   /// Set which rows the buffer currently stands for (used by tiled rendering).
   void setBufferRegion(int16_t y0, int16_t rows) {
     _bufY0 = y0;
     _bufRows = rows;
+  }
+  /// Set which columns it stands for: `cols` of them from x0, all of them to
+  /// begin with. The buffer is then `cols` pixels to a row.
+  void setBufferColumns(int16_t x0, int16_t cols) {
+    _bufX0 = x0;
+    _bufCols = cols;
+  }
+  /// The size of the screen drawn, for one that follows another target.
+  void setSize(int16_t w, int16_t h) {
+    _width = w;
+    _height = h;
   }
   int16_t bufferY0() const { return _bufY0; }
   int16_t bufferRows() const { return _bufRows; }
@@ -39,7 +64,7 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
 
   /// Fill the whole buffer with one colour.
   void fillBuffer(uint16_t color) {
-    const uint32_t n = (uint32_t)(uint16_t)_width * (uint32_t)(uint16_t)_bufRows;
+    const uint32_t n = (uint32_t)(uint16_t)_bufCols * (uint32_t)(uint16_t)_bufRows;
     for (uint32_t i = 0; i < n; ++i) _buf[i] = color;
   }
 
@@ -47,8 +72,9 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
   uint16_t readPixel(int16_t x, int16_t y) const {
     if (x < 0 || y < 0 || x >= _width || y >= _height) return 0;
     const int16_t by = (int16_t)(y - _bufY0);
-    if (by < 0 || by >= _bufRows) return 0;
-    return _buf[(uint32_t)(uint16_t)by * (uint32_t)(uint16_t)_width + (uint16_t)x];
+    const uint16_t bx = (uint16_t)(x - _bufX0);
+    if (by < 0 || by >= _bufRows || bx >= (uint16_t)_bufCols) return 0;
+    return _buf[(uint32_t)(uint16_t)by * (uint32_t)(uint16_t)_bufCols + bx];
   }
 
   void setWindow(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye) override {
@@ -64,11 +90,29 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
     while (count--) put(*data++);
   }
 
+#if TINYGFX_TILE_FAST_FILL
+  void fillRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color) override {
+    int16_t x0 = (int16_t)(x - _bufX0);
+    int16_t y0 = (int16_t)(y - _bufY0);
+    int16_t x1 = (int16_t)(x0 + w);
+    int16_t y1 = (int16_t)(y0 + h);
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > _bufCols) x1 = _bufCols;
+    if (y1 > _bufRows) y1 = _bufRows;
+    for (; y0 < y1; ++y0) {
+      uint16_t* row = &_buf[(uint32_t)(uint16_t)y0 * (uint32_t)(uint16_t)_bufCols];
+      for (int16_t i = x0; i < x1; ++i) row[i] = color;
+    }
+  }
+#endif
+
  private:
   void put(uint16_t color) {
     const int16_t by = (int16_t)((int16_t)_cy - _bufY0);
-    if (by >= 0 && by < _bufRows && (int16_t)_cx < _width && (int16_t)_cy < _height) {
-      _buf[(uint32_t)(uint16_t)by * (uint32_t)(uint16_t)_width + _cx] = color;
+    const uint16_t bx = (uint16_t)(_cx - _bufX0);
+    if (by >= 0 && by < _bufRows && bx < (uint16_t)_bufCols) {
+      _buf[(uint32_t)(uint16_t)by * (uint32_t)(uint16_t)_bufCols + bx] = color;
     }
     if (_cx >= _xe) { _cx = _xs; ++_cy; }
     else { ++_cx; }
@@ -79,6 +123,8 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
   int16_t _natH;
   int16_t _bufY0;
   int16_t _bufRows;
+  int16_t _bufX0;
+  int16_t _bufCols;
   uint16_t _xs = 0;
   uint16_t _ys = 0;
   uint16_t _xe = 0;

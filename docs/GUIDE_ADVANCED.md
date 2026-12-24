@@ -107,6 +107,19 @@ void loop() {
   `TinyGFXTileCanvas` handles band position and clipping. Do heavy calculations outside `render`.
 - Changing the number of rows per band doesn't change a single pixel of the result. Only speed and
   RAM change.
+- You can pass your own `lcd`, so that direct drawing and bands share one font and color setting.
+
+  ```cpp
+  TinyGFX lcd(panel);                              // next to the canvas
+
+  lcd.begin();                                     // no canvas.begin()
+  canvas.render(lcd, drawMain);                    // all of it, in bands
+  canvas.render(lcd, drawMain, 180, 6, 52, 16);    // a part of it (x, y, width, height)
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);          // a value on a plain color: just write over it
+  lcd.drawRightString("23.5", 232, 6);
+  ```
+- With several rows to a band, `TINYGFX_TILE_FAST_FILL` speeds up filling. It is 0 on AVR and the
+  CH32V003 (about 200 B there) and 1 elsewhere.
 
 | Rows (width 240) | RAM | Suits |
 | --- | --- | --- |

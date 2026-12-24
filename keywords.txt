@@ -78,6 +78,7 @@ startWrite	KEYWORD2
 endWrite	KEYWORD2
 setClipRect	KEYWORD2
 resetClipRect	KEYWORD2
+setTarget	KEYWORD2
 clearClipRect	KEYWORD2
 setAddrWindow	KEYWORD2
 writeColor	KEYWORD2

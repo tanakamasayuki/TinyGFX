@@ -18,7 +18,7 @@ import tinygfx_build as tb
 
 MAIN = """
 #include <stdio.h>
-#include <TinyGFX/Bands.h>
+#include <TinyGFX/TileCanvas.h>
 #include <TinyGFX/MemoryTarget.h>
 static uint16_t whole[W * H], banded[W * H], band[W * 7];
 static void ppm(const char* name) {
@@ -30,8 +30,6 @@ static void ppm(const char* name) {
   }
   fclose(f);
 }
-struct None : TinyGFXBus {};
-struct Glass : TinyGFXMemoryTarget { explicit Glass(TinyGFXBus&) : TinyGFXMemoryTarget(banded, W, H) {} };
 static bool same(void (*draw)(TinyGFX&), const char* name) {
   TinyGFXMemoryTarget a(whole, W, H);
   TinyGFX g(a);
@@ -39,12 +37,12 @@ static bool same(void (*draw)(TinyGFX&), const char* name) {
   g.fillScreen(0);
   draw(g);
   ppm(name);
-  None none;
-  TinyGFXBands<Glass> b(band, none);
+  TinyGFXMemoryTarget b(banded, W, H);
+  TinyGFXTileCanvas canvas(b, band, W * 7);
   TinyGFX lcd(b);
   lcd.begin();
-  b.render(lcd, draw);
-  b.render(lcd, draw, W / 4, H / 4, W / 2, H / 2);  // a part again changes nothing
+  canvas.render(lcd, draw);
+  canvas.render(lcd, draw, W / 4, H / 4, W / 2, H / 2);  // a part again changes nothing
   for (int i = 0; i < W * H; ++i) if (whole[i] != banded[i]) return false;
   return true;
 }

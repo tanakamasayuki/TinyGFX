@@ -69,42 +69,89 @@ class TinyGFXTileCanvas {
 
   /// Draw one frame. `draw` runs once per band.
   bool render(DrawFn draw, void* ctx = nullptr) {
-    if (_rows <= 0 || draw == nullptr) return false;
-    const int16_t w = _target->width();
-    const int16_t h = _target->height();
-    _target->beginTransaction();
-    for (int16_t y = 0; y < h; y = (int16_t)(y + _rows)) {
-      int16_t rows = _rows;
-      if ((int16_t)(y + rows) > h) rows = (int16_t)(h - y);
-      _mem.setBufferRegion(y, rows);
-      if (_autoClear) _mem.fillBuffer(_bg);
-      _gfx.setClipRect(0, y, w, rows);
-      draw(_gfx, ctx);
-      _target->setWindow(0, (uint16_t)y, (uint16_t)(w - 1), (uint16_t)(y + rows - 1));
-      _target->writePixels(_mem.buffer(), (uint32_t)(uint16_t)w * (uint32_t)(uint16_t)rows);
-    }
-    _target->endTransaction();
-    _gfx.resetClipRect();
-    return true;
+    if (draw == nullptr) return false;
+    return run(_gfx, draw, ctx, 0, 0, _target->width(), _target->height());
+  }
+
+  /// The same for a part of the screen: only the pixels inside it are sent. The
+  /// way to show a change without a flicker and without sending the rest. A
+  /// part narrower than the screen gets more rows out of the same buffer.
+  ///
+  ///     canvas.render(drawMain, 180, 6, 52, 16);   // x, y, width, height
+  template <class F>
+  bool render(F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
+    return run(_gfx, &callThrough<F>, static_cast<void*>(&draw), x, y, w, h);
+  }
+
+  /// Draw with the sketch's own `lcd`, the one that draws straight to the
+  /// panel, so that both share their font and colours. Whatever class it is -
+  /// TinyGFXPrint, say - is what `draw` is given.
+  ///
+  ///     TinyGFX lcd(panel);
+  ///     lcd.begin();                              // starts the panel; no canvas.begin()
+  ///     canvas.render(lcd, drawMain);             // in bands
+  ///     lcd.fillRect(0, 0, 4, 4, TFT_RED);        // straight to the panel
+  template <class G, class F>
+  bool render(G& lcd, F draw) {
+    return render(lcd, draw, 0, 0, _target->width(), _target->height());
+  }
+  template <class G, class F>
+  bool render(G& lcd, F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
+    Call<G, F> call = {&lcd, &draw};
+    _mem.setSize(_target->width(), _target->height());  // lcd.setRotation() does not reach it
+    TinyGFXTarget& was = lcd.setTarget(_mem);
+    const bool ok = run(lcd, &Call<G, F>::go, &call, x, y, w, h);
+    lcd.setTarget(was);
+    return ok;
   }
 
  private:
   template <class F>
   static void callThrough(TinyGFX& g, void* ctx) { (*static_cast<F*>(ctx))(g); }
 
-  /// Band rows = bufPixels / width, worked out by subtraction because a
-  /// divide instruction cannot be assumed.
-  bool recalc() {
-    const int16_t w = _target->width();
-    const int16_t h = _target->height();
-    _rows = 0;
-    if (w <= 0) return false;
-    uint32_t left = _bufPixels;
-    const uint32_t step = (uint32_t)(uint16_t)w;
-    while (left >= step && _rows < h) {
-      left -= step;
-      ++_rows;
+  template <class G, class F>
+  struct Call {
+    G* lcd;
+    F* draw;
+    static void go(TinyGFX&, void* ctx) { Call& c = *static_cast<Call*>(ctx); (*c.draw)(*c.lcd); }
+  };
+
+  bool run(TinyGFX& gfx, DrawFn draw, void* ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (x < 0) { w = (int16_t)(w + x); x = 0; }
+    if (y < 0) { h = (int16_t)(h + y); y = 0; }
+    if (w > (int16_t)(_target->width() - x)) w = (int16_t)(_target->width() - x);
+    if (h > (int16_t)(_target->height() - y)) h = (int16_t)(_target->height() - y);
+    if (w <= 0 || h <= 0) return true;  // nothing of it is on the screen
+    int16_t rows = rowsOf(w, h);
+    if (rows == 0) return false;
+    _mem.setBufferColumns(x, w);
+    _target->beginTransaction();
+    while (h > 0) {
+      if (rows > h) rows = h;
+      _mem.setBufferRegion(y, rows);
+      if (_autoClear) _mem.fillBuffer(_bg);
+      gfx.setClipRect(x, y, w, rows);
+      draw(gfx, ctx);
+      _target->setWindow((uint16_t)x, (uint16_t)y, (uint16_t)(x + w - 1), (uint16_t)(y + rows - 1));
+      _target->writePixels(_mem.buffer(), (uint32_t)(uint16_t)w * (uint32_t)(uint16_t)rows);
+      y = (int16_t)(y + rows);
+      h = (int16_t)(h - rows);
     }
+    _target->endTransaction();
+    gfx.resetClipRect();
+    return true;
+  }
+
+  /// How many rows of `w` pixels the buffer holds, up to `h`. By subtraction,
+  /// because a divide instruction cannot be assumed.
+  int16_t rowsOf(int16_t w, int16_t h) const {
+    int16_t rows = 0;
+    if (w <= 0) return 0;
+    for (uint32_t left = _bufPixels; left >= (uint16_t)w && rows < h; left -= (uint16_t)w) ++rows;
+    return rows;
+  }
+  bool recalc() {
+    _rows = rowsOf(_target->width(), _target->height());
     return _rows > 0;
   }
 
