@@ -2,6 +2,7 @@
 // what to add - ready-made choices, or a typeface from the catalogue - or the
 // settings of the selected font. Changes apply at once: there is no dialog to
 // confirm, and undo takes any of them back.
+import { calledIn } from './sketch.js';
 import { codesOf, makeName, neededCodes, rangesOf } from './model.js';
 import { Surface, textWidth } from './raster.js';
 import { addFontFile, canBuild, googleFonts, previewFont, tools } from './sources.js';
@@ -218,7 +219,7 @@ function settingsView(app, f, i) {
   const chars = String.fromCharCode(...absent.slice(0, 60));
   return [
     h('section', { class: 'card' },
-      h('div', { class: 'row' }, h('h2', {}, `fonts::${f.id}`), h('span', { class: 'dim' }, `${f.source.name} ${f.source.em}px`), h('span', { class: 'grow' }),
+      h('div', { class: 'row' }, h('h2', {}, calledIn('font', f.id)), h('span', { class: 'dim' }, `${f.source.name} ${f.source.em}px`), h('span', { class: 'grow' }),
         h('strong', { 'data-k': 'font-stats' }, c ? L('{0} 文字・{1} B・高さ {2}', '{0} glyphs · {1} B · {2} high', c.count.toLocaleString(), c.bytes.toLocaleString(), c.lineHeight) : app.ctx.empty.get(f.id)?.tooBig ? h('span', { class: 'warn' }, L('文字が大きすぎて出力できません。小さくしてください', 'Too large to export: use a smaller size')) : needed.length ? L('作成中…', 'making…') : L('まだ文字がありません', 'no characters yet')),
         button(L('削除', 'Delete'), () => app.edit((p) => { p.fonts.splice(i, 1); for (const s of p.screens) for (const it of s.items) if (it.font === f.id) it.font = p.fonts[0]?.id ?? null; }))),
       strip,
@@ -244,7 +245,7 @@ function settingsView(app, f, i) {
       filled.map((x) => h('p', { class: 'dim', style: 'margin:6px 0 0' }, L('{0} 文字を {1} から補いました（{2}）', '{0} characters come from {1} ({2})', x.filled, x.typeface, x.license))),
       lost && h('p', { class: 'warn', style: 'margin-top:8px' }, L('入っている文字はそのまま使えます。文字を増やすときや大きさを変えるときは、元のファイルが要ります。', 'The glyphs already here keep working. To add some or change the size, the original file is needed.'), ' ',
         button(L('ファイルを選ぶ', 'Choose the file'), () => useFile())),
-      f.attribution.license ? h('p', { class: 'dim', style: 'margin:8px 0 0' }, L('ライセンス: {0}（ヘッダにも書かれます）', 'Licence: {0} (also written in the header)', f.attribution.license))
+      f.attribution.license ? h('p', { class: 'dim', style: 'margin:8px 0 0' }, L('ライセンス: {0}（スケッチにも書かれます）', 'Licence: {0} (also written in the sketch)', f.attribution.license))
         : f.source.kind === 'file' && h('p', { class: 'warn', style: 'margin:8px 0 0' }, L('このフォントを製品やファイルに埋め込んで配ってよいか、ライセンスを確かめてください。', 'Check that this font’s licence lets you embed it and pass it on.'))),
     h('section', { class: 'card' }, h('h2', {}, L('使う文字', 'Characters')),
       h('p', { class: 'dim' }, L('画面の分は自動で入るので、選ばなくてかまいません。スケッチから直接描く文字だけを足します。', 'Those on the screens need no choosing. Add only what the sketch draws on its own.')), charactersView(app, f, change)),

@@ -176,6 +176,9 @@ export function textLeft(font, text, x, align, size) {
   return align === 'left' ? x : align === 'right' ? x - w : x - Math.trunc(w / 2);
 }
 
+/** The x a text is lined up with. A value has a box, a text only this point. */
+export const anchorOf = (it) => it.x + (it.type === 'text' || it.align === 'left' ? 0 : it.align === 'right' ? it.w : it.w >> 1);
+
 /** The top of text placed at `y` by its top, middle or bottom. */
 export const textTop = (font, it) => {
   const h = font.lineHeight * it.size;
@@ -194,22 +197,10 @@ export function drawItem(s, it, ctx, values = {}) {
     case 'line':
       s.drawLine(it.x, it.y, it.x2, it.y2, it.color);
       break;
-    case 'text': {
+    case 'text': case 'value': {
       const f = ctx.fonts.get(it.font);
-      if (f) s.drawText(f, it.text, textLeft(f, it.text, it.x, it.align, it.size), textTop(f, it), it.size, it.color);
-      break;
-    }
-    case 'value': {
-      const f = ctx.fonts.get(it.font);
-      if (!f) break;
-      const text = values[it.id] ?? it.sample;
-      const h = f.lineHeight * it.size;
-      const y = textTop(f, it);
-      const rest = it.w - textWidth(f, text, it.size);
-      const left = it.align === 'left' ? 0 : it.align === 'right' ? rest : Math.trunc(rest / 2);
-      if (left > 0) s.fillRect(it.x, y, left, h, it.bg);
-      s.drawText(f, text, it.x + left, y, it.size, it.color, it.bg);
-      if (rest > left) s.fillRect(it.x + it.w - (rest - left), y, rest - left, h, it.bg);
+      const text = it.type === 'text' ? it.text : values[it.id] ?? it.sample;
+      if (f) s.drawText(f, text, textLeft(f, text, anchorOf(it), it.align, it.size), textTop(f, it), it.size, it.color, it.bg ?? undefined);
       break;
     }
     case 'image': {
@@ -222,14 +213,10 @@ export function drawItem(s, it, ctx, values = {}) {
 }
 
 /**
- * A whole screen, in the order the sketch gets it: draw(), then what has a
- * function of its own - the values, and the items drawn on call.
- * One without a background goes over what `s` already holds.
+ * A whole screen, item by item, as the sketch draws it. One without a
+ * background goes over what `s` already holds.
  */
 export function drawScreen(s, screen, ctx, values) {
   if (screen.background !== null) s.fillRect(0, 0, s.width, s.height, screen.background);
-  const items = screen.items.filter((it) => !it.hidden);
-  const later = (it) => it.type === 'value' || it.own;
-  for (const it of items) if (!later(it)) drawItem(s, it, ctx);
-  for (const it of items) if (later(it)) drawItem(s, it, ctx, values);
+  for (const it of screen.items) if (!it.hidden) drawItem(s, it, ctx, values);
 }

@@ -7,7 +7,6 @@
   "rotation": 0,
   "bus": {
    "type": "i2c",
-   "begin": true,
    "address": 60,
    "sda": null,
    "scl": null,
@@ -16,7 +15,6 @@
   "rst": -1,
   "backlight": null,
   "deselect": [],
-  "clear": true,
   "bufferPages": 1
  },
  "fonts": [

@@ -15,7 +15,7 @@
   "rst": 2,
   "backlight": null,
   "deselect": [],
-  "clear": true
+  "bandRows": 0
  },
  "fonts": [
   {
@@ -959,7 +959,7 @@
      "align": "left",
      "font": "body",
      "size": 1,
-     "bg": 31,
+     "bg": null,
      "sample": "12:34",
      "chars": "0123456789:",
      "id": "left"
@@ -1072,15 +1072,20 @@
      "hidden": true
     },
     {
+     "type": "line",
+     "x": 60,
+     "y": 121,
+     "x2": 140,
+     "y2": 121,
+     "color": 63488
+    },
+    {
      "type": "circle",
      "x": 250,
      "y": 90,
      "r": 12,
      "fill": true,
-     "color": 63488,
-     "own": true,
-     "box": true,
-     "id": "alarm"
+     "color": 63488
     },
     {
      "type": "text",
@@ -1090,9 +1095,7 @@
      "text": "警報",
      "align": "left",
      "font": "body",
-     "size": 1,
-     "own": true,
-     "id": "warning"
+     "size": 1
     },
     {
      "type": "rect",
@@ -1102,9 +1105,7 @@
      "h": 24,
      "r": 4,
      "fill": false,
-     "color": 65535,
-     "box": true,
-     "id": "ok"
+     "color": 65535
     }
    ],
    "note": "Drawn over another screen"

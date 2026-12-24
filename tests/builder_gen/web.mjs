@@ -4,6 +4,7 @@
 // outside the page is refused - so this also shows that a saved project needs
 // no network. SLOW=6 makes the browser that many times slower, as on a busy CI machine.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
@@ -73,8 +74,8 @@ const downloaded = async (click) => {
   const [d] = await Promise.all([page.waitForEvent('download'), click()]);
   return { name: d.suggestedFilename(), path: await d.path(), text: readFileSync(await d.path(), 'utf8') };
 };
-const header = () => downloaded(() => page.locator('#top button.primary').click());
-const committed = (n) => readFileSync(new URL(`../common_libs/tgfx_builder/src/${n}.h`, import.meta.url), 'utf8');
+const sketch = () => downloaded(() => page.locator('#top button.primary').click());
+const inNode = (n) => execFileSync('node', ['builder.mjs', 'sketch', `../../web/samples/${n}.tinygfx.json`], { cwd: new URL('.', import.meta.url), encoding: 'utf8' });
 
 try {
   await page.goto(url);
@@ -103,7 +104,7 @@ try {
   await settle();
   assert.equal(await page.locator('[data-k=guide-panel]').evaluate((e) => e.open), false);
 
-  // Nothing is chosen for the user: what depends on the panel waits for it, and so does the header.
+  // Nothing is chosen for the user: what depends on the panel waits for it, and so does the sketch.
   assert.equal(await page.locator('button.panel[aria-pressed=true]').count(), 0);
   for (const t of ['images', 'screens', 'ai', 'code']) {
     await page.locator(`[data-k=tab-${t}]`).click();
@@ -114,10 +115,17 @@ try {
   await page.locator('[data-k="panel-ST7789_240x240"]').click();
   await page.locator('[data-k=panel-name]').filter({ hasText: 'ST7789 240×240' }).waitFor();
 
+  // Straight to the panel, or in bands: the size of the buffer goes with the width.
+  await page.locator('[data-k=band]').selectOption({ index: 1 });
+  await settle();
+  assert((await sketch()).text.includes('uint16_t band[240 * 1];'));
+  await page.locator('[data-k=band]').selectOption({ index: 0 });
+  await settle();
+
   // The panel alone, then with a font: no screen is ever needed.
-  let h = await header();
-  assert.equal(h.name, 'MyDisplay.h');
-  assert(h.text.includes('static inline bool begin()') && !h.text.includes('FontCell'));
+  let h = await sketch();
+  assert.equal(h.name, 'MyDisplay.ino');
+  assert(h.text.includes('  lcd.begin();') && !h.text.includes('FontCell'));
   await page.locator('[data-k=panel-change]').click();
   await page.locator('[data-k="panel-SSD1306_128x64"]').click();
   await page.locator('.wires').getByText('ボードの SDA').waitFor();
@@ -151,7 +159,7 @@ try {
   await stats('文字');
   await page.locator('[data-k=font-italic]').uncheck();
   await stats('文字');
-  assert((await header()).text.includes('Typeface : Noto Sans JP'), 'the second typeface is not credited');
+  assert((await sketch()).text.includes('Typeface : Noto Sans JP'), 'the second typeface is not credited');
   await page.locator('[data-k=set-hiragana]').uncheck();
   await page.getByRole('button', { name: '英数字の画面' }).click();
   await page.locator('[data-k=font-fallback]').selectOption({ label: '補わない' });
@@ -175,15 +183,15 @@ try {
   await page.getByRole('button', { name: /^常用漢字/ }).click();
   await page.locator('[data-k=font-stats]').filter({ hasText: /^[2-9],\d+ 文字/ }).waitFor({ timeout: 90000 });
   assert.deepEqual(await page.locator('[data-k=font-weight] option').allTextContents(), ['400 (標準)']);
-  assert(/chain of \d/.test((await header()).text));
+  assert(/chain of \d/.test((await sketch()).text));
   await page.getByRole('button', { name: '画面で使う字だけ' }).click();
   await page.locator('.face').filter({ hasText: /Roboto(等幅|Apache|OFL)/ }).last().click();
   await page.locator('[data-k=font-em]').fill('16');
   await page.keyboard.press('Tab');
   await page.locator('[data-k=set-ascii]').check();
   await stats('95 文字');
-  h = await header();
-  assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('static const TinyGFXFontRef body') && !h.text.includes('namespace detail'));
+  h = await sketch();
+  assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('\nconst TinyGFXFontRef fontBody') && h.text.includes('uint16_t band[320 * 16];'));
 
   // A picture.
   await tab('画像・ファイル');
@@ -196,7 +204,7 @@ try {
     return c.toDataURL('image/png').split(',')[1];
   });
   await chooser.setFiles({ name: 'my logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-  await page.getByText('images::my_logo').waitFor();
+  await page.getByText('imageMy_logo').waitFor();
 
   // Photos: shrunk to the panel, without holding up the page. Something that is no picture does not stop the rest.
   const photo = await page.evaluate(() => {
@@ -242,8 +250,8 @@ try {
   await page.locator('[data-k=m2-id]').fill('photo');
   await page.keyboard.press('Tab');
   await settle();
-  assert((await header()).text.includes('myDisplay_photo'));
-  await page.locator('.card').filter({ hasText: 'images::photo' }).getByRole('button', { name: '半分' }).click();
+  assert((await sketch()).text.includes('myDisplay_photo'));
+  await page.locator('.card').filter({ hasText: 'imagePhoto' }).getByRole('button', { name: '半分' }).click();
   await page.locator('[data-k=m2-stats]').filter({ hasText: '160×120・' }).waitFor();
   // The same photos on a monochrome panel: shades become dots.
   const choose = async (id) => { await tab('パネル'); await page.locator('[data-k=panel-change]').click(); await page.locator(`[data-k="panel-${id}"]`).click(); await settle(); };
@@ -258,7 +266,7 @@ try {
   await choose('board:m5stack-core');
   await tab('画像・ファイル');
   await page.locator('[data-k=m2-stats]').filter({ hasText: / B$/ }).waitFor();
-  for (const n of ['photo', 'a']) await page.locator('.card').filter({ hasText: `images::${n}` }).getByRole('button', { name: '削除' }).click();
+  for (const n of ['imagePhoto', 'imageA']) await page.locator('.card').filter({ hasText: n }).getByRole('button', { name: '削除' }).click();
   await settle();
 
   // Any other file: text as a string, the rest as bytes; an empty one is refused.
@@ -269,18 +277,18 @@ try {
   assert((await page.locator('#status').textContent()).includes('nothing.bin（空のファイル）'));
   assert.equal(await page.getByText('秘密鍵が入っています').count(), 1);
   await shot('files');
-  let withFiles = (await header()).text;
-  assert(withFiles.includes('"<p>\\"室温\\"</p>\\n";') && withFiles.includes('static const uint8_t beep[] TINYGFX_FONT_PROGMEM = {\n  0x00, 0xFF, 0x01,\n}'), withFiles.slice(-1500));
+  let withFiles = (await sketch()).text;
+  assert(withFiles.includes('"<p>\\"室温\\"</p>\\n";') && withFiles.includes('\nconst uint8_t fileBeep[] TINYGFX_FONT_PROGMEM = {\n  0x00, 0xFF, 0x01,\n}'), withFiles.slice(-1500));
   await tab('画像・ファイル');
   await page.locator('[data-k=f0-text]').uncheck();
   await page.locator('[data-k=f0-id]').fill('index');
   await page.keyboard.press('Tab');
   await settle();
-  withFiles = (await header()).text;
-  assert(withFiles.includes('static const uint8_t index[]') && withFiles.includes('indexSize = 16;'), 'the file has not become bytes');
+  withFiles = (await sketch()).text;
+  assert(withFiles.includes('\nconst uint8_t fileIndex[]') && withFiles.includes('fileIndexSize = 16;'), 'the file has not become bytes');
   await tab('画像・ファイル');
   for (let i = 0; i < 3; ++i) { await page.locator('[data-k=f0]').getByRole('button', { name: '削除' }).click(); await settle(); }
-  assert(!(await header()).text.includes('namespace files'));
+  assert(!(await sketch()).text.includes('const size_t'));
 
   // A screen: add, drag, type, undo.
   await tab('画面');
@@ -391,15 +399,11 @@ try {
   await page.keyboard.press('Control+c');
   await settle();
   assert.equal(Number(await page.locator('[data-k=item-w]').inputValue()), width + 8);
-  assert((await header()).text.includes('/// 温度'));
+  assert(/ \/\/ \w+: 温度\n/.test((await sketch()).text));
   await page.locator('[data-k=item-hidden]').check();
   await settle();
-  assert(!(await header()).text.includes('/// 温度'), 'a hidden item is in the header');
+  assert(!(await sketch()).text.includes(': 温度'), 'a hidden item is in the sketch');
   await page.locator('[data-k=item-hidden]').uncheck();
-  await page.locator('[data-k=item-box]').check();
-  await settle();
-  assert(/static constexpr Area \w+Box = /.test((await header()).text), 'no place for a touch');
-  await page.locator('[data-k=item-box]').uncheck();
   await page.getByRole('button', { name: '＋', exact: true }).first().click();
   await settle();
   await page.locator('.holder').focus();
@@ -409,8 +413,8 @@ try {
   await page.locator('[data-k=screen-fill]').uncheck();
   await page.locator('[data-k=screen-up]').click();
   await settle();
-  h = await header();
-  assert(h.text.indexOf('namespace Screen {') < h.text.indexOf('namespace Main {') && h.text.split('fillScreen(').length === 3, 'the order, or the screen without a background');
+  h = await sketch();
+  assert(h.text.indexOf('void drawScreen(') < h.text.indexOf('void drawMain(') && h.text.split('fillScreen(').length === 2, 'the order, or the screen without a background');
   const taken = await downloaded(() => page.getByRole('button', { name: 'PNG' }).click());
   assert(taken.name === 'Screen.png' && taken.text.includes('PNG'));
   await shot('dialog');
@@ -418,7 +422,7 @@ try {
   await settle();
 
   // Asking an AI: a request goes out; its answer is shown before it is taken in, and one undo takes it back.
-  const before = (await header()).text;
+  const before = (await sketch()).text;
   await page.locator('[data-k=ai]').click();
   await page.getByRole('tab', { name: 'AI に頼む', selected: true }).waitFor();
   assert.equal(await page.locator('[data-k=target-Main]').getAttribute('aria-pressed'), 'true', 'the screen it was asked from is not chosen');
@@ -454,11 +458,11 @@ try {
   await page.locator('[data-k=ai-copy]').click();
   await page.waitForFunction((n) => navigator.clipboard.readText().then((t) => t.length < n / 3 && t.includes('given earlier in this conversation') && t.includes('温度を大きく')), sent.length);
   await shot('ai');
-  assert.equal((await header()).text, before, 'changed before it was taken in');
+  assert.equal((await sketch()).text, before, 'changed before it was taken in');
   await page.locator('[data-k=ai-take]').click();
   await page.getByText('取り込みました').waitFor();
-  h = await header();
-  assert(h.text.includes('g.fillScreen(0x0010)') && h.text.includes('TinyGFXFontRef big') && h.text.includes('"室温"') && h.text.includes('namespace Setup'));
+  h = await sketch();
+  assert(h.text.includes('g.fillScreen(0x0010)') && h.text.includes('TinyGFXFontRef fontBig') && h.text.includes('"室温"') && h.text.includes('void drawSetup('));
   // What the screens bring in is shown with the font, digits that are not in the example, too.
   await tab('フォント');
   await page.locator('.split aside button').filter({ hasText: 'big' }).click();
@@ -469,24 +473,19 @@ try {
   await shot('font-placed');
   await page.locator('[data-k=undo]').click();
   await settle();
-  assert.equal((await header()).text, before);
-  await tab('コード');
-  assert(await page.locator('[data-k=embed]').isChecked(), 'the screens are not kept to begin with');
-  await settle();
-  assert((await header()).text.includes('// TinyGFXBuilder screens: {'));
-  await page.locator('[data-k=embed]').uncheck();
+  assert.equal((await sketch()).text, before);
   await tab('画像・ファイル');
   await page.locator('[data-k=m0-id]').fill('logo');
   await page.keyboard.press('Tab');
   await settle();
-  assert((await header()).text.includes('g.drawImage(&images::logo'));
+  assert((await sketch()).text.includes('g.drawImage(&imageLogo'));
   await page.locator('[data-k=undo]').click();
   await tab('画面');
   await settle();
 
-  // Saved, closed, opened again: the same header, from the file alone.
-  h = await header();
-  assert(h.text.includes('g.drawImage(&images::my_logo'));
+  // Saved, closed, opened again: the same sketch, from the file alone.
+  h = await sketch();
+  assert(h.text.includes('g.drawImage(&imageMy_logo'));
   const saved = await downloaded(() => page.getByRole('button', { name: '保存', exact: true }).first().click());
   assert.equal(saved.name, 'MyDisplay.tinygfx.json');
   await page.getByRole('button', { name: '新規' }).click();  // saved: nothing to ask
@@ -495,13 +494,13 @@ try {
   const [open] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '開く' }).click()]);
   await open.setFiles(saved.path);
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('件'));
-  assert.equal((await header()).text, h.text);
+  assert.equal((await sketch()).text, h.text);
 
   // Reloading the page loses nothing.
   await page.waitForTimeout(600);
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('件'));
-  assert.equal((await header()).text, h.text);
+  assert.equal((await sketch()).text, h.text);
 
   // Where the browser can write files, the place is asked for once per project.
   await page.evaluate(() => {
@@ -518,12 +517,12 @@ try {
   await exportTo();
   await page.locator('#top').getByRole('button', { name: '保存', exact: true }).click();
   await settle();
-  assert.deepEqual(await page.evaluate(() => [window.asked, window.written.length]), [['MyDisplay.h', 'MyDisplay.tinygfx.json'], 3]);
+  assert.deepEqual(await page.evaluate(() => [window.asked, window.written.length]), [['MyDisplay.ino', 'MyDisplay.tinygfx.json'], 3]);
   await tab('コード');
-  await page.getByText('→ MyDisplay.h に上書き').waitFor();
+  await page.getByText('→ MyDisplay.ino に上書き').waitFor();
   await page.getByRole('button', { name: '別の場所に保存' }).last().click();
   await settle();
-  assert.equal(await page.evaluate(() => window.asked.at(-1)), 'MyDisplay_example.ino');
+  assert.equal(await page.evaluate(() => window.asked.at(-1)), 'MyDisplay.ino');
   // With unsaved work, opening something else asks first. Saving is offered; calling it off changes nothing.
   await page.locator('[data-k=name]').fill('Unsaved');
   await page.keyboard.press('Tab');
@@ -554,14 +553,14 @@ try {
   assert.equal(await page.evaluate(() => window.written.length), 5);
   await page.evaluate(() => { delete window.showSaveFilePicker; });
 
-  // The examples give, in the browser, the headers that are committed.
+  // The examples give, in the browser, the same as in Node.
   for (const n of ['MinimalDisplay', 'ColorDisplay', 'MonoDisplay']) {
     await tab('はじめに');
     await page.locator(`[data-k=sample-${n}]`).click();
     if (n === 'MinimalDisplay') await page.locator('[data-k=ask-drop]').click();  // a panel was chosen above
     await page.waitForFunction((v) => document.querySelector('#top .name').value === v, n);
     await settle();
-    assert.equal((await header()).text, committed(n), `${n} differs from Node's`);
+    assert.equal((await sketch()).text, inNode(n), `${n} differs from Node's`);
     if (n !== 'MinimalDisplay') { await tab('画面'); await settle(); await shot(n); }
   }
   await tab('コード');

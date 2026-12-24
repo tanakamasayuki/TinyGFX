@@ -1,164 +1,198 @@
-// Project -> a sketch to start from. It is meant to be read and kept: a pair of
-// functions for each screen - all of it, and only what has changed - with
-// numbers made into text the way that works on the smallest boards, too.
-import { shownOnly, surfaceOf } from './model.js';
-import { cString, inComment } from './generate.js';
+// Project -> one sketch, the whole of what the page gives. A start and nothing
+// more: plain TinyGFX calls, one for each item and in the order of the screen,
+// for the user to change. It is not read back, so it needs no names to hold on to.
+import { PANELS } from './panels.js';
+import { codesOf, makeName, shownOnly, surfaceOf } from './model.js';
+import { anchorOf, textTop } from './raster.js';
+import { symbolOf } from './compile.js';
+import { fileSource } from './files.js';
 
-const bytes = (s) => new TextEncoder().encode(s).length;
-const literal = (s) => s.replace(/%/g, '%%');
+/** What a font, a picture or a file is called in the sketch, unless two would meet: fontBody. */
+export const calledIn = (kind, id) => kind + id[0].toUpperCase() + id.slice(1);
+const hex4 = (c) => `0x${c.toString(16).toUpperCase().padStart(4, '0')}`;
+/** A C string literal. Text stays readable; what would end the literal does not. */
+export const cString = (s) => `"${s.replace(/[\\"]/g, '\\$&').replace(/\?(?=\?)/g, '?\\')}"`;
+/** A note as a comment: nothing in it may join the next line to it. */
+const inComment = (s) => s.replace(/\?\?\//g, '?? /').replace(/[\\\s]+$/, '');
+const heading = (t) => `\n// ---- ${t} ${'-'.repeat(Math.max(4, 70 - t.length))}\n\n`;
 
-/**
- * The lines that put a value into `out`, a char array. What the example in the
- * builder looks like decides: a time of day runs, a number wanders about below
- * the example, other numbers show how they are put into words.
- */
-function reading(it, ctx, out) {
-  const s = it.sample;
-  const print = (format, ...args) => `snprintf(${out}, sizeof ${out}, ${cString(format)}${args.map((a) => `, ${a}`).join('')});`;
-  const font = ctx.fonts.get(it.font);
-  const digits = [...'0123456789'].every((d) => font.needed.includes(d.charCodeAt(0)) && !font.absent.includes(d.charCodeAt(0)));
+const BUS = {
+  spi: { header: 'BusSPI', cls: 'TinyGFXBusSPI' },
+  softspi: { header: 'BusSoftSPI', cls: 'TinyGFXBusSoftSPI' },
+  i2c: { header: 'BusI2C', cls: 'TinyGFXBusI2C' },
+  softi2c: { header: 'BusSoftI2C', cls: 'TinyGFXBusSoftI2C' },
+};
 
-  const time = /^(\d\d):(\d\d)(?::(\d\d))?$/.exec(s);
-  if (digits && time && +time[1] < 24 && +time[2] < 60) {
-    const [, hour, minute, second] = time;
-    return [`v = ${+hour * 3600 + +minute * 60 + +(second ?? 0)}L + millis() / 1000;  // for your clock: seconds since midnight`,
-      print(`%02ld:%02ld${second ? ':%02ld' : ''}`, 'v / 3600 % 24', 'v / 60 % 60', ...(second ? ['v % 60'] : []))];
-  }
-  const number = /^([^\d-]*)(-?)(\d{1,8})(?:\.(\d{1,3}))?(\D*)$/.exec(s);
-  if (digits && number && number[3].length + (number[4]?.length ?? 0) < 10) {
-    const [, before, minus, whole, part, after] = number;
-    const most = Number(whole + (part ?? ''));
-    const unit = part ? 10 ** part.length : 1;
-    const long = most > 32000 ? 'L' : '';
-    const v = `v = random(${minus ? `-${most}${long}` : 0}, ${most + 1}${long});  // for your reading`;
-    const rest = part?.length > 1 ? `%0${part.length}ld` : '%ld';
-    if (!part) return [v, print(`${literal(before)}%ld${literal(after)}`, 'v')];
-    return [`${v}, in ${{ 10: 'tenths', 100: 'hundredths', 1000: 'thousandths' }[unit]}: lround(reading * ${unit})`,
-      minus ? print(`${literal(before)}%s%ld.${rest}${literal(after)}`, 'v < 0 ? "-" : ""', `labs(v) / ${unit}`, `labs(v) % ${unit}`)
-        : print(`${literal(before)}%ld.${rest}${literal(after)}`, `v / ${unit}`, `v % ${unit}`)];
-  }
-  const runs = s.match(/\d+/g) ?? [];
-  if (runs.length > 1 && runs.every((r) => r.length < 5)) {
-    const format = literal(s).replace(/\d+/g, (r) => (r[0] === '0' && r.length > 1 ? `%0${r.length}d` : '%d'));
-    return [`${print(format, ...runs.map(Number))}  // for your own numbers`];
-  }
-  return [`${print('%s', cString(s))}  // for your own text`];
+function busLine(b) {
+  const addr = `0x${(b.address ?? 0).toString(16).toUpperCase()}`;
+  const args = {
+    spi: () => `SPI, /*dc*/ ${b.dc}, /*cs*/ ${b.cs}, /*freq*/ ${b.freq}UL`,
+    softspi: () => `/*sck*/ ${b.sck}, /*mosi*/ ${b.mosi}, /*dc*/ ${b.dc}, /*cs*/ ${b.cs}`,
+    i2c: () => `Wire, /*address*/ ${addr}`,
+    softi2c: () => `/*sda*/ ${b.sda}, /*scl*/ ${b.scl}, /*address*/ ${addr}`,
+  }[b.type]();
+  return `${BUS[b.type].cls} bus(${args});\n`;
 }
 
-/** Everything in the project, used the way a finished sketch would. */
-export function exampleSketch(whole, ctx) {
+function busBegin(b) {
+  const given = (...v) => v.every((x) => Number.isInteger(x) && x >= 0);
+  if (b.type === 'spi') {
+    return given(b.sck, b.mosi)
+      ? `  SPI.begin(/*sck*/ ${b.sck}, /*miso*/ ${b.miso ?? -1}, /*mosi*/ ${b.mosi});\n` : '  SPI.begin();\n';
+  }
+  if (b.type === 'i2c') {
+    return (given(b.sda, b.scl) ? `  Wire.begin(/*sda*/ ${b.sda}, /*scl*/ ${b.scl});\n` : '  Wire.begin();\n')
+      + (b.clock ? `  Wire.setClock(${b.clock}UL);\n` : '');
+  }
+  return '';
+}
+
+/** The one line each fixed shape becomes. */
+function shape(it) {
+  const c = hex4(it.color);
+  const kind = it.fill ? 'fill' : 'draw';
+  if (it.type === 'circle') return `g.${kind}Circle(${it.x}, ${it.y}, ${it.r}, ${c});`;
+  if (it.type === 'line') {
+    if (it.y === it.y2) return `g.drawFastHLine(${Math.min(it.x, it.x2)}, ${it.y}, ${Math.abs(it.x2 - it.x) + 1}, ${c});`;
+    if (it.x === it.x2) return `g.drawFastVLine(${it.x}, ${Math.min(it.y, it.y2)}, ${Math.abs(it.y2 - it.y) + 1}, ${c});`;
+    return `g.drawLine(${it.x}, ${it.y}, ${it.x2}, ${it.y2}, ${c});`;
+  }
+  return it.r > 0 ? `g.${kind}RoundRect(${it.x}, ${it.y}, ${it.w}, ${it.h}, ${it.r}, ${c});`
+    : `g.${kind}Rect(${it.x}, ${it.y}, ${it.w}, ${it.h}, ${c});`;
+}
+
+/** One function that draws a screen. */
+function screenFunction(screen, name, ctx, names, sized) {
+  const over = screen.background === null;
+  let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${over ? '// Goes over what is on the display.\n' : ''}void ${name}(TinyGFX& g) {\n`;
+  if (!over) s += `  g.fillScreen(${hex4(screen.background)});\n`;
+  const set = {};
+  const once = (call, args) => { if (set[call] !== args) s += `  g.${call}(${set[call] = args});\n`; };
+  for (const it of screen.items) {
+    const about = inComment([it.id, it.note].filter(Boolean).join(': '));
+    const line = (code) => { s += `  ${code}${about ? `  // ${about}` : ''}\n`; };
+    if (it.type === 'area') {
+      s += `  // ${about}: x ${it.x}, y ${it.y}, ${it.w} x ${it.h}, left free for your own drawing\n`;
+    } else if (it.type === 'image') {
+      if (names.has(`image ${it.image}`)) line(`g.drawImage(&${names.get(`image ${it.image}`)}, ${it.x}, ${it.y});`);
+    } else if (it.type === 'text' || it.type === 'value') {
+      const f = ctx.fonts.get(it.font);
+      const text = it.type === 'text' ? it.text : it.sample;
+      if (!f || !text) continue;
+      once('setFont', `&${names.get(`font ${it.font}`)}`);
+      if (sized) once('setTextSize', `${it.size}`);
+      once('setTextColor', hex4(it.color) + (it.bg == null ? '' : `, ${hex4(it.bg)}`));
+      line(`g.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(text)}, ${anchorOf(it)}, ${textTop(f, it)});`);
+    } else line(shape(it));
+  }
+  return `${s}}\n`;
+}
+
+/** The bus and the panel, as globals. */
+function panelGlobals(p, e, width) {
+  const band = p.bandRows ? `${width} * ${p.bandRows}` : '';
+  const cls = `TinyGFXPanel${e.id}`;
+  const pages = p.bufferPages;
+  return (e.mono ? `uint8_t buffer[${pages ? `${e.width} * ${pages}` : `${cls}::kBufferBytes`}];\n` : '') + busLine(p.bus)
+    + `${cls} panel(bus, ${e.mono ? `buffer${pages ? `, /*bufferPages*/ ${pages}` : ''}` : `/*rst*/ ${p.rst}`});\n`
+    + (band ? `uint16_t band[${band}];  // ${p.bandRows} of the rows at a time\nTinyGFXTileCanvas canvas(panel, band, ${band});\n` : 'TinyGFX lcd(panel);\n');
+}
+
+/** What setup() does before anything is drawn. */
+function panelStart(p, e) {
+  let s = '';
+  for (const pin of p.deselect) s += `  pinMode(${pin}, OUTPUT);  // on the same bus: not selected\n  digitalWrite(${pin}, HIGH);\n`;
+  // These describe the glass and have to be in place before the panel starts.
+  if (p.offset) s += `  panel.setOffset(${p.offset.join(', ')});\n`;
+  if (p.columnOffset !== undefined) s += `  panel.setColumnOffset(${p.columnOffset});\n`;
+  if (p.bgr !== undefined) s += `  panel.setRgbOrder(${p.bgr});\n`;
+  if (p.mirror) s += `  panel.setMirror(${p.mirror.join(', ')});\n`;
+  if (e.mono && p.rst >= 0) {
+    s += `  pinMode(${p.rst}, OUTPUT);  // reset\n  digitalWrite(${p.rst}, LOW);\n  delay(10);\n  digitalWrite(${p.rst}, HIGH);\n  delay(10);\n`;
+  }
+  const top = p.bandRows ? 'canvas' : 'lcd';
+  s += `${busBegin(p.bus)}  ${top}.begin();\n`;
+  if (p.rotation) s += `  ${top}.setRotation(${p.rotation});\n`;
+  // And these are commands: before begin() they would be lost or overwritten.
+  if (p.invert !== undefined) s += `  panel.invertDisplay(${p.invert});\n`;
+  if (p.contrast !== undefined) s += `  panel.setContrast(${p.contrast});\n`;
+  return s;
+}
+
+/** The sketch. `ctx` is compile()'s result for the same project. */
+export function makeSketch(whole, ctx) {
   const project = shownOnly(whole);
-  const n = project.name;
-  const p = project.panel;
-  const own = p.id !== 'custom';
-  const { mono } = surfaceOf(project);
-  const band = own && mono && p.bufferPages > 0;
-  const panel = own ? `${n}::panel` : 'panel';
-  const { screens } = project;
-  const valuesOf = (scr) => scr.items.filter((i) => i.type === 'value' && ctx.fonts.has(i.font));
-  const all = screens.flatMap(valuesOf);
-  const live = screens.filter((x) => valuesOf(x).length);
-  const indent = (lines, pad) => lines.map((l) => `${pad}${l}\n`).join('');
+  const { name: n, panel: p, screens } = project;
+  const e = PANELS.find((x) => x.id === p.id);  // none: the user's own display
+  const { width, height, mono } = surfaceOf(project);
 
-  let s = `// How to use ${n}.h, which TinyGFXBuilder has made.\n`;
-  if (screens.length && !band) {
-    s += '//\n//   show...()    draws a whole screen: once, when it is to appear.\n';
-    if (all.length) s += '//   update...()  draws the values that have changed, and nothing else: as often as you like.\n';
-  }
-  if (all.length) {
-    s += '//\n// The values are stand-ins, such as random numbers: put your clock and your sensors in\n// their place. They are whole numbers because printf() on small boards knows no others.\n';
-  }
-  s += `#include "${n}.h"\n`;
-  if (project.files.length) {
-    s += `\n// The files in the header, for whatever takes them:\n${project.files.map((f) => `//   ${n}::files::${f.id}, ${n}::files::${f.id}Size${f.name ? `  // ${inComment(f.name)}` : ''}\n`).join('')}${own ? '\n' : ''}`;
-  }
-  if (own) s += `using ${n}::lcd;\n`;
-  else s += '\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   TinyGFX lcd(panel);\n';
+  // Everything is global here, so no two may meet.
+  const names = new Map();
+  const taken = ['bus', 'panel', 'lcd', 'buffer', 'canvas', 'band', 'setup', 'loop'];
+  const name = (kind, id) => {
+    const made = makeName(calledIn(kind, id), kind, taken);
+    taken.push(made, `${made}Size`);
+    names.set(`${kind} ${id}`, made);
+    return made;
+  };
+  for (const x of screens) name('draw', x.id);
+  for (const id of ctx.fonts.keys()) name('font', id);
+  for (const id of ctx.images.keys()) name('image', id);
+  for (const f of project.files) name('file', f.id);
 
-  if (all.length) {
-    const most = Math.max(...all.map((i) => bytes(i.sample))) + 1;
-    s += `\n// Room for the longest text of a value, in bytes: a letter like あ takes 3.\nstatic const size_t kText = ${Math.max(16, Math.ceil(most / 8) * 8)};\n`;
-    if (!band) {
-      s += `
-/// Keep a new text. False when it is on the display already: then there is nothing to draw.
-static bool changed(char* shown, const char* text) {
-  if (strcmp(shown, text) == 0) return false;
-  strcpy(shown, text);
-  return true;
-}
-`;
-    }
+  let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n#include <TinyGFX.h>\n`;
+  if (e) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
+  if (e && p.bandRows) s += '#include <TinyGFX/TileCanvas.h>\n';
+  if (ctx.fonts.size) s += '#include <TinyGFX/FontCell.h>\n';
+  if (ctx.images.size) s += '#include <TinyGFX/Image.h>\n';
+  s += e ? `\n${panelGlobals(p, e, width)}` : '\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   TinyGFX lcd(panel);\n';
+
+  let tables = '';
+  let known = '';
+  for (const [id, f] of ctx.fonts) {
+    known += `extern const TinyGFXFontRef ${names.get(`font ${id}`)};\n`;
+    tables += `${f.source}\nconst TinyGFXFontRef ${names.get(`font ${id}`)} = {&${symbolOf(project, id)}, &tinygfxFontCellOps};\n\n`;
   }
-
-  /** The calls for what is neither in draw() nor a value. */
-  const extras = (scr, g) => scr.items.flatMap((it) => {
-    const at = `${n}::${scr.id}::${it.id}`;
-    return [
-      ...(it.own ? [`${at}(${g});  // not part of draw(): call it only when it is to be seen`] : []),
-      ...(it.type === 'area' ? ['{  // kept free: draw here what you like', `  const ${n}::Area a = ${at};`, `  ${g}.drawRect(a.x, a.y, a.w, a.h, ${mono ? 'TFT_WHITE' : 'TFT_DARKGREY'});`, '}'] : []),
-      ...(it.box ? [`// if (${at}Box.contains(x, y)) ...  // a touch at x, y is on it`] : [])];
-  });
-  const members = (values) => values.map((v) => `${v.id}[kText]`).join(', ');
-  const needsV = (values) => values.some((v) => reading(v, ctx, 'text').some((l) => l.startsWith('v = ')));
-
-  for (const scr of screens) {
-    const values = valuesOf(scr);
-    s += `\n// ---- ${scr.id} ${'-'.repeat(Math.max(4, 70 - scr.id.length))}\n`;
-    if (band) {
-      s += `\n/// All of ${scr.id}, with its values as they are now.\nstatic void show${scr.id}() {\n`;
-      if (values.length) {
-        s += `  struct { char ${members(values)}; } now;\n${needsV(values) ? '  long v;\n' : ''}`;
-        for (const v of values) s += `\n${indent(reading(v, ctx, `now.${v.id}`), '  ')}`;
-        s += '\n';
-      }
-      s += `  // The buffer is smaller than the screen, so this part runs several times: only draw in it.\n  ${panel}.render(lcd, [&](TinyGFX& g) {\n`
-        + `    ${n}::${scr.id}::draw(g);\n${indent([...extras(scr, 'g'), ...values.map((v) => `${n}::${scr.id}::${v.id}(g, now.${v.id});`)], '    ')}  });\n}\n`;
-      continue;
-    }
-    if (values.length) {
-      s += `\n/// The values of ${scr.id}: those that have changed, or all of them.\nstatic void update${scr.id}(bool all) {\n`
-        + `  static struct { char ${members(values)}; } shown;  // what is on the display\n  char text[kText];\n${needsV(values) ? '  long v;\n' : ''}`;
-      for (const v of values) {
-        s += `\n${indent([...reading(v, ctx, 'text'), `if (changed(shown.${v.id}, text) || all) ${n}::${scr.id}::${v.id}(lcd, text);`], '  ')}`;
-      }
-      s += '}\n';
-    }
-    s += `\n/// All of ${scr.id}${scr.background === null ? ', over what is on the display: to close it, show the screen below again' : ''}.\nstatic void show${scr.id}() {\n`
-      + `  ${n}::${scr.id}::draw(lcd);  // everything that does not change\n${indent(extras(scr, 'lcd'), '  ')}`
-      + `${values.length ? `  update${scr.id}(true);  // and the values on top of it\n` : ''}}\n`;
+  for (const [id, m] of ctx.images) {
+    known += `extern const TinyGFXImageRef ${names.get(`image ${id}`)};\n`;
+    tables += `${m.source}\nconst TinyGFXImageRef ${names.get(`image ${id}`)} = {&${symbolOf(project, id)}, &${m.ops}};\n\n`;
   }
-
-  // Several screens: one after the other, so that each of them is seen.
-  const tour = screens.length > 1;
-  const each = (list, call) => list.map((x) => `    case ${screens.indexOf(x)}: ${call(x)}; break;\n`).join('');
-  if (tour) {
-    s += `\n// ---- which screen is up ${'-'.repeat(48)}\n\nstatic uint8_t current = 0;\n\n`
-      + `static void show(uint8_t n) {\n  current = n;\n  switch (n) {\n${each(screens, (x) => `show${x.id}()`)}  }\n}\n`;
-    if (!band && live.length) s += `\nstatic void update() {\n  switch (current) {\n${each(live, (x) => `update${x.id}(false)`)}  }\n}\n`;
+  for (const f of project.files) {
+    const id = names.get(`file ${f.id}`);
+    known += `extern const ${f.text ? 'char' : 'uint8_t'} ${id}[];${f.name ? `  // ${inComment(f.name)}` : ''}\nconst size_t ${id}Size = ${f.size};\n`;
+    tables += `${fileSource(f, id)}\n`;
   }
+  if (known) s += `\n// The data of these is at the end of this file.\n${known}`;
 
-  s += '\nvoid setup() {\n';
-  if (own) {
-    if (!p.bus.begin && (p.bus.type === 'spi' || p.bus.type === 'i2c')) s += `  ${p.bus.type === 'spi' ? 'SPI' : 'Wire'}.begin();\n`;
-    s += `  ${n}::begin();\n`;
-  } else s += '  // SPI.begin() or Wire.begin() first, if the display is on one of them.\n  lcd.begin();\n';
-  const send = mono && !band ? `  ${panel}.display();  // from the buffer to the display\n` : '';
+  const sized = screens.some((x) => x.items.some((it) => it.size > 1));
+  for (const x of screens) s += `\n${screenFunction(x, names.get(`draw ${x.id}`), ctx, names, sized)}`;
 
-  if (!screens.length) {
-    const id = [...ctx.fonts.keys()][0];
-    const text = id ? String.fromCodePoint(...ctx.fonts.get(id).needed.filter((c) => !ctx.fonts.get(id).absent.includes(c)).slice(0, 8)) : '';
-    const body = (g, pad) => (id ? `${pad}${g}.setFont(&${n}::fonts::${id});\n${pad}${g}.setTextColor(TFT_WHITE);\n`
-      + `${pad}${g}.drawString(${cString(text)}, 8, 8);\n` : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), TFT_WHITE);\n`);
-    if (band) s += `  ${panel}.render(lcd, [&](TinyGFX& g) {\n${body('g', '    ')}  });\n`;
-    else s += body('lcd', '  ') + send;
-    return `${s}}\n\nvoid loop() {}\n`;
+  s += `\nvoid setup() {\n${e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}`;
+  // In bands or pages the drawing is a function that is called several times over.
+  const paged = !!e && mono && p.bufferPages > 0;
+  const band = !!e && p.bandRows > 0;
+  const inParts = (body) => (band ? `canvas.render([](TinyGFX& g) {${body}});` : `panel.render(lcd, [](TinyGFX& g) {${body}});`);
+  const send = mono && !paged ? '  panel.display();\n' : '';
+  if (screens.length) {
+    const [first] = screens;
+    const drawn = (x, g) => `${names.get(`draw ${x.id}`)}(${g});`;
+    // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
+    const call = (x) => (!paged && !band ? drawn(x, 'lcd')
+      : inParts(` ${x.background === null && x !== first ? `${drawn(first, 'g')} ` : ''}${drawn(x, 'g')} `));
+    if (first.background === null && !paged && !band) s += '  lcd.fillScreen(0x0000);\n';
+    if (first.background !== null && band) s += '  canvas.setAutoClear(false);  // the screens fill themselves\n';
+    s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
+  } else {
+    const [first] = ctx.fonts;
+    // Something to see: what was typed in for the font, or else the first of all it has.
+    const typed = first ? codesOf(project.fonts.find((f) => f.id === first[0]).chars) : [];
+    const text = first ? String.fromCodePoint(...(typed.length ? typed : first[1].needed).filter((c) => !first[1].absent.includes(c)).slice(0, 8)) : '';
+    const body = (g, pad) => (first ? `${pad}${g}.setFont(&${names.get(`font ${first[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
+      : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
+    s += paged || band ? `  ${inParts(`\n${body('g', '    ')}  `)}\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
   }
-
-  s += `  ${tour ? 'show(0)' : `show${screens[0].id}()`};\n${send}}\n\nvoid loop() {\n`;
-  if (tour) {
-    s += `  // The next screen every 5 seconds, to see them all. In your sketch, call show${screens[1].id}()\n  // or show(1) where it belongs: when a button is pressed, say.\n`
-      + `  static uint32_t since = 0;\n  if (millis() - since >= 5000) {\n    since = millis();\n    show((uint8_t)((current + 1) % ${screens.length}));\n  }\n`;
-  }
-  if (all.length) s += band ? `  ${tour ? 'show(current)' : `show${screens[0].id}()`};\n` : `  ${tour ? 'update()' : `update${screens[0].id}(false)`};\n`;
-  return `${s}${tour || all.length ? `${send}  delay(1000);\n` : ''}}\n`;
+  // Last: what the panel holds at power-on is never seen.
+  if (e && p.backlight) s += `  pinMode(${p.backlight.pin}, OUTPUT);  // backlight\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n`;
+  s += '}\n\nvoid loop() {\n}\n';
+  return tables ? `${s}${heading('data')}${tables.trimEnd()}\n` : s;
 }

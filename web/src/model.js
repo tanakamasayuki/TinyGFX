@@ -1,7 +1,7 @@
 // The project: what is saved, its defaults, and the rules for names.
 //
 // A project file is JSON and complete in itself: glyphs and pictures are inside
-// it, so the same header comes out with no network and no original files.
+// it, so the same sketch comes out with no network and no original files.
 // docs/builder/CONCEPT.ja.md is the policy behind the shape.
 import { bytesOf, fileName, textIn } from './files.js';
 import { PANELS } from './panels.js';
@@ -24,7 +24,7 @@ export const BOARDS = [
     panel: {
       id: 'ILI9342_320x240', rotation: 0, rst: 33,
       bus: { type: 'spi', begin: true, dc: 27, cs: 14, freq: 24000000 },
-      backlight: { pin: 32, on: 1 }, deselect: [4],
+      backlight: { pin: 32, on: 1 }, deselect: [4], bandRows: 16,
     },
   },
 ];
@@ -40,13 +40,13 @@ export function busOf(type, old = {}) {
   const pick = (k, d) => (Number.isInteger(old[k]) ? old[k] : d);
   switch (type) {
     case 'spi':
-      return { type, begin: old.begin !== false, dc: pick('dc', GENERIC.dc), cs: pick('cs', GENERIC.cs),
+      return { type, dc: pick('dc', GENERIC.dc), cs: pick('cs', GENERIC.cs),
         freq: pick('freq', 24000000), sck: null, miso: null, mosi: null };  // null: SPI.begin() with the board's own pins
     case 'softspi':
       return { type, sck: pick('sck', GENERIC.sck), mosi: pick('mosi', GENERIC.mosi),
         dc: pick('dc', GENERIC.dc), cs: pick('cs', GENERIC.cs) };
     case 'i2c':
-      return { type, begin: old.begin !== false, address: pick('address', 0x3c), sda: null, scl: null,
+      return { type, address: pick('address', 0x3c), sda: null, scl: null,
         clock: pick('clock', null) };
     case 'softi2c':
       return { type, sda: pick('sda', GENERIC.sda), scl: pick('scl', GENERIC.scl), address: pick('address', 0x3c) };
@@ -61,7 +61,7 @@ export function panelDefaults(id) {
   if (!p) throw new Error(`unknown panel: ${id}`);
   const bus = defaultBus(p.mono);
   return { id, rotation: 0, rst: p.mono ? -1 : GENERIC.rst, bus: busOf(bus.type, bus), backlight: null,
-    deselect: [], bufferPages: 0 };
+    deselect: [], ...(p.mono ? { bufferPages: 0 } : { bandRows: 0 }) };
 }
 
 /** Its panel is a stand-in, and says so (`undecided`), until the user has chosen one. */
@@ -103,8 +103,6 @@ const CPP = new Set(('alignas alignof and and_eq asm auto bitand bitor bool brea
   // Macros and names Arduino cores define.
   + 'abs min max round radians degrees constrain bit lowByte highByte sq F PI HALF_PI TWO_PI HIGH LOW INPUT OUTPUT DEC HEX '
   + 'OCT BIN LSBFIRST MSBFIRST NULL SPI Wire Serial setup loop main TinyGFX std arduino byte word boolean').split(' '));
-/** Names the header itself uses inside the namespace. */
-const TAKEN = new Set(['fonts', 'images', 'files', 'detail', 'bus', 'panel', 'lcd', 'begin', 'buffer', 'Area']);
 
 export const isName = (s) => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(s)
   && !s.includes('__') && !CPP.has(s) && !/^[ABD]\d+$/.test(s);
@@ -122,11 +120,8 @@ export function makeName(want, fallback, used = []) {
 }
 
 export const screenNamesTaken = (project, except) =>
-  [...TAKEN, ...project.screens.filter((s) => s !== except).map((s) => s.id)];
-/** `box`: the item to be named also takes its name + "Box". */
-export const itemNamesTaken = (screen, except, box = false) =>
-  ['draw', 'g', 's', 'fonts', 'images', 'detail', 'Area', ...screen.items.filter((i) => i !== except && i.id)
-    .flatMap((i) => [i.id, ...(i.box ? [`${i.id}Box`] : []), ...(box ? [i.id.replace(/Box$/, ''), ...(i.box ? [`${i.id}BoxBox`] : [])] : [])])];
+  project.screens.filter((s) => s !== except).map((s) => s.id);
+export const itemNamesTaken = (screen, except) => screen.items.filter((i) => i !== except && i.id).map((i) => i.id);
 
 // ---- items ---------------------------------------------------------------
 
@@ -138,7 +133,6 @@ export function newItem(type, project, screen) {
   const cx = W >> 1;
   const cy = H >> 1;
   const fg = 0xffff;
-  const bg = screen.background ?? 0;
   const font = project.fonts[0]?.id ?? null;
   switch (type) {
     case 'rect': return { type, x: cx - 30, y: cy - 15, w: 60, h: 30, r: 0, fill: false, color: fg };
@@ -146,7 +140,7 @@ export function newItem(type, project, screen) {
     case 'line': return { type, x: cx - 30, y: cy, x2: cx + 30, y2: cy, color: fg };
     case 'text': return { type, text: 'Text', x: cx, y: cy, align: 'center', font, size: 1, color: fg };
     case 'value': return { type, id: makeName('value', 'value', itemNamesTaken(screen)), x: cx - 30, y: cy, w: 60,
-      align: 'right', font, size: 1, color: fg, bg, sample: '123', chars: '0123456789.-' };
+      align: 'right', font, size: 1, color: fg, bg: null, sample: '123', chars: '0123456789.-' };
     case 'image': return { type, image: project.images[0]?.id ?? null, x: cx - 8, y: cy - 8 };
     case 'area': return { type, id: makeName('area', 'area', itemNamesTaken(screen)), x: cx - (mono ? 20 : 40),
       y: cy - (mono ? 8 : 20), w: mono ? 40 : 80, h: mono ? 16 : 40 };
@@ -209,8 +203,7 @@ function normalizePanel(p = {}) {
   const bus = { type };
   for (const k of Object.keys(base)) {
     if (k === 'type') continue;
-    if (k === 'begin') bus.begin = b.begin !== false;
-    else if (k === 'address') bus.address = int(b.address, base.address, 0, 0x7f);
+    if (k === 'address') bus.address = int(b.address, base.address, 0, 0x7f);
     else if (k === 'freq') bus.freq = int(b.freq, base.freq, 100000, 80000000);
     else if (k === 'clock') bus.clock = b.clock == null ? null : int(b.clock, 400000, 10000, 5000000);
     else bus[k] = b[k] == null ? base[k] : pin(b[k], base[k]);
@@ -221,7 +214,6 @@ function normalizePanel(p = {}) {
     backlight: p.backlight && int(p.backlight.pin, -1) >= 0
       ? { pin: pin(p.backlight.pin, 0), on: p.backlight.on ? 1 : 0 } : null,
     deselect: (Array.isArray(p.deselect) ? p.deselect : []).map((x) => pin(x, -1)).filter((x) => x >= 0).slice(0, 8),
-    clear: p.clear !== false,
   };
   if (p.undecided === true) out.undecided = true;
   if (typeof p.invert === 'boolean') out.invert = p.invert;
@@ -230,6 +222,7 @@ function normalizePanel(p = {}) {
     if (p.columnOffset != null) out.columnOffset = int(p.columnOffset, 0, 0, 255);
     if (p.contrast != null) out.contrast = int(p.contrast, 0xcf, 0, 255);
   } else {
+    out.bandRows = int(p.bandRows, 0, 0, Math.min(e.width, e.height));  // 0: straight to the panel
     if (typeof p.bgr === 'boolean') out.bgr = p.bgr;
     if (Array.isArray(p.mirror)) out.mirror = [!!p.mirror[0], !!p.mirror[1]];
     if (Array.isArray(p.offset)) out.offset = [int(p.offset[0], 0), int(p.offset[1], 0)];
@@ -250,17 +243,14 @@ function normalizeItem(it, project, screen) {
   if ('align' in d) o.align = oneOf(it.align, ['left', 'center', 'right'], d.align);
   if ('font' in d) o.font = project.fonts.some((f) => f.id === it.font) ? it.font : null;
   if ('size' in d) o.size = int(it.size, 1, 1, 16);
-  if ('bg' in d) o.bg = color(it.bg, d.bg);
+  if ('bg' in d) o.bg = it.bg === null ? null : color(it.bg, d.bg ?? 0);  // null: only the letters are drawn
   if ('sample' in d) o.sample = oneLine(it.sample);
   if ('chars' in d) o.chars = oneLine(it.chars, 4000);
   // Said only when they are not the usual: hidden, a note, text placed by its middle or bottom.
   if (it.hidden === true) o.hidden = true;
   if (oneLine(it.note)) o.note = oneLine(it.note);
   if ('font' in d && ['middle', 'bottom'].includes(it.valign)) o.valign = it.valign;
-  // For the sketch: draw this one on call (own), and where it is (box). Both need a name.
-  if (it.own === true && !NAMED.has(it.type)) o.own = true;
-  if (it.box === true && it.type !== 'area') o.box = true;
-  if ('id' in d || o.own || o.box) o.id = makeName(it.id, it.type, itemNamesTaken(screen, null, o.box));
+  if ('id' in d) o.id = makeName(it.id, it.type, itemNamesTaken(screen));
   if ('image' in d) o.image = project.images.some((f) => f.id === it.image) ? it.image : null;
   return o;
 }
@@ -295,7 +285,7 @@ export function normalizeScreen(s, project, except) {
 
 /**
  * Turn a parsed file into a project, or throw. **Everything that reaches the
- * header goes through here** - a project may come from someone else, and its
+ * sketch goes through here** - a project may come from someone else, and its
  * names and numbers end up in code.
  */
 export function normalize(raw) {
@@ -303,7 +293,6 @@ export function normalize(raw) {
   if (!(raw.version >= 1 && raw.version <= VERSION)) throw new Error(`project version ${Number(raw.version)} is newer than this tool`);
   const project = { format: FORMAT, version: VERSION, name: makeName(raw.name, 'MyDisplay'),
     panel: normalizePanel(raw.panel), fonts: [], images: [], files: [], screens: [] };
-  if (raw.embed === false) project.embed = false;  // the screens as a comment in the header: unless turned off
   for (const f of raw.fonts ?? []) project.fonts.push(normalizeFont(f, project));
   for (const m of raw.images ?? []) {
     const id = makeName(m.id, 'image', project.images.map((x) => x.id));
@@ -326,8 +315,6 @@ export function normalize(raw) {
 /** The screens as people and AIs write them: colours as "#rrggbb". */
 export const readableScreens = (p) => ({ screens: p.screens.map((s) => ({ ...recolor(s, toHex), items: s.items.map((it) => recolor(it, toHex)) })) });
 export const recolor = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, ['color', 'bg', 'background'].includes(k) ? f(v) : v]));
-/** What goes before them in a header. */
-export const EMBED = '// TinyGFXBuilder screens: ';
 
 /** The project as it is written out: without what is hidden. */
 export const shownOnly = (p) => ({ ...p, screens: p.screens.map((s) => ({ ...s, items: s.items.filter((it) => !it.hidden) })) });

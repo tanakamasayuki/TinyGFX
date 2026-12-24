@@ -8,6 +8,5 @@ profiles:
     libraries:
       - dir: ../../
       - dir: ../common_libs/tgfx_test
-      - dir: ../common_libs/tgfx_builder
 
 default_profile: host

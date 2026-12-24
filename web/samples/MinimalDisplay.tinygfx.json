@@ -7,7 +7,6 @@
   "rotation": 0,
   "bus": {
    "type": "spi",
-   "begin": true,
    "dc": 27,
    "cs": 14,
    "freq": 24000000,
@@ -23,7 +22,7 @@
   "deselect": [
    4
   ],
-  "clear": true
+  "bandRows": 16
  },
  "fonts": [
   {

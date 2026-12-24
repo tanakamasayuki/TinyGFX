@@ -1,10 +1,16 @@
-// The monochrome reference header (common_libs/tgfx_builder), end to end:
-// MonoDisplay::begin() and its screen, through the real I2C bus, into a model
-// of the panel.
-#include <MonoDisplay.h>
-#include <EveryMono.h>
-#include <TinyGFX/MemoryTarget.h>
+// A sketch TinyGFXBuilder has written, run whole: setup() starts the panel and
+// draws a page at a time, through the real I2C bus, into a model of the panel.
+#include <TinyGFX.h>
+#include <TinyGFX/BusI2C.h>
+#include <TinyGFX/panels/SSD1306_128x64.h>
+#include <TinyGFX/FontCell.h>
 #include <tgfx_test.h>
+
+// What the page gives, byte for byte (tests/builder_gen/builder.mjs samples).
+// Everything it includes is above, so nothing of it lands in here.
+namespace made {
+#include "MonoDisplay.h"
+}
 
 static const int W = 128, H = 64;
 
@@ -40,37 +46,13 @@ static void shot(const char* name) {
   tgfxShot(name, image, W, H);
 }
 
-static void scene(TinyGFX& g, const char* temp) {
-  MonoDisplay::Main::draw(g);
-  MonoDisplay::Main::temp(g, temp);
-}
-
-static uint16_t mem[W * H];
-
 void setup() {
   Serial.begin(115200);
   tgfxTestBegin("builder_mono");
   Wire.setWriteHook(onWire, nullptr);
   for (unsigned i = 0; i < sizeof(model); ++i) model[i] = 0xA5;  // anything at power-on
-
-  tgfxReport("begin", MonoDisplay::begin() ? 1 : 0);
-  shot("begin");
-
-  MonoDisplay::panel.render(MonoDisplay::lcd, [](TinyGFX& g) { scene(g, "-12.5"); });
-  MonoDisplay::panel.render(MonoDisplay::lcd, [](TinyGFX& g) { scene(g, "7"); });
-  shot("banded");
-
-  // The same functions in plain memory, the value replaced in place.
-  TinyGFXMemoryTarget target(mem, W, H);
-  TinyGFX g(target);
-  g.begin();
-  scene(g, "-12.5");
-  MonoDisplay::Main::temp(g, "7");
-  tgfxShot("memory", mem, W, H);
-
-  // Pictures: dithered, turned over, and with clear parts, on black and on white.
-  EveryMono::Main::draw(g);
-  tgfxShot("pictures", mem, W, H);
+  made::setup();
+  shot("setup");
   tgfxTestDone();
 }
 void loop() {}

@@ -50,7 +50,7 @@ export function startView(app) {
     button(o.label ?? L('開く', 'Open'), () => app.go(tab), { 'data-k': `go-${tab}`, class: o.main ? 'primary' : '' }));
   return h('div', { class: 'page' },
     h('section', { class: 'card hero' }, h('h2', {}, L('小さな液晶や OLED の画面を、ブラウザで作る', 'Make screens for small LCDs and OLEDs in the browser')),
-      h('p', {}, L('パネルの配線、フォント、画面の配置を決めると、TinyGFX 用のヘッダが 1 つできます。スケッチのフォルダに置いて include すれば、begin() で映り、置いた画面を 1 行で描けます。', 'Set the wiring, the fonts and the layout of the screens, and get one header for TinyGFX. Put it in the sketch folder and include it: begin() starts the panel, and one line draws a screen.')),
+      h('p', {}, L('パネルの配線、フォント、画面の配置を決めると、そのまま動くスケッチが 1 つできます。中身は TinyGFX の描画関数だけなので、あとは自由に書き換えられます。', 'Set the wiring, the fonts and the layout of the screens, and get one sketch that runs as it is. It holds plain TinyGFX calls, so you can change it as you like.')),
       h('p', { class: 'dim', style: 'margin:0' }, L('インストールも登録も要りません。作ったものは、どこにも送信されません。', 'Nothing to install, no account. What you make is not sent anywhere.'), ' ', docLink('BUILDER', L('くわしい説明', 'The full guide')))),
     h('section', { class: 'card' }, h('h2', {}, L('進め方', 'The way through')),
       h('ol', { class: 'steps' },
@@ -59,7 +59,7 @@ export function startView(app) {
         step('3', 'images', L('画像・ファイル', 'Images, files'), L('アイコンや写真を入れます。音や Web ページなど、ほかのファイルも入ります。', 'Add icons and photos - and any other file, such as a sound or a web page.'), count([...p.images, ...p.files]), { optional: true }),
         step('4', 'screens', L('画面', 'Screens'), L('文字や図形をパネルの上に並べます。並べずに、スケッチから直接描いてもかまいません。', 'Arrange text and shapes on the panel. Or leave it, and draw from the sketch.'), count(p.screens), { optional: true, main: !undecided && p.fonts.length > 0 && !p.screens.length }),
         step('★', 'ai', L('AI に頼む', 'Ask an AI'), L('並べるのを、ChatGPT や Claude などに任せられます。言葉で頼んで、返事を貼るだけです。', 'Let ChatGPT, Claude or another do the arranging: ask in words, and paste the reply.'), null, { optional: true }),
-        step('5', 'code', L('コード', 'Code'), L('ヘッダを保存して、例のスケッチを書き込みます。', 'Save the header, and upload the example sketch.'), `${p.name}.h`, { main: !undecided && p.screens.length > 0 }))),
+        step('5', 'code', L('コード', 'Code'), L('スケッチを保存して、書き込みます。', 'Save the sketch, and upload it.'), `${p.name}.ino`, { main: !undecided && p.screens.length > 0 }))),
     h('section', { class: 'card' }, h('h2', {}, L('見本', 'Examples')), h('p', { class: 'dim' }, L('開いて、直しながら使い方を覚えられます。', 'Open one and change it to see how things work.')),
       h('div', { class: 'samples' }, SAMPLES().map((s) => sampleCard(app, s)))),
     h('section', { class: 'card' }, h('h2', {}, L('保存と続き', 'Saving, and going on later')), h('ul', { style: 'margin:0;padding-left:1.3em' },

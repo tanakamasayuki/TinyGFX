@@ -108,7 +108,7 @@ export function panelView(app) {
     e && h('div', { class: 'bench' }, drawing(e, 130, { rotation: p.rotation, board: !!board, most: 200, canvas: screen && paint(h('canvas'), pictureOf(project, screen, app.ctx)) })),
     h('div', { class: 'grow' }, h('p', { class: 'dim', style: 'margin:0' }, L('今のパネル', 'The panel now')), h('h2', { 'data-k': 'panel-name' }, panelName(p)),
       e && h('p', {}, [inches(e), `${e.width}×${e.height}`, kindOf(e), board && e.driver].filter(Boolean).join('・')),
-      h('p', { class: 'dim' }, e ? panelNote(e) : L('ヘッダには、フォントと画面だけが出ます。', 'The header will hold only the fonts and the screens.')),
+      h('p', { class: 'dim' }, e ? panelNote(e) : L('スケッチには、フォントと画面だけが出ます。', 'The sketch will hold only the fonts and the screens.')),
       h('div', { class: 'fields' },
         e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
         !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
@@ -140,9 +140,11 @@ export function panelView(app) {
       numField(L('バックライト', 'Backlight'), 'bl', p.backlight?.pin, (v) => set({ backlight: v === null || v < 0 ? null : { pin: v, on: p.backlight?.on ?? 1 } }), { min: -1, max: 255, empty: none }),
       p.backlight && selectField(L('点灯', 'Lit when'), 'bl-on', p.backlight.on, [[1, 'HIGH'], [0, 'LOW']], (v) => set({ backlight: { ...p.backlight, on: v } })),
       e.mono && selectField(L('バッファ', 'Buffer'), 'pages', p.bufferPages, [[0, L('画面全体（{0} B）', 'Whole screen ({0} B)', e.width * e.height / 8)], ...[1, 2, 4].filter((n) => n < e.height / 8).map((n) => [n, L('{0} ページ（{1} B）', '{0} page(s) ({1} B)', n, e.width * n)])], (v) => set({ bufferPages: v })),
+      !e.mono && selectField(L('描き方', 'Drawing'), 'band', p.bandRows, [[0, L('直接（バッファなし）', 'Straight to the panel (no buffer)')], ...[...new Set([1, 2, 4, 8, 16, 32, p.bandRows])].filter(Boolean).sort((x, y) => x - y)
+        .map((n) => [n, L('帯 {0} 行（RAM {1} B）', 'In bands of {0} row(s) (RAM {1} B)', n, ((p.rotation & 1 ? e.height : e.width) * n * 2).toLocaleString())])], (v) => set({ bandRows: v })),
+      !e.mono && h('p', { class: 'dim wide', style: 'margin:0' }, L('直接は、いちばん小さく済みますが、描き直すとちらつきます。帯は、少しずつ RAM に描いてから送るので、ちらつきません。行が多いほど速くなります。', 'Straight is the smallest, but flickers when a screen is drawn again. Bands are drawn in RAM and then sent, so nothing flickers; the more rows, the faster.')),
       e.mono && h('p', { class: 'dim wide', style: 'margin:0' }, L('描く絵を RAM にためる大きさです。RAM が 2 KB くらいのマイコンでは小さくします。', 'How much RAM holds the picture while it is drawn. Make it small on a microcontroller with about 2 KB.'))),
     !board && wires(p, e)),
-    b.begin !== undefined && h('p', { style: 'margin:10px 0 0' }, checkField(L('{0} もここで開始する（ほかの機器のために自分で開始しているなら切る）', 'Start {0} here (turn off if the sketch already does, for something else)', b.type === 'spi' ? 'SPI' : 'Wire'), 'bus-begin', b.begin, (v) => setBus({ begin: v }))),
     fold('panel-details', L('映りがおかしいとき・細かい設定', 'When the picture is wrong, and other settings'), [h('div', { class: 'fields' },
       tri(L('色の反転', 'Inversion'), 'invert', L('反転する', 'On'), L('反転しない', 'Off')),
       !e.mono && [tri(L('色の並び（赤と青が逆のとき）', 'Colour order (red and blue swapped)'), 'bgr', 'BGR', 'RGB'),
@@ -151,9 +153,8 @@ export function panelView(app) {
         numField(L('ずれ y（回転 0）', 'Offset y (rotation 0)'), 'off-y', p.offset?.[1], (v) => set({ offset: v === null ? null : [p.offset?.[0] ?? 0, v] }), { empty: unset })],
       e.mono && [numField(L('横のずれ', 'Column offset'), 'col-off', p.columnOffset, (v) => set({ columnOffset: v }), { min: 0, max: 255, empty: unset }),
         numField(L('明るさ（0〜255）', 'Contrast (0–255)'), 'contrast', p.contrast, (v) => set({ contrast: v }), { min: 0, max: 255, empty: unset })],
-      b.type === 'spi' && b.begin && [pin(L('SCK（ESP32 など）', 'SCK (ESP32 etc.)'), 'sck', { empty: boardPins }), pin('MISO', 'miso', { empty: none }), pin('MOSI', 'mosi', { empty: boardPins })],
-      b.type === 'i2c' && b.begin && [pin(L('SDA（ESP32 など）', 'SDA (ESP32 etc.)'), 'sda', { empty: boardPins }), pin('SCL', 'scl', { empty: boardPins }), numField(L('クロック（kHz）', 'Clock (kHz)'), 'bus-clock', b.clock && b.clock / 1000, (v) => setBus({ clock: v === null ? null : v * 1000 }), { min: 10, max: 5000, empty: boardPins })],
-      textField(L('黙らせる CS（同じバスの SD など）', 'Other CS pins to hold high (an SD card)'), 'deselect', p.deselect.join(', '), (v) => set({ deselect: v.split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isInteger) }))),
-    h('p', { style: 'margin:8px 0 0' }, checkField(L('begin() で画面を黒くする', 'begin() clears the screen'), 'clear', p.clear !== false, (v) => set({ clear: v })))]));
+      b.type === 'spi' && [pin(L('SCK（ESP32 など）', 'SCK (ESP32 etc.)'), 'sck', { empty: boardPins }), pin('MISO', 'miso', { empty: none }), pin('MOSI', 'mosi', { empty: boardPins })],
+      b.type === 'i2c' && [pin(L('SDA（ESP32 など）', 'SDA (ESP32 etc.)'), 'sda', { empty: boardPins }), pin('SCL', 'scl', { empty: boardPins }), numField(L('クロック（kHz）', 'Clock (kHz)'), 'bus-clock', b.clock && b.clock / 1000, (v) => setBus({ clock: v === null ? null : v * 1000 }), { min: 10, max: 5000, empty: boardPins })],
+      textField(L('黙らせる CS（同じバスの SD など）', 'Other CS pins to hold high (an SD card)'), 'deselect', p.deselect.join(', '), (v) => set({ deselect: v.split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isInteger) })))]));
   return h('div', { class: 'page' }, help, now, ui.choosing ? gallery(app, p, choose) : wiring, app.next('fonts'));
 }

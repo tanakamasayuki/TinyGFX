@@ -15,7 +15,7 @@
   "rst": 2,
   "backlight": null,
   "deselect": [],
-  "clear": true
+  "bandRows": 0
  },
  "fonts": [
   {

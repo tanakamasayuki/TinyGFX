@@ -137,7 +137,7 @@ export function aiView(app, catalogue) {
     const remarks = [
       beside.length && L('頼んだ画面のほかに、変わる画面: {0}', 'Also changed, though not asked for: {0}', beside.join(', ')),
       ...added.map((x) => L('フォントを足します: {0}', 'Adds fonts: {0}', x)),
-      reply.lost.length && L('なくなる名前: {0}（スケッチで使っていたら、そこも直します）', 'Names that go away: {0} (change the sketch if it uses them)', reply.lost.join(', ')),
+      reply.lost.length && L('なくなる部品: {0}', 'Items that go away: {0}', reply.lost.join(', ')),
       reply.unknown.length && L('使えない書体: {0}', 'Typefaces that are not available: {0}', reply.unknown.join(', ')),
       reply.skipped && L('読めない部品が {0} 個あり、取り込みません', '{0} item(s) cannot be read and are left out', reply.skipped),
       ...warnings].filter(Boolean);
@@ -202,7 +202,7 @@ export function editorView(app) {
   const { width: W, height: H, mono } = surfaceOf(project);
   const help = guide('screens', L('使い方', 'How to'), L('文字や図形を、パネルと同じ画素で並べます。', 'Arrange text and shapes, pixel for pixel as on the panel.'), [
     L('上の「＋」のボタンで部品を足し、ドラッグで動かします。角の印で大きさが変わります。', 'Add items with the "＋" buttons and drag them into place. The mark at the corner changes the size.'),
-    L('動いている間に変わる文字（温度、時刻など）は「値の文字」にします。スケッチから 1 行で書き換えられます。', 'For text that changes while running (a temperature, the time) use "Value": the sketch updates it with one line.'),
+    L('動いている間に変わる文字（温度、時刻など）は「値の文字」にします。スケッチでは、その 1 行の "…" を自分の変数に置き換えます。', 'For text that changes while running (a temperature, the time) use "Value". In the sketch, put your own variable in place of the "…" in its line.'),
     L('グラフのように自分で描く所は「予約」で空けておきます。', 'Where the sketch draws by itself, a graph say, keep the place free with "Reserved".'),
     L('色や文字、細かい位置は、部品を選ぶと直せます。はみ出しなどの問題は「コード」に出ます。', 'Select an item to change its colour, its text or its exact place. Problems, such as text that does not fit, are listed under "Code".')]);
   if (!project.screens.length) {
@@ -222,19 +222,11 @@ export function editorView(app) {
   const editItem = (patch, key = null) => app.edit((p) => { Object.assign(p.screens[ui.screen].items[ui.item], patch); }, key);
   const pick = (i) => { ui.item = i; app.render(); };
 
-  /** Turn on or off what the sketch can reach. The name comes and goes with it. */
-  const forCode = (patch) => app.edit((p) => {
-    const s = p.screens[ui.screen];
-    const it = s.items[ui.item];
-    for (const [k, v] of Object.entries(patch)) if (v) it[k] = true; else delete it[k];
-    if (it.own || it.box) it.id = makeName(it.id, it.type, itemNamesTaken(s, it, it.box));
-    else if (!NAMED.has(it.type)) delete it.id;
-  });
   const remove = () => app.edit((p) => { p.screens[ui.screen].items.splice(ui.item, 1); ui.item = -1; });
   const duplicate = () => app.edit((p) => {
     const s = p.screens[ui.screen];
     const o = move(s.items[ui.item], 8, 8);
-    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s, null, o.box));
+    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s));
     s.items.push(o);
     ui.item = s.items.length - 1;
   });
@@ -242,7 +234,7 @@ export function editorView(app) {
     const s = p.screens[ui.screen];
     const here = s.items.some((it) => it.x === ui.clip.x && it.y === ui.clip.y && it.type === ui.clip.type);
     const o = move(structuredClone(ui.clip), here ? 8 : 0, here ? 8 : 0);
-    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s, null, o.box));
+    if (o.id) o.id = makeName(o.id, o.type, itemNamesTaken(s));
     if ('font' in o && !p.fonts.some((f) => f.id === o.font)) o.font = p.fonts[0]?.id ?? null;
     if ('image' in o && !p.images.some((m) => m.id === o.image)) o.image = null;
     s.items.push(o);
@@ -450,7 +442,7 @@ export function editorView(app) {
     : [h('h3', {}, typeName(selected.type)),
       h('div', { class: 'fields' },
         selected.id && textField(L('名前（コードでの名前）', 'Name (in the code)'), 'item-id', selected.id,
-          (v) => app.edit((p) => { const s = p.screens[ui.screen]; const it = s.items[ui.item]; it.id = makeName(v, it.type, itemNamesTaken(s, it, it.box)); }), { class: 'wide' }),
+          (v) => app.edit((p) => { const s = p.screens[ui.screen]; const it = s.items[ui.item]; it.id = makeName(v, it.type, itemNamesTaken(s, it)); }), { class: 'wide' }),
         'text' in selected && textField(L('文字', 'Text'), 'item-text', selected.text, (v) => editItem({ text: v }), { class: 'wide' }),
         'sample' in selected && textField(L('例（いちばん長い値）', 'Example (the longest value)'), 'item-sample', selected.sample, (v) => editItem({ sample: v }), { class: 'wide' }),
         'chars' in selected && textField(L('使う文字', 'Characters it may show'), 'item-chars', selected.chars, (v) => editItem({ chars: v }), { class: 'wide' }),
@@ -471,12 +463,10 @@ export function editorView(app) {
           editItem({ valign: v === 'top' ? undefined : v, y: v === 'top' ? b.y : v === 'middle' ? b.y + (b.h >> 1) : b.y + b.h });
         })),
       'color' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('色', 'Colour'), 'item-color', selected.color, mono, (v) => editItem({ color: v }))),
-      'bg' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('文字の背景', 'Behind the text'), 'item-bg', selected.bg, mono, (v) => editItem({ bg: v }))),
+      'bg' in selected && h('div', { style: 'margin-top:8px' }, checkField(L('文字の背景を塗る', 'Paint behind the text'), 'item-bg-on', selected.bg !== null, (v) => editItem({ bg: v ? screen.background ?? 0 : null })),
+        selected.bg !== null && colorField(L('背景の色', 'Colour behind it'), 'item-bg', selected.bg, mono, (v) => editItem({ bg: v }))),
       'fill' in selected && h('p', { style: 'margin-top:8px' }, checkField(L('塗りつぶす', 'Filled'), 'item-fill', selected.fill, (v) => editItem({ fill: v }))),
-      !NAMED.has(selected.type) && h('p', { style: 'margin-top:8px' }, checkField(L('コードから描く（出したり消したりする部品）', 'Drawn from the code (to show it only at times)'), 'item-own', selected.own, (v) => forCode({ own: v }))),
-      selected.type !== 'area' && h('p', { style: 'margin-top:8px' }, checkField(L('位置をコードで使う（タッチの判定など）', 'Its place is used in the code (for a touch, say)'), 'item-box', selected.box, (v) => forCode({ box: v }))),
-      (selected.own || selected.box) && h('p', { class: 'dim mono' }, [selected.own && `${screen.id}::${selected.id}(lcd);`, selected.box && `${screen.id}::${selected.id}Box.contains(x, y)`].filter(Boolean).map((x) => h('div', {}, x))),
-      h('p', { style: 'margin-top:8px' }, checkField(L('隠す（出力しない）', 'Hide (left out of the header)'), 'item-hidden', selected.hidden, (v) => editItem({ hidden: v || undefined }))),
+      h('p', { style: 'margin-top:8px' }, checkField(L('隠す（出力しない）', 'Hide (left out of the sketch)'), 'item-hidden', selected.hidden, (v) => editItem({ hidden: v || undefined }))),
       textField(L('メモ', 'Note'), 'item-note', selected.note, (v) => editItem({ note: v || undefined })),
       h('h3', { style: 'margin-top:12px' }, L('画面に揃える', 'Align to the screen')),
       h('div', { class: 'row' }, button('⇤', place(0, null), { title: L('左端', 'Left') }), button('↔', place(0.5, null), { title: L('左右の中央', 'Centre across') }), button('⇥', place(1, null), { title: L('右端', 'Right') }),

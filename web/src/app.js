@@ -1,8 +1,7 @@
 // The page: tabs, files, and what connects them.
 import { FILE_SUFFIX, cloneProject, makeName, neededCodes, newProject, normalize } from './model.js';
 import { compile, compileFonts, compileImages } from './compile.js';
-import { generate } from './generate.js';
-import { exampleSketch } from './sketch.js';
+import { makeSketch } from './sketch.js';
 import { check } from './check.js';
 import { Store } from './store.js';
 import { fileBytes } from './files.js';
@@ -140,7 +139,7 @@ async function compileNow(mine) {
     render();
   }
 }
-/** Wait until the pictures of what is shown are converted: they go into the header. */
+/** Wait until the pictures of what is shown are converted: they go into the sketch. */
 const ready = async () => { while (work) await work; };
 
 // ---- files -----------------------------------------------------------------
@@ -177,7 +176,8 @@ async function save(elsewhere) {
   if (done && state === store.state) store.markSaved();
   return done;
 }
-const exportHeader = attempt(async (elsewhere) => { if (store.project.panel.undecided) { go('panel'); say(L('先にパネルを選びます', 'Choose the panel first')); return; } await ready(); await write(`${store.project.name}.h`, generate(store.project, app.ctx), 'text/plain', elsewhere === true); });
+const sketchFile = () => `${store.project.name}.ino`;
+const exportSketch = attempt(async (elsewhere) => { if (store.project.panel.undecided) { go('panel'); say(L('先にパネルを選びます', 'Choose the panel first')); return; } await ready(); await write(sketchFile(), makeSketch(store.project, app.ctx), 'text/plain', elsewhere === true); });
 
 // ---- the code --------------------------------------------------------------
 
@@ -186,24 +186,18 @@ const folded = (text) => text.replace(/(= \{\n)((?: {2}(?:0x[0-9a-fA-F]+,? ?|\{ 
   .replace(/(TINYGFX_FONT_PROGMEM =\n)((?: {4}"[^\n]*"\n){12,})/g, (_, a, b) => `${a}    … ${b.split('\n').length - 1} ${L('行', 'lines')}\n`);
 
 function codeView() {
-  const n = store.project.name;
-  const help = guide('code', L('使い方', 'How to'), L('できたヘッダを、スケッチで使います。', 'Use the finished header in a sketch.'), [
-    L('Arduino IDE で TinyGFX をインストールし、新しいスケッチを保存します。', 'Install TinyGFX in the Arduino IDE, and save a new sketch.'),
-    L('{0} を、そのスケッチのフォルダに保存します。', 'Save {0} in the folder of that sketch.', `${n}.h`),
-    L('下の例をコピーしてスケッチに貼り、書き込みます。まず映るかを確かめてから、自分のものに直します。', 'Copy the example below into the sketch and upload it. See that it shows, then make it yours.'),
-    L('あとで直したら、ヘッダを保存し直して書き込むだけです。スケッチは変えなくて済みます。', 'After a change here, save the header again and upload. The sketch can stay as it is.')],
-  h('p', { class: 'dim' }, docLink('BUILDER', L('くわしい説明', 'The full guide')), ' · ', docLink('GUIDE_BEGINNER', L('何も映らないとき', 'When nothing shows'))));
+  const help = guide('code', L('使い方', 'How to'), L('そのまま動くスケッチが 1 つ出ます。', 'One sketch, which runs as it is.'), [
+    L('Arduino IDE で TinyGFX をインストールします。', 'Install TinyGFX in the Arduino IDE.'),
+    L('{0} を保存して開き、書き込みます。まず映るかを確かめます。', 'Save {0}, open it and upload. First see that it shows.', sketchFile()),
+    L('あとは自分のものとして書き換えます。変わる文字は、"…" を自分の変数に置き換えます。', 'From there it is yours to change. For text that changes, put your own variable in place of the "…".'),
+    L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、draw…() の関数だけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its draw…() function over again.')],
+  h('p', { class: 'dim' }, docLink('GUIDE_BEGINNER', L('何も映らないとき', 'When nothing shows'))));
   if (app.converting) return h('div', { class: 'page' }, help, h('section', { class: 'card' }, h('p', { class: 'dim', style: 'margin:0' }, L('画像を変換しています…', 'Converting the pictures…'))));
-  const header = generate(store.project, app.ctx);
-  const sketch = exampleSketch(store.project, app.ctx);
+  const sketch = makeSketch(store.project, app.ctx);
   const warns = warnings();
   return h('div', { class: 'page' }, help,
     warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w)))),
-    codeCard(`${n}.h`, header, folded(header), exportHeader, [
-      h('p', { class: 'dim' }, L('スケッチのフォルダに置きます。長い数値の表は、ここでは省いて表示しています。', 'Put it in the sketch folder. Long tables of numbers are folded here.')),
-      store.project.screens.length > 0 && h('p', {}, checkField(L('画面の配置をコメントで残す（プログラムの大きさは変わりません。ヘッダだけから画面を戻せます）', 'Keep the screen layouts as a comment (the program does not grow; the screens can be brought back from the header alone)'), 'embed', store.project.embed !== false,
-        (v) => app.edit((p) => { if (v) delete p.embed; else p.embed = false; })))]),
-    codeCard(`${n}_example.ino`, sketch, sketch, (elsewhere) => write(`${n}_example.ino`, sketch, 'text/plain', elsewhere === true), h('p', { class: 'dim' }, L('このまま動くスケッチです。show…() が画面全体を描き、update…() が変わった値だけを描き直します。仮の値（時計や乱数）を、自分のセンサーなどに置き換えます。', 'A sketch that runs as it is. show…() draws a whole screen, update…() only the values that have changed. Put your sensors in place of the stand-in values (a clock, random numbers).'))));
+    codeCard(sketchFile(), sketch, folded(sketch), exportSketch, h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.'))));
 }
 
 /** One file: copy it, save it where it was saved before, or somewhere else. */
@@ -216,7 +210,7 @@ function warnings(project = store.project, ctx = app.ctx) {
   const at = (w) => `${w.screen} / ${w.name}`;
   return check(project, ctx).map((w) => ({
     pin: () => L('ピン {0} を 2 か所で使っています（{1} と {2}）', 'Pin {0} is used twice ({1} and {2})', w.pin, w.a, w.b),
-    fontUnused: () => L('フォント {0} には文字がありません。使う文字を選ぶまで、ヘッダには出ません', 'Font {0} has no characters; it stays out of the header until you choose some', w.font),
+    fontUnused: () => L('フォント {0} には文字がありません。使う文字を選ぶまで、スケッチには出ません', 'Font {0} has no characters; it stays out of the sketch until you choose some', w.font),
     glyphs: () => L('フォント {0} に無い文字があります（{1} 文字）: {2}', 'Font {0} lacks {1} character(s): {2}', w.font, w.count, w.chars),
     blank: () => L('フォント {0} に、細くて見えない文字があります（{1} 文字）: {2}', 'In font {0}, {1} character(s) are too thin to show: {2}', w.font, w.count, w.chars),
     tooBig: () => L('フォント {0} は、文字が大きすぎて出力できません。小さくしてください', 'Font {0} is too large to export. Use a smaller size', w.font),
@@ -249,7 +243,7 @@ function renderTop() {
     h('span', { class: 'grow' }),
     button('↶', () => store.undo(), { title: L('元に戻す', 'Undo'), disabled: !store.past.length, 'data-k': 'undo' }), button('↷', () => store.redo(), { title: L('やり直す', 'Redo'), disabled: !store.future.length, 'data-k': 'redo' }),
     button(L('新規', 'New'), startNew, { title: L('新しいプロジェクトを始める', 'Start a new project') }), button(L('開く…', 'Open…'), openFile, { title: L('保存したプロジェクト（{0}）を開く', 'Open a saved project ({0})', FILE_SUFFIX) }),
-    button(L('保存', 'Save'), () => save(), { 'data-k': 'save', title: L('プロジェクトを保存（Ctrl+S。Shift も押すと別の場所に）', 'Save the project (Ctrl+S; with Shift, somewhere else)') }), button(`${p.name}.h`, () => exportHeader(), { class: 'primary', title: L('ヘッダを書き出す', 'Export the header') }),
+    button(L('保存', 'Save'), () => save(), { 'data-k': 'save', title: L('プロジェクトを保存（Ctrl+S。Shift も押すと別の場所に）', 'Save the project (Ctrl+S; with Shift, somewhere else)') }), button(`${p.name}.ino`, () => exportSketch(), { class: 'primary', title: L('スケッチを書き出す', 'Export the sketch') }),
     h('select', { 'aria-label': 'Language', onchange: (e) => { setLang(e.target.value); renderBusy(); say(''); } }, LANGUAGES.map(([v, t]) => h('option', { value: v, selected: v === lang }, t))));
 }
 

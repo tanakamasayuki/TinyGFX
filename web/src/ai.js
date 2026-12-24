@@ -1,7 +1,7 @@
 // Laying out screens with an AI chat: one text to paste there, and reading
 // what comes back. The rules are written down in web/AI_SCREENS.md and nowhere
 // else; this tool sends nothing anywhere.
-import { EMBED, fromHex, normalizeFont, normalizeScreen, readableScreens, recolor, surfaceOf } from './model.js';
+import { fromHex, normalizeFont, normalizeScreen, readableScreens, recolor, surfaceOf } from './model.js';
 import { check } from './check.js';
 import { textWidth } from './raster.js';
 
@@ -61,11 +61,10 @@ ${JSON.stringify(readableScreens(one ? { ...project, screens: [one] } : project)
 ${problems.length ? `\n# Problems found in them\n${problems.join('\n')}\n` : ''}`;
 }
 
-/** The JSON in a reply - with or without a code block and words around it - or in a header that carries its screens. */
+/** The JSON in a reply - with or without a code block and words around it. */
 function jsonIn(text) {
-  const line = text.split('\n').find((l) => l.startsWith(EMBED));
   const blocks = [...text.matchAll(/```[^\n`]*\n([\s\S]*?)```/g)].map((m) => m[1]).reverse();
-  for (const s of [...(line ? [line.slice(EMBED.length)] : []), ...blocks, text, text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)]) {
+  for (const s of [...blocks, text, text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)]) {
     try {
       const v = JSON.parse(s);
       const list = Array.isArray(v?.screens) ? v.screens : Array.isArray(v?.items) ? [v] : [];
@@ -83,7 +82,7 @@ function jsonIn(text) {
  *   screens, fonts    the new lists
  *   changed           [{ index, id, added, items }], the screens that are new or replaced
  *   newFonts          the ids of fonts that were added
- *   lost              names that are gone; a sketch may use them
+ *   lost              named items that are gone
  *   skipped           how many items could not be read
  *   unknown           typefaces that are not in the catalogue
  */
@@ -113,7 +112,7 @@ export function readReply(project, text, catalogue = []) {
     out.changed.push({ index, id: screen.id, added: !old, items: screen.items.length });
     out.skipped += items.length - screen.items.length;
     const names = new Set(screen.items.filter((it) => !it.hidden).map((it) => it.id));
-    for (const it of old?.items ?? []) if (it.id && !it.hidden && !names.has(it.id)) out.lost.push(`${screen.id}::${it.id}`);
+    for (const it of old?.items ?? []) if (it.id && !it.hidden && !names.has(it.id)) out.lost.push(`${screen.id} / ${it.id}`);
   }
   return out;
 }

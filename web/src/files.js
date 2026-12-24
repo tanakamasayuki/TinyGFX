@@ -1,4 +1,4 @@
-// Any other file in the header: a sound, a web page, a table. It goes in byte
+// Any other file in the sketch: a sound, a web page, a table. It goes in byte
 // by byte, or, when it is text, as a string that can still be read there.
 import { makeName } from './model.js';
 
@@ -25,7 +25,7 @@ export function fileName(want, others) {
   return id;
 }
 
-/** Whether a private key or the like is in it: a header is easily passed on. */
+/** Whether a private key or the like is in it: a sketch is easily passed on. */
 export const isSecret = (bytes) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(textIn(bytes) ?? '');
 
 const octal = (c) => [...new TextEncoder().encode(c)].map((b) => `\\${b.toString(8).padStart(3, '0')}`).join('');
@@ -49,18 +49,17 @@ function table(bytes) {
 }
 
 const written = new Map();  // data -> what became of it; this runs whenever the code is shown
-/** The definition of one file, for inside `namespace files`. */
-export function fileSource(f) {
+/** The definition of one file, under the name `id`. */
+export function fileSource(f, id) {
   const key = `${f.text ? 't' : 'b'}${f.data}`;
   let body = written.get(key);
   if (!body) {
     const bytes = bytesOf(f.data);
-    body = { size: bytes.length, code: f.text ? `=\n${literal(textIn(bytes))}` : `= {\n${table(bytes)}}` };
+    body = { code: f.text ? `=\n${literal(textIn(bytes))}` : `= {\n${table(bytes)}}` };
     written.set(key, body);
     if (written.size > 20) written.delete(written.keys().next().value);
   }
-  return `static const ${f.text ? 'char' : 'uint8_t'} ${f.id}[] TINYGFX_FONT_PROGMEM ${body.code};\n`
-    + `static constexpr size_t ${f.id}Size = ${body.size};\n`;
+  return `const ${f.text ? 'char' : 'uint8_t'} ${id}[] TINYGFX_FONT_PROGMEM ${body.code};\n`;
 }
 /** How many bytes it takes in the program. */
 export const fileBytes = (f) => f.size + (f.text ? 1 : 0);

@@ -1,9 +1,9 @@
 // TinyGFXBuilder without its page: the modules the page runs, driven by Node.
 //
-//   node builder.mjs samples [--check] [name]  sample projects and the headers they give
-//   node builder.mjs header <project>       a project's header, to stdout
+//   node builder.mjs samples [--check] [name]  sample projects, and the sketches the tests run
 //   node builder.mjs preview <project> <screen> <values.json> <out.ppm>
-//   node builder.mjs variant <name> <dir>  a sketch and its header, as the page gives them
+//   node builder.mjs variant <name>         a sketch, as the page gives it
+//   node builder.mjs sketch <project>       a project's sketch, to stdout
 //   node builder.mjs unit                   the rules that need no compiler
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -13,13 +13,13 @@ import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
-const [model, { compile }, { generate, cString }, { exampleSketch }, raster, { packPixels }, { check }, ai, { encodePictures }, files] = await Promise.all(
-  ['model.js', 'compile.js', 'generate.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js', 'files.js'].map((f) => import(new URL(f, SRC))));
+const [model, { compile }, { cString, makeSketch }, raster, { packPixels }, { check }, ai, { encodePictures }, files] = await Promise.all(
+  ['model.js', 'compile.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js', 'files.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, encode: (job) => encodePictures(imageTool, job) };
 const RULES = readFileSync(new URL('web/AI_SCREENS.md', ROOT), 'utf8');
 
 const read = (path) => model.normalize(JSON.parse(readFileSync(path, 'utf8')));
-const header = async (project) => generate(project, await compile(project, deps));
+const sketchOf = async (project) => makeSketch(project, await compile(project, deps));
 
 async function preview(project, screenId, values) {
   const { width, height, mono } = model.surfaceOf(project);
@@ -36,12 +36,18 @@ async function font(project, id, name, em, chars = '', threshold = 128) {
   project.fonts.push(f);
   return f;
 }
-/** Put the glyphs in, once the screens say which ones are needed. Goes to Google Fonts. */
-async function fill(project) {
+/** Put the glyphs in, once the screens say which ones are needed: from `had`, the project as it was, or from Google Fonts. */
+async function fill(project, had) {
   const { defaultCacheDir, resolveSource } = await import('./node_modules/lgfx-font-tool/bin/sources.js');
   for (const f of project.fonts) {
+    const old = had?.fonts.find((x) => x.id === f.id && JSON.stringify(x.source) === JSON.stringify(model.normalizeFont(f, { fonts: [] }).source));
+    const codes = model.neededCodes(project, f.id, fontTool.resolveCharset);
+    if (old && codes.every((c) => old.missing.includes(c) || old.data.glyphs.some((g) => g.cp === c))) {
+      Object.assign(f, { data: old.data, missing: old.missing, attribution: old.attribution });
+      continue;
+    }
     const made = await resolveSource({ google: f.source.name, em: f.source.em, threshold: f.source.threshold,
-      codepoints: model.neededCodes(project, f.id, fontTool.resolveCharset), cache: defaultCacheDir(), offline: false });
+      codepoints: codes, cache: defaultCacheDir(), offline: false });
     f.data = fontTool.serializeFont(made.font);
     f.missing = made.missing;
     const { sourceHash, ...attribution } = made.attribution;  // the page does not have the whole file to hash
@@ -99,7 +105,7 @@ const SAMPLES = {
     return p;
   },
   // Every kind of item in every variation, on a rotated panel. Not a layout
-  // anyone would want; it is what the preview and the header are held to.
+  // anyone would want; it is what the preview and the sketch are held to.
   async EveryDisplay() {
     const p = project('EveryDisplay', { ...model.panelDefaults('ST7789_240x320'), rotation: 1 });
     await font(p, 'body', 'Noto Sans JP', 16, '', 100);
@@ -126,19 +132,19 @@ const SAMPLES = {
       text('左 \\ "quote" ??=', 0, 0), text('まんなか', 160, 30, { align: 'center', size: 2, color: 0xffe0 }),
       text('みぎ Wiji', 319, 70, { align: 'right', color: 0x07ff }),
       text('Quick, jumpy', 160, 100, { align: 'center', font: 'sans' }), text('AV.', 319, 130, { align: 'right', font: 'sans', size: 3 }),
-      value('left', 0, 180, 100, '12:34', '0123456789:', { align: 'left', bg: 0x001f }),
+      value('left', 0, 180, 100, '12:34', '0123456789:', { align: 'left', bg: null }),
       value('middle', 110, 180, 101, 'jy 7', '0123456789 jy', { align: 'center', font: 'sans', bg: 0xf800 }),
       value('right', 220, 180, 100, '99', '0123456789', { size: 2, bg: 0x07e0, color: 0 }),
       value('narrow', 100, 215, 20, 'wide', '', { align: 'center', bg: 0x8000 }),
     ] });
-    // Without a background, and with text placed by its middle and its bottom.
+    // Without a background, with text placed by its middle and its bottom, and with a value that something lies on.
     p.screens.push({ id: 'Dialog', background: null, note: 'Drawn over another screen', items: [
       { type: 'rect', x: 40, y: 60, w: 240, h: 120, r: 8, fill: true, color: 0x4208 },
       text('まんなか', 160, 90, { align: 'center', valign: 'middle' }), text('した Wiji', 270, 179, { align: 'right', valign: 'bottom', font: 'sans' }),
       value('count', 60, 121, 80, '42', '0123456789', { valign: 'middle', size: 3, bg: 0x4208, note: 'seconds left' }),
       { ...text('かくす', 60, 60), hidden: true },
-      { type: 'circle', id: 'alarm', x: 250, y: 90, r: 12, fill: true, color: 0xf800, own: true, box: true },
-      text('警報', 190, 110, { id: 'warning', own: true, color: 0xf800 }), { type: 'rect', id: 'ok', x: 170, y: 140, w: 60, h: 24, r: 4, fill: false, color: 0xffff, box: true },
+      { type: 'line', x: 60, y: 121, x2: 140, y2: 121, color: 0xf800 }, { type: 'circle', x: 250, y: 90, r: 12, fill: true, color: 0xf800 },
+      text('警報', 190, 110, { color: 0xf800 }), { type: 'rect', x: 170, y: 140, w: 60, h: 24, r: 4, fill: false, color: 0xffff },
     ] });
     return p;
   },
@@ -159,13 +165,13 @@ const SAMPLES = {
 };
 /** Settings the samples do not touch, to be compiled on real cores. */
 const committed = (name) => read(new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS));
-/** Several screens, with every kind of value the example sketch tells apart, a dialog and a part of its own. */
+/** Several screens, with texts that a C string or printf() would stumble over, and a dialog. */
 const several = (project) => {
   const font = project.fonts[0].id;
   const value = (id, sample, y) => ({ type: 'value', id, sample, x: 0, y, w: 100, font, color: 0xffff, bg: 0, chars: '0123456789' });
   return { ...project, screens: [
     { id: 'Clock', background: 0, items: [value('time', '23:59', 0), value('date', '12月24日(木)', 9), value('seconds', '08:05:09', 18), value('text', 'a "%s" b', 27)] },
-    { id: 'Setup', background: 0, items: [{ type: 'rect', id: 'start', own: true, box: true, x: 1, y: 1, w: 9, h: 9, r: 0, fill: true, color: 0xffff }, { type: 'area', id: 'graph', x: 20, y: 1, w: 9, h: 9 }] },
+    { id: 'Setup', background: 0, items: [{ type: 'rect', x: 1, y: 1, w: 9, h: 9, r: 0, fill: true, color: 0xffff }, { type: 'area', id: 'graph', x: 20, y: 1, w: 9, h: 9 }] },
     { id: 'Alert', background: null, items: [value('shown', '-12.5', 0), value('v', '100%', 9), value('all', '0.05 V', 18), value('lcd', '-40', 27)] }] };
 };
 const fileOf = (id, content, o = {}) => { const bytes = Uint8Array.from(Buffer.from(content)); return { id, name: `${id}.x`, size: bytes.length, data: files.packBytes(bytes), ...o }; };
@@ -176,6 +182,10 @@ const VARIANTS = {
   files: async () => ({ ...model.newProject(), files: [fileOf('raw', RAW), fileOf('page', TEXT, { text: true })] }),
   several: async () => several(committed('ColorDisplay')),
   pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bufferPages: 1 } }; },
+  bands: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 1, rotation: 1 } }; },
+  color: async () => committed('ColorDisplay'),
+  mono: async () => committed('MonoDisplay'),
+  minimal: async () => committed('MinimalDisplay'),
   base: async () => model.newProject(),
   every: async () => committed('EveryDisplay'),
   tuned: async () => ({ ...committed('ColorDisplay'), panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
@@ -189,15 +199,19 @@ const VARIANTS = {
   esp32i2c: async () => ({ ...committed('MonoDisplay'), panel: { ...model.panelDefaults('SSD1306_128x64'),
     bus: { type: 'i2c', address: 0x3c, sda: 21, scl: 22, clock: 400000 } } }),
 };
-async function variant(name, dir) {
+async function variant(name) {
   const p = model.normalize(await VARIANTS[name]());
   const ctx = await compile(p, deps);
-  writeFileSync(`${dir}/${p.name}.h`, generate(p, ctx));
-  return exampleSketch(p, ctx);
+  return makeSketch(p, ctx);
 }
 
-const HEADERS = new URL('tests/common_libs/tgfx_builder/src/', ROOT);
 const PROJECTS = new URL('web/samples/', ROOT);
+/** The sketches that tests/builder_color and builder_mono run whole, bus and all. */
+const RUN = {
+  'builder_color/ColorDisplay.h': (p) => (p.name === 'ColorDisplay' ? p : null),
+  'builder_color/ColorBands.h': (p) => (p.name === 'ColorDisplay' ? { ...p, panel: { ...p.panel, bandRows: 7 } } : null),
+  'builder_mono/MonoDisplay.h': (p) => (p.name === 'MonoDisplay' ? p : null),
+};
 
 async function samples(checkOnly, only) {
   let stale = 0;
@@ -210,11 +224,10 @@ async function samples(checkOnly, only) {
   for (const [name, make] of Object.entries(SAMPLES)) {
     if (only && name !== only) continue;
     const url = new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS);
-    // --check reads the committed project: what must not move is the header.
-    const p = checkOnly ? read(url) : await fill(await make());
+    // --check reads the committed project: what must not move is the sketch.
+    const p = checkOnly ? read(url) : await fill(await make(), existsSync(url) ? read(url) : null);
     if (!checkOnly) put(url, `${JSON.stringify(p, null, 1)}\n`);
-    put(new URL(`${name}.h`, HEADERS), await header(p));
-    if (name === 'ColorDisplay') put(new URL(`examples/BuilderDisplay/${name}.h`, ROOT), await header(p));
+    for (const [path, of] of Object.entries(RUN)) if (of(p)) put(new URL(`tests/${path}`, ROOT), await sketchOf(of(p)));
   }
   if (checkOnly && stale) process.exitCode = 1;
 }
@@ -231,7 +244,7 @@ async function unit() {
   }
   assert.equal(model.makeName('temp', 'v', ['temp']), 'temp2');
 
-  // A hostile file cannot put anything of its own into the header.
+  // A hostile file cannot put anything of its own into the sketch.
   const evil = sample('ColorDisplay');
   evil.name = 'X{};\n#include "/etc/passwd"';
   evil.panel.bus.dc = '3);system("x"';
@@ -241,7 +254,7 @@ async function unit() {
   evil.screens[0].items[3].text = 'a"); evil("\n\\';
   evil.screens[0].items[7].id = 'fonts';
   evil.screens[0].items[0].color = '0); evil(';
-  const h = await header(model.normalize(evil));
+  const h = await sketchOf(model.normalize(evil));
   assert(!/^#error owned|^#include "/m.test(h) && !h.includes('system('));
   assert(h.includes('g.drawString("a\\"); evil(\\" \\\\", 8, 6);'), 'the text is escaped, not obeyed');
   assert.throws(() => model.normalize({ format: 'other' }));
@@ -252,23 +265,28 @@ async function unit() {
   for (const n of Object.keys(SAMPLES)) {
     const p = model.normalize(sample(n));
     assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(p))), p, n);
-    assert.equal(await header(model.cloneProject(p)), await header(p), n);
+    assert.equal(await sketchOf(model.cloneProject(p)), await sketchOf(p), n);
   }
 
   // What is not used is not written.
-  const bare = await header(model.newProject());
-  assert(!/FontCell|Image\.h|namespace detail|struct Area|namespace fonts|namespace files/.test(bare));
+  const bare = await sketchOf(model.newProject());
+  assert(!/FontCell|Image\.h|TileCanvas|extern|---- data/.test(bare));
   const color = model.normalize(sample('ColorDisplay'));
   const free = { ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } };
-  assert(!/begin\(\)|TinyGFXBus|panels\//.test(await header(free)), 'fonts and screens stand alone');
+  assert(!/TinyGFXBus|panels\/|^TinyGFX lcd/m.test(await sketchOf(free)), 'fonts and screens stand alone');
 
   // The order things are sent in: the glass before begin(), commands after.
   const tuned = model.normalize({ ...model.newProject(), panel: { ...model.panelDefaults('ST7789_240x240'), invert: false,
-    bgr: true, mirror: [true, false], offset: [0, 80], rotation: 3, backlight: { pin: 9, on: 0 } } });
-  const order = ['setOffset(0, 80)', 'setRgbOrder(true)', 'setMirror(true, false)', 'lcd.begin()', 'setRotation(3)',
+    bgr: true, mirror: [true, false], offset: [0, 80], rotation: 3, backlight: { pin: 9, on: 0 }, deselect: [7] } });
+  const order = ['pinMode(7, OUTPUT)', 'setOffset(0, 80)', 'setRgbOrder(true)', 'setMirror(true, false)', 'lcd.begin()', 'setRotation(3)',
     'invertDisplay(false)', 'lcd.fillScreen', 'digitalWrite(9, LOW)'];
-  const at = order.map((x) => (generate(tuned, { fonts: new Map(), images: new Map() })).indexOf(x));
-  assert(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `${order[at.findIndex((x, i) => x < 0 || (i && x < at[i - 1]))]} is out of place`);
+  for (const bandRows of [0, 4]) {  // in bands it is the canvas that starts the panel and draws
+    const names = bandRows ? order.map((x) => x.replace('lcd.begin', 'canvas.begin').replace('lcd.fillScreen', 'canvas.render')) : order;
+    const made = await sketchOf({ ...tuned, panel: { ...tuned.panel, bandRows } });
+    const at = names.map((x) => made.indexOf(x));
+    assert(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `${names[at.findIndex((x, i) => x < 0 || (i && x < at[i - 1]))]} is out of place`);
+  }
+  assert(/^  SPI.begin\(\);\n  lcd.begin\(\);\n  drawMain\(lcd\);\n  pinMode\(32, OUTPUT\);/m.test(await sketchOf({ ...color, panel: { ...model.panelDefaults('ILI9342_320x240'), bus: { type: 'spi', dc: 1, cs: 2, freq: 4e7 }, backlight: { pin: 32, on: 1 } } })), 'the bus, the panel, the first picture, the light');
 
   // Files: as they were, under names that do not meet, and text only where it is text.
   const given = model.normalize({ ...model.newProject(), files: [fileOf('a', RAW, { text: true }), fileOf('aSize', 'x', { name: 'x??/\\' }), fileOf('a', TEXT, { text: true }), fileOf('1 "', 'y'), { id: 'none', data: '' }] });
@@ -276,11 +294,10 @@ async function unit() {
   assert.equal(new Set(given.files.flatMap((f) => [f.id, `${f.id}Size`])).size, 8);
   assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(given))), given);
   assert.deepEqual(model.cloneProject(given), given);
-  const held = await header(given);
-  assert.deepEqual([.../ a\[\] TINYGFX_FONT_PROGMEM = \{\n([^}]+)\}/.exec(held)[1].matchAll(/0x(..)/g)].map((m) => parseInt(m[1], 16)), [...RAW]);
-  assert(held.includes('static const char a2[]') && !/\?\?\/|\\$/m.test(held) && !held.includes('\u202e'), held);
+  const held = await sketchOf(given);
+  assert.deepEqual([.../ fileA\[\] TINYGFX_FONT_PROGMEM = \{\n([^}]+)\}/.exec(held)[1].matchAll(/0x(..)/g)].map((m) => parseInt(m[1], 16)), [...RAW]);
+  assert(held.includes('extern const char fileA2[];') && held.includes('const char fileA2[] TINYGFX_FONT_PROGMEM =') && held.includes('const size_t fileASize = 515;') && !/\?\?\/|\\$/m.test(held) && !held.includes('\u202e'), held);
   assert(files.isSecret(Buffer.from('-----BEGIN RSA PRIVATE KEY-----')) && !files.isSecret(Buffer.from('-----BEGIN CERTIFICATE-----')));
-  assert(exampleSketch(given, await compile(given, deps)).includes('MyDisplay::files::a2, MyDisplay::files::a2Size'));
 
   // The page is told about what will go wrong.
   const p = model.normalize(sample('ColorDisplay'));
@@ -299,15 +316,26 @@ async function unit() {
   assert(check(short, shortCtx).filter((x) => x.code === 'digits').every((x) => x.chars === '0346789') && check(short, shortCtx).some((x) => x.code === 'digits'), JSON.stringify(check(short, shortCtx)));
   assert(ai.aiPrompt(short, shortCtx, '', [], null).includes('shows a number, but its chars lack 0346789'));
 
-  // The example sketch: draw() once, then only what has changed; numbers put into words as in the examples.
-  const sketch = exampleSketch(color, await compile(color, deps));
-  assert(/static void showMain\(\) \{\n  ColorDisplay::Main::draw\(lcd\);[\s\S]+?  updateMain\(true\);.*\n\}/.test(sketch));
-  assert(/void loop\(\) \{\n  updateMain\(false\);/.test(sketch) && sketch.includes('if (changed(shown.temp, text) || all) ColorDisplay::Main::temp(lcd, text);'));
+  // The sketch: plain calls, in the order of the screen, and nothing that is only there to help.
+  const plain = makeSketch(color, await compile(color, deps));
+  assert(plain.includes('void drawMain(TinyGFX& g) {\n  g.fillScreen(0x0000);\n  g.fillRect(0, 0, 240, 28, 0x1945);'));
+  assert(plain.includes('g.drawRightString("-12.5", 200, 50);  // temp') && plain.includes('// graph: x 8, y 140, 224 x 92'));
+  assert(/void setup\(\) \{\n  lcd.begin\(\);\n  drawMain\(lcd\);\n\}\n\nvoid loop\(\) \{\n\}\n/.test(plain));
+  assert(!/snprintf|millis|namespace|static inline|struct /.test(plain));
+  const layered = structuredClone(color);
+  layered.screens[0].items = [{ ...color.screens[0].items.find((i) => i.id === 'temp'), bg: null }, color.screens[0].items[0]];
+  const inOrder = makeSketch(model.normalize(layered), await compile(layered, deps));
+  assert(inOrder.indexOf('drawRightString') < inOrder.indexOf('fillRect') && inOrder.includes('g.setTextColor(0xFFFF);'), 'what lies on top of a value stays there');
   const many = model.normalize(several(color));
-  const tour = exampleSketch(many, await compile(many, deps));
-  for (const x of ['"%02ld:%02ld", v / 3600', 'v = 86340L + millis()', '"%d月%d日(木)", 12, 24', '"%02ld:%02ld:%02ld"', '"%s", "a \\"%s\\" b"', '"%ld%%", v', '"%ld.%02ld V", v / 100',
-    '"%s%ld.%ld", v < 0', 'case 2: updateAlert(false)', '% 3', 'Clock::draw(lcd)', '// if (ColorDisplay::Setup::startBox.contains']) assert(tour.includes(x), `${x} is not in:\n${tour}`);
-  assert(!tour.includes('case 1: update'), 'a screen without values has nothing to update');
+  const more = makeSketch(many, await compile(many, deps));
+  assert(more.includes('  drawClock(lcd);\n  // drawSetup(lcd);\n  // drawAlert(lcd);\n') && more.includes('"a \\"%s\\" b"'));
+  // Names that differ only in their first letter do not meet, and a hostile file stays inside its strings.
+  const twins = structuredClone(color);
+  twins.screens.push({ ...twins.screens[0], id: 'main2' }, { ...twins.screens[0], id: 'Main2' });
+  const twin = makeSketch(twins, await compile(twins, deps));
+  assert.equal(new Set(twin.match(/^void \w+/gm)).size, 5);
+  const hostile = model.normalize(evil);
+  assert(!/^#error owned|^#include "/m.test(makeSketch(hostile, await compile(hostile, deps))));
 
   // Fonts: too thin is told apart from missing, and what a CellFont cannot say is refused, not written wrongly.
   const f = structuredClone(color);
@@ -332,10 +360,6 @@ async function unit() {
     };
     same(`Here you are:\n\`\`\`json\n${now}\n\`\`\`\nEnjoy {it}.`);
     same(`Sure. ${now} Done.`);
-    const kept = await header(q);
-    same(kept);
-    q.embed = false;
-    assert.equal(kept.replace(/\n\/\/ TinyGFXBuilder screens: .+\n$/, ''), await header(model.normalize(q)), n);
   }
   const faces = [{ family: 'Roboto', script: 'latin', by: '' }, { family: 'Roboto Mono', script: 'latin', mono: true, by: '' }];
   const asked = ai.aiPrompt(p, await compile(p, deps), '', faces, RULES);
@@ -351,7 +375,7 @@ async function unit() {
   assert.deepEqual(told(ai.ALL).slice(1), ['Main,Setup', true]);
   assert(told(ai.NEW)[0].startsWith('Add a new screen') && told(ai.NEW)[1] === 'Main,Setup');
   // The rules name everything the tool can read, and their example is one it takes in without a remark.
-  for (const x of [...model.ITEM_TYPES, 'align', 'valign', 'size', 'bg', 'sample', 'chars', 'note', 'hidden', 'own', 'box', 'background', 'typeface', 'weight', 'italic']) assert(new RegExp(`\\b${x}\\b`).test(RULES), `${x} is not in the rules`);
+  for (const x of [...model.ITEM_TYPES, 'align', 'valign', 'size', 'bg', 'sample', 'chars', 'note', 'hidden', 'background', 'typeface', 'weight', 'italic']) assert(new RegExp(`\\b${x}\\b`).test(RULES), `${x} is not in the rules`);
   const example = JSON.parse(/```json\n([\s\S]+?)```/.exec(RULES)[1]);
   const fresh = { ...model.newProject(), name: 'Example' };
   const taken = ai.readReply(fresh, RULES, faces);
@@ -371,7 +395,7 @@ async function unit() {
   assert.deepEqual(reply.screens[0].items[0], { type: 'rect', x: 2, y: 2, w: 3, h: 4, r: 0, fill: true, color: 0xf800 });
   assert.deepEqual([reply.screens[0].items[1].font, reply.screens[0].items[1].bg], [null, 0x001f]);
   assert.deepEqual([reply.changed.map((c) => [c.id, c.added]), reply.lost, reply.skipped, reply.unknown],
-    [[['Main', false], ['x', true]], ['Main::battery', 'Main::humidity', 'Main::graph'], 2, ['Comic Sans']]);
+    [[['Main', false], ['x', true]], ['Main / battery', 'Main / humidity', 'Main / graph'], 2, ['Comic Sans']]);
   assert.equal(reply.screens[1].background, null);
   const [made] = reply.newFonts;
   assert(model.isName(made) && reply.screens[0].items[2].font === made, 'a font whose name had to change is still found');
@@ -415,17 +439,15 @@ async function unit() {
   Object.assign(extra.screens[0], { background: null, note: 'over ??/' });
   const e = model.normalize(extra);
   assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(e))), e);
-  const eh = await header(e);
-  const inHeader = (yes, no) => { yes.forEach((x) => assert(eh.includes(x), x)); no.forEach((x) => assert(!eh.includes(x), x)); };
-  const eCtx = await compile(e, deps);
-  inHeader(['/// evil #error\n'.replace('evil ', 'evil \\ '), `void battery(TinyGFX& g, const char* s)`, `detail::value(g, s, 180, ${100 - eCtx.fonts.get('body').lineHeight}, 52`], ['void temp(', 'g.fillScreen', '??/']);
+  const eh = await sketchOf(e);
+  const f16 = (await compile(e, deps)).fonts.get('body').lineHeight;
+  for (const x of ['// over ?? /\n// Goes over what is on the display.\n', `g.drawRightString("100%", 232, ${100 - f16});  // battery: evil \\ #error\n`]) assert(eh.includes(x), `${x} is not in\n${eh}`);
+  for (const x of ['// temp', 'g.fillScreen', '??/']) assert(!eh.includes(x), x);
   assert(!/\\\n/.test(eh), 'a comment runs into the next line');
 
-  // Names never meet: an item's own, and that of its place.
-  const boxes = model.normalizeScreen({ id: 'S', items: [{ type: 'area', id: 'aBox' }, { type: 'rect', id: 'a', box: true }, { type: 'rect', id: 'b', box: true }, { type: 'area', id: 'bBox' }, { type: 'rect', own: true }, { type: 'rect', id: 'not kept' }] }, model.newProject());
-  const all = boxes.items.flatMap((i) => (i.id ? [i.id, ...(i.box ? [`${i.id}Box`] : [])] : []));
-  assert.equal(new Set(all).size, all.length, all.join());
-  assert.equal(all.length, 7);
+  // Names never meet, and only items that need one have one.
+  const named = model.normalizeScreen({ id: 'S', items: [{ type: 'area', id: 'a' }, { type: 'value', id: 'a' }, { type: 'rect', id: 'not kept' }] }, model.newProject());
+  assert.deepEqual(named.items.map((i) => i.id), ['a', 'a2', undefined]);
 
   // Every text of the page is there in every language, and fills in the same things.
   const { COLUMNS, PANEL_NOTES, TEXTS } = await import(new URL('lang.js', SRC));
@@ -458,10 +480,10 @@ async function unit() {
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'samples') await samples(args.includes('--check'), args.find((x) => !x.startsWith('--')));
-else if (cmd === 'header') process.stdout.write(await header(read(args[0])));
-else if (cmd === 'variant') process.stdout.write(await variant(args[0], args[1]));
+else if (cmd === 'sketch') process.stdout.write(await sketchOf(read(args[0])));
+else if (cmd === 'variant') process.stdout.write(await variant(args[0]));
 else if (cmd === 'preview') {
   const s = await preview(read(args[0]), args[1], JSON.parse(args[2]));
   writeFileSync(args[3], Buffer.concat([Buffer.from(`P6\n${s.width} ${s.height}\n255\n`), Buffer.from(s.toBytes(3))]));
 } else if (cmd === 'unit') await unit();
-else { console.error('samples [--check] | header | preview | variant | unit'); process.exitCode = 2; }
+else { console.error('samples [--check] | sketch | preview | variant | unit'); process.exitCode = 2; }
