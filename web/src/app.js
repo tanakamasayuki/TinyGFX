@@ -87,8 +87,10 @@ async function tryOut({ screens, fonts }) {
 }
 
 let turn = 0;
+let compiling = 0;
 async function refresh() {
   const mine = ++turn;
+  ++compiling;
   try {
     const ctx = await compile(store.project, tools);
     if (mine !== turn) return;
@@ -96,6 +98,8 @@ async function refresh() {
   } catch (e) {
     console.error(e);
     message = L('変換できませんでした: {0}', 'Could not convert: {0}', e.message);
+  } finally {
+    --compiling;
   }
   render();
   await ensureFonts();
@@ -303,13 +307,16 @@ let pending = false;
 let typing = null;
 let waiting = false;
 document.addEventListener('input', (e) => { if (e.target.matches('input:not([type=search], [type=checkbox], [type=range]), textarea')) typing = e.target; }, true);
-// Nor may it take a button away between the press and the release.
+// Nor may it take away a button, or an item being dragged, between the press and the release.
 let pressed = false;
 const release = () => { if (pressed) { pressed = false; setTimeout(resume); } };
-document.addEventListener('pointerdown', (e) => { pressed = !!e.target.closest('button, label, summary, a, input'); }, true);
+document.addEventListener('pointerdown', (e) => { pressed = !!e.target.closest('button, label, summary, a, input, .holder'); }, true);
 for (const type of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(type, release, true);
 const resume = () => { if (waiting) { waiting = false; render(); } };
 for (const type of ['change', 'focusout']) document.addEventListener(type, () => { typing = null; resume(); }, true);
+
+/** Whether what is shown is up to date. For the tests. */
+export const settled = () => !pending && !compiling;
 
 /** Redraw soon - after the browser has moved the focus the change came from. */
 export function render() {

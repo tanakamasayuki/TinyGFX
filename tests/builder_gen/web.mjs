@@ -2,7 +2,7 @@
 //
 // The libraries come from node_modules instead of the CDN, and everything else
 // outside the page is refused - so this also shows that a saved project needs
-// no network.
+// no network. SLOW=6 makes the browser that many times slower, as on a busy CI machine.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -56,13 +56,19 @@ await context.route((u) => u.hostname !== '127.0.0.1', (route) => {
 });
 await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 const page = await context.newPage();
+if (process.env.SLOW) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
 // Saved files come as downloads here; the picker has a test of its own below.
 await page.addInitScript(() => { delete window.showSaveFilePicker; });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
 const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
-const settle = () => page.waitForTimeout(150);
+// Until the page shows what was done, however slow the machine is.
+const settle = async () => {
+  await page.waitForTimeout(100);
+  await page.waitForFunction(() => import('./src/app.js').then((m) => m.settled()));
+  await page.waitForTimeout(50);
+};
 const downloaded = async (click) => {
   const [d] = await Promise.all([page.waitForEvent('download'), click()]);
   return { name: d.suggestedFilename(), path: await d.path(), text: readFileSync(await d.path(), 'utf8') };
@@ -169,6 +175,7 @@ try {
   await settle();
   const x = Number(await page.locator('[data-k=item-x]').inputValue());
   assert(x < 60, `dragging did not move the item (x ${x})`);
+  const again = async () => { await page.evaluate(() => import('./src/app.js').then((m) => m.render())); await settle(); };
   // Snapping to the grid and to the other items are apart.
   const drag = async (dx) => {
     const box = [Number(await page.locator('[data-k=item-x]').inputValue()), Number(await page.locator('[data-k=item-y]').inputValue())];
@@ -184,6 +191,17 @@ try {
   await page.locator('[data-k=snap-grid]').uncheck();
   const loose = await drag(5);
   assert.equal(loose % 8, 5, `still on the grid (x ${loose})`);
+  // A drag goes on, whatever is drawn again meanwhile: a font may get ready in the middle of it.
+  const y = Number(await page.locator('[data-k=item-y]').inputValue());
+  await page.mouse.move(...p(loose + 5, y + 5));
+  await page.mouse.down();
+  await again();
+  await page.mouse.move(...p(loose + 9, y + 5), { steps: 3 });
+  await again();
+  await page.mouse.move(...p(loose + 12, y + 5), { steps: 3 });
+  await page.mouse.up();
+  await settle();
+  assert.equal(Number(await page.locator('[data-k=item-x]').inputValue()), loose + 7, 'the drag was cut off');
   await page.locator('[data-k=grid]').uncheck();
   await shot('no-grid');
   await page.locator('[data-k=grid]').check();
@@ -209,7 +227,6 @@ try {
   await shot('screen');
 
   // Something being typed stays, whatever is drawn again meanwhile; so does what is selected.
-  const again = async () => { await page.evaluate(() => import('./src/app.js').then((m) => m.render())); await settle(); };
   await page.locator('[data-k=item-x]').focus();
   await page.keyboard.press('Control+a');
   await again();
@@ -401,6 +418,8 @@ try {
   console.log('ok');
 } catch (e) {
   await shot('failed').catch(() => {});
+  console.error(await page.evaluate(() => ({ at: document.activeElement?.dataset.k, stage: JSON.stringify(document.querySelector('.holder')?.getBoundingClientRect()),
+    fields: Object.fromEntries([...document.querySelectorAll('aside [data-k]')].map((x) => [x.dataset.k, x.type === 'checkbox' ? x.checked : x.value])), status: document.getElementById('status').textContent })).catch(() => 'the page is gone'));
   throw new Error(`${e.stack}\npage errors: ${errors.join('\n')}`);
 } finally {
   await browser.close();

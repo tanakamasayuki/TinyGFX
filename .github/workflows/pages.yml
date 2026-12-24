@@ -36,6 +36,13 @@ jobs:
           node builder.mjs unit
           node builder.mjs samples --check
           node web.mjs "$(command -v google-chrome)" output
+      - name: Keep the screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page
+          path: tests/builder_gen/output
+          if-no-files-found: ignore
 
   deploy:
     needs: check
