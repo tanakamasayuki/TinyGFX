@@ -78,8 +78,12 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
   }
 
   void setWindow(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye) override {
-    _xs = xs; _ys = ys; _xe = xe; _ye = ye;
-    _cx = xs; _cy = ys;
+    // In buffer coordinates from here on, so that put() has nothing to work out.
+    _xs = (int16_t)(xs - _bufX0);
+    _xe = (int16_t)(xe - _bufX0);
+    _cx = _xs;
+    _cy = (int16_t)(ys - _bufY0);
+    (void)ye;
   }
 
   void writeColor(uint16_t color, uint32_t count) override {
@@ -109,10 +113,8 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
 
  private:
   void put(uint16_t color) {
-    const int16_t by = (int16_t)((int16_t)_cy - _bufY0);
-    const uint16_t bx = (uint16_t)(_cx - _bufX0);
-    if (by >= 0 && by < _bufRows && bx < (uint16_t)_bufCols) {
-      _buf[(uint32_t)(uint16_t)by * (uint32_t)(uint16_t)_bufCols + bx] = color;
+    if ((uint16_t)_cy < (uint16_t)_bufRows && (uint16_t)_cx < (uint16_t)_bufCols) {
+      _buf[(uint32_t)(uint16_t)_cy * (uint32_t)(uint16_t)_bufCols + (uint16_t)_cx] = color;
     }
     if (_cx >= _xe) { _cx = _xs; ++_cy; }
     else { ++_cx; }
@@ -125,10 +127,8 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
   int16_t _bufRows;
   int16_t _bufX0;
   int16_t _bufCols;
-  uint16_t _xs = 0;
-  uint16_t _ys = 0;
-  uint16_t _xe = 0;
-  uint16_t _ye = 0;
-  uint16_t _cx = 0;
-  uint16_t _cy = 0;
+  int16_t _xs = 0;
+  int16_t _xe = 0;
+  int16_t _cx = 0;
+  int16_t _cy = 0;
 };

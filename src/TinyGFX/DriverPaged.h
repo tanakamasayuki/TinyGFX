@@ -52,6 +52,13 @@
 #define TINYGFX_MONO_FAST_FILL 1
 #endif
 
+// Say here how many pages the buffer holds, the same number as the panel is
+// given (0: the whole screen), and the code for the other case is left out:
+// about 80 to 130 bytes on a CH32V003, 120 to 210 on AVR. Before the panel's
+// #include. begin() returns false when the two numbers do not agree.
+//
+//   #define TINYGFX_MONO_BUFFER_PAGES 1
+
 #include "Target.h"
 #include "Progmem.h"
 
@@ -359,7 +366,12 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
     _width = w;
     _height = h;
     _pages = (int16_t)(h >> 3);
-    _bandPages = (bufferPages > 0 && bufferPages < _pages) ? bufferPages : 0;
+    const int16_t band = (bufferPages > 0 && bufferPages < _pages) ? bufferPages : (int16_t)0;
+#ifdef TINYGFX_MONO_BUFFER_PAGES
+    if (band != _bandPages) _buf = nullptr;  // configOk() refuses it
+#else
+    _bandPages = band;
+#endif
   }
   ~TinyGFXDriverPaged() = default;
 
@@ -437,7 +449,12 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   int16_t _natH;
   int16_t _pages;
   int16_t _pageFirst = 0;
-  int16_t _bandPages = 0;  // 0 means the buffer covers the whole screen
+  // 0 means the buffer covers the whole screen
+#ifdef TINYGFX_MONO_BUFFER_PAGES
+  static constexpr int16_t _bandPages = TINYGFX_MONO_BUFFER_PAGES;
+#else
+  int16_t _bandPages = 0;
+#endif
   uint16_t _xs = 0;
   uint16_t _ys = 0;
   uint16_t _xe = 0;

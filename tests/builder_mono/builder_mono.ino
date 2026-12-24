@@ -1,6 +1,7 @@
 // A sketch TinyGFXBuilder has written, run whole: setup() starts the panel and
 // draws a page at a time, through the real I2C bus, into a model of the panel.
 #include <TinyGFX.h>
+#define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/FontCell.h>

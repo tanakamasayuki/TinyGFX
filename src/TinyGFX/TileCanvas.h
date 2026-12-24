@@ -80,7 +80,7 @@ class TinyGFXTileCanvas {
   ///     canvas.render(drawMain, 180, 6, 52, 16);   // x, y, width, height
   template <class F>
   bool render(F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
-    return run(_gfx, &callThrough<F>, static_cast<void*>(&draw), x, y, w, h);
+    return runPart(_gfx, &callThrough<F>, static_cast<void*>(&draw), x, y, w, h);
   }
 
   /// Draw with the sketch's own `lcd`, the one that draws straight to the
@@ -93,14 +93,17 @@ class TinyGFXTileCanvas {
   ///     lcd.fillRect(0, 0, 4, 4, TFT_RED);        // straight to the panel
   template <class G, class F>
   bool render(G& lcd, F draw) {
-    return render(lcd, draw, 0, 0, _target->width(), _target->height());
+    Call<G, F> call = {&lcd, &draw};
+    TinyGFXTarget& was = into(lcd);
+    const bool ok = run(lcd, &Call<G, F>::go, &call, 0, 0, _target->width(), _target->height());
+    lcd.setTarget(was);
+    return ok;
   }
   template <class G, class F>
   bool render(G& lcd, F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
     Call<G, F> call = {&lcd, &draw};
-    _mem.setSize(_target->width(), _target->height());  // lcd.setRotation() does not reach it
-    TinyGFXTarget& was = lcd.setTarget(_mem);
-    const bool ok = run(lcd, &Call<G, F>::go, &call, x, y, w, h);
+    TinyGFXTarget& was = into(lcd);
+    const bool ok = runPart(lcd, &Call<G, F>::go, &call, x, y, w, h);
     lcd.setTarget(was);
     return ok;
   }
@@ -116,12 +119,24 @@ class TinyGFXTileCanvas {
     static void go(TinyGFX&, void* ctx) { Call& c = *static_cast<Call*>(ctx); (*c.draw)(*c.lcd); }
   };
 
-  bool run(TinyGFX& gfx, DrawFn draw, void* ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
+  /// Have `lcd` draw into the band.
+  TinyGFXTarget& into(TinyGFX& lcd) {
+    _mem.setSize(_target->width(), _target->height());  // lcd.setRotation() does not reach it
+    return lcd.setTarget(_mem);
+  }
+
+  /// A part, cut to the screen first. Apart from run(), so that a sketch that
+  /// only ever draws whole frames does not carry it.
+  bool runPart(TinyGFX& gfx, DrawFn draw, void* ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
     if (x < 0) { w = (int16_t)(w + x); x = 0; }
     if (y < 0) { h = (int16_t)(h + y); y = 0; }
     if (w > (int16_t)(_target->width() - x)) w = (int16_t)(_target->width() - x);
     if (h > (int16_t)(_target->height() - y)) h = (int16_t)(_target->height() - y);
     if (w <= 0 || h <= 0) return true;  // nothing of it is on the screen
+    return run(gfx, draw, ctx, x, y, w, h);
+  }
+
+  bool run(TinyGFX& gfx, DrawFn draw, void* ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
     int16_t rows = rowsOf(w, h);
     if (rows == 0) return false;
     _mem.setBufferColumns(x, w);

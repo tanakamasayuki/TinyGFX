@@ -408,6 +408,8 @@ API ごとの増分は [API.ja.md](API.ja.md) にあります。覚えておく�
 | `TINYGFX_FONT_SPARSE` | 1 | 0: 文字が飛び飛びのフォント（疎索引）が描けない | フォント次第 |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: 可変幅のフォントが描けない | フォント次第 |
 | `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −192 B |
+| `TINYGFX_MONO_BUFFER_PAGES` | なし | SSD1306 / SH1106 に渡す `bufferPages` と同じ数（画面全体なら 0）。ほかの大きさのための処理を省く。数が合わないと `begin()` が `false` を返す | −80〜−128 B |
+| `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` が使える | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` の塗りをまとめ書きにする（§8） | 速さのみ |
 

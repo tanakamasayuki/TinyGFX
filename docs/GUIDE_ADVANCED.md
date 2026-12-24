@@ -416,6 +416,8 @@ option. If you define nothing, the defaults apply.
 | `TINYGFX_FONT_SPARSE` | 1 | 0: fonts with gaps in their characters (sparse index) can't be drawn | Depends on font |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width fonts can't be drawn | Depends on font |
 | `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −192 B |
+| `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
+| `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` fills use bulk writes (§8) | Speed only |
 

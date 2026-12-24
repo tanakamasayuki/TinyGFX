@@ -143,6 +143,7 @@ export function makeSketch(whole, ctx) {
   for (const f of project.files) name('file', f.id);
 
   let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n#include <TinyGFX.h>\n`;
+  if (e && mono) s += `#define TINYGFX_MONO_BUFFER_PAGES ${p.bandRows >> 3}  // ${p.bandRows ? 'the same as the panel below is given' : '0: the whole screen, as below'}; for less code\n`;
   if (e) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
   if (e && p.bandRows && !mono) s += '#include <TinyGFX/TileCanvas.h>\n';
   if (ctx.fonts.size) s += '#include <TinyGFX/FontCell.h>\n';
