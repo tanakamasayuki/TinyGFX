@@ -13,8 +13,8 @@ import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
-const [model, { compile }, { generate, exampleSketch, cString }, raster, { packPixels }, { check }, ai, { encodePictures }] = await Promise.all(
-  ['model.js', 'compile.js', 'generate.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js'].map((f) => import(new URL(f, SRC))));
+const [model, { compile }, { generate, cString }, { exampleSketch }, raster, { packPixels }, { check }, ai, { encodePictures }] = await Promise.all(
+  ['model.js', 'compile.js', 'generate.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, encode: (job) => encodePictures(imageTool, job) };
 const RULES = readFileSync(new URL('web/AI_SCREENS.md', ROOT), 'utf8');
 
@@ -159,7 +159,18 @@ const SAMPLES = {
 };
 /** Settings the samples do not touch, to be compiled on real cores. */
 const committed = (name) => read(new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS));
+/** Several screens, with every kind of value the example sketch tells apart, a dialog and a part of its own. */
+const several = (project) => {
+  const font = project.fonts[0].id;
+  const value = (id, sample, y) => ({ type: 'value', id, sample, x: 0, y, w: 100, font, color: 0xffff, bg: 0, chars: '0123456789' });
+  return { ...project, screens: [
+    { id: 'Clock', background: 0, items: [value('time', '23:59', 0), value('date', '12月24日(木)', 9), value('seconds', '08:05:09', 18), value('text', 'a "%s" b', 27)] },
+    { id: 'Setup', background: 0, items: [{ type: 'rect', id: 'start', own: true, box: true, x: 1, y: 1, w: 9, h: 9, r: 0, fill: true, color: 0xffff }, { type: 'area', id: 'graph', x: 20, y: 1, w: 9, h: 9 }] },
+    { id: 'Alert', background: null, items: [value('shown', '-12.5', 0), value('v', '100%', 9), value('all', '0.05 V', 18), value('lcd', '-40', 27)] }] };
+};
 const VARIANTS = {
+  several: async () => several(committed('ColorDisplay')),
+  pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bufferPages: 1 } }; },
   base: async () => model.newProject(),
   every: async () => committed('EveryDisplay'),
   tuned: async () => ({ ...committed('ColorDisplay'), panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
@@ -263,7 +274,23 @@ async function unit() {
   const codes = check(p, await compile(p, deps)).map((w) => w.code);
   for (const c of ['pin', 'overflow', 'glyphs', 'offScreen']) assert(codes.includes(c), `${c} not reported: ${codes}`);
   assert.deepEqual(check(color, await compile(color, deps)), []);
-  assert(exampleSketch(color, await compile(color, deps)).includes('ColorDisplay::Main::temp(lcd, "-12.5");'));
+  // A number whose font has not all the digits: told, and passed on to an AI. The others on that font may bring them in.
+  const short = structuredClone(color);
+  for (const it of short.screens[0].items) if (it.type === 'value') Object.assign(it, { font: 'big', chars: '', sample: '21.5' });
+  short.fonts.find((x) => x.id === 'big').chars = '';
+  const shortCtx = await compile(short, deps);
+  assert(check(short, shortCtx).filter((x) => x.code === 'digits').every((x) => x.chars === '0346789') && check(short, shortCtx).some((x) => x.code === 'digits'), JSON.stringify(check(short, shortCtx)));
+  assert(ai.aiPrompt(short, shortCtx, '', [], null).includes('shows a number, but its chars lack 0346789'));
+
+  // The example sketch: draw() once, then only what has changed; numbers put into words as in the examples.
+  const sketch = exampleSketch(color, await compile(color, deps));
+  assert(/static void showMain\(\) \{\n  ColorDisplay::Main::draw\(lcd\);[\s\S]+?  updateMain\(true\);.*\n\}/.test(sketch));
+  assert(/void loop\(\) \{\n  updateMain\(false\);/.test(sketch) && sketch.includes('if (changed(shown.temp, text) || all) ColorDisplay::Main::temp(lcd, text);'));
+  const many = model.normalize(several(color));
+  const tour = exampleSketch(many, await compile(many, deps));
+  for (const x of ['"%02ld:%02ld", v / 3600', 'v = 86340L + millis()', '"%d月%d日(木)", 12, 24', '"%02ld:%02ld:%02ld"', '"%s", "a \\"%s\\" b"', '"%ld%%", v', '"%ld.%02ld V", v / 100',
+    '"%s%ld.%ld", v < 0', 'case 2: updateAlert(false)', '% 3', 'Clock::draw(lcd)', '// if (ColorDisplay::Setup::startBox.contains']) assert(tour.includes(x), `${x} is not in:\n${tour}`);
+  assert(!tour.includes('case 1: update'), 'a screen without values has nothing to update');
 
   // Fonts: too thin is told apart from missing, and what a CellFont cannot say is refused, not written wrongly.
   const f = structuredClone(color);
@@ -288,10 +315,10 @@ async function unit() {
     };
     same(`Here you are:\n\`\`\`json\n${now}\n\`\`\`\nEnjoy {it}.`);
     same(`Sure. ${now} Done.`);
-    q.embed = true;
     const kept = await header(q);
     same(kept);
-    assert.equal(kept.replace(/\n\/\/ TinyGFXBuilder screens: .+\n$/, ''), await header(model.normalize(sample(n))), n);
+    q.embed = false;
+    assert.equal(kept.replace(/\n\/\/ TinyGFXBuilder screens: .+\n$/, ''), await header(model.normalize(q)), n);
   }
   const faces = [{ family: 'Roboto', script: 'latin', by: '' }, { family: 'Roboto Mono', script: 'latin', mono: true, by: '' }];
   const asked = ai.aiPrompt(p, await compile(p, deps), '', faces, RULES);
@@ -315,7 +342,7 @@ async function unit() {
   assert.deepEqual(model.readableScreens({ ...fresh, screens: taken.screens }).screens[0].items.map((i) => i.id), example.screens[0].items.map((i) => i.id));
   for (const [i, it] of example.screens[0].items.entries()) for (const k of Object.keys(it)) assert(k in taken.screens[0].items[i], `${it.type}.${k} in the example is not kept`);
   // As wide as Roboto is: the advice on widths holds, and nothing in the example reaches over.
-  const rough = (em) => ({ lineHeight: Math.round(em * 1.3), ascent: em, needed: [65], absent: [], lacking: [], blank: [], glyph: () => ({ xAdvance: Math.ceil(em * 0.6), width: 1, height: 1, xOffset: 0, yOffset: 0, bitmap: { data: [1] } }) });
+  const rough = (em) => ({ lineHeight: Math.round(em * 1.3), ascent: em, needed: [...'0123456789'].map((d) => d.charCodeAt(0)), absent: [], lacking: [], blank: [], glyph: () => ({ xAdvance: Math.ceil(em * 0.6), width: 1, height: 1, xOffset: 0, yOffset: 0, bitmap: { data: [1] } }) });
   assert.deepEqual(check({ ...fresh, screens: taken.screens, fonts: taken.fonts }, { fonts: new Map(taken.fonts.map((x) => [x.id, rough(x.source.em)])), empty: new Map(), images: new Map() }).map((x) => [x.code, x.name]), []);
 
   const reply = ai.readReply(color, JSON.stringify({

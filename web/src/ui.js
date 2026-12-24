@@ -98,14 +98,16 @@ const READ = 'tinygfx-builder.read';
 let read = new Set();
 try { read = new Set(JSON.parse(localStorage.getItem(READ)) ?? []); } catch { /* nothing read yet */ }
 
-/** What a tab is for, and how to go about it: open until it has been closed once. */
-export function guide(id, title, lead, steps, ...more) {
-  return h('details', { class: 'guide', 'data-k': `guide-${id}`, open: !read.has(id), ontoggle: (e) => {
-    if (e.target.open) read.delete(id); else read.add(id);
-    try { localStorage.setItem(READ, JSON.stringify([...read])); } catch { /* private mode */ }
-  } }, h('summary', {}, h('strong', {}, title), h('span', { class: 'dim' }, lead)),
-  h('ol', {}, steps.map((s) => h('li', {}, s))), more);
-}
+/** A part that can be folded away. It is open until it has been closed once, and then stays as it was left. */
+export const fold = (id, summary, body, o = {}) => h('details', { 'data-k': `fold-${id}`, open: !read.has(id), ontoggle: (e) => {
+  if (e.target.open !== read.has(id)) return;
+  if (e.target.open) read.delete(id); else read.add(id);
+  try { localStorage.setItem(READ, JSON.stringify([...read])); } catch { /* private mode */ }
+}, ...o }, h('summary', {}, summary), body);
+
+/** What a tab is for, and how to go about it. */
+export const guide = (id, title, lead, steps, ...more) => fold(id, [h('strong', {}, title), h('span', { class: 'dim' }, lead)],
+  [h('ol', {}, steps.map((s) => h('li', {}, s))), more], { class: 'guide', 'data-k': `guide-${id}` });
 
 const REPO = 'https://github.com/tanakamasayuki/TinyGFX/blob/main/docs/';
 /** A page of the documentation: in Japanese, or in English for everyone else. */

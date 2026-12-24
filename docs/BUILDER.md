@@ -20,7 +20,7 @@ It opens on **Start**: the way through, and examples to open and try. Each tab h
 1. Under **Panel**, choose your panel from the list and enter the pin numbers under "Wiring". Connect it as the table there shows. M5Stack Core / BASIC fills in the pins, too
 2. Under **Fonts**, choose a card: by purpose, or by typeface
 3. Under **Code**, save the header (`MyDisplay.h`) in the sketch folder
-4. Copy the example (`MyDisplay_example.ino`) from the same place and upload it
+4. Copy the example (`MyDisplay_example.ino`) from the same place and upload it. Once you have screens, it is [a sketch to build on](#the-example-sketch)
 
 ```cpp
 #include "MyDisplay.h"
@@ -119,6 +119,20 @@ Below the screen, **showing the grid** and **snapping** (to the grid / to items 
 
 (Command instead of Ctrl on a Mac.)
 
+### The example sketch
+
+The example under Code has two functions for each screen.
+
+| Function | What it does | When to call it |
+| --- | --- | --- |
+| `showMain()` | Draws what does not change, with `draw()`, and all the values on top of it | When the screen is to appear, or a dialog over it closes |
+| `updateMain(false)` | Draws only the values that differ from before | As often as you like, from `loop()` |
+
+- A clock and random numbers stand in for the values. Put your own clock and sensors in the lines `v = ...`.
+  Decimals are kept as whole tenths or hundredths, because `printf` on small boards cannot print a float
+- Several screens are shown in turn, 5 seconds each. In your sketch, call `showSetup()` and the like when a button is pressed, say
+- On a monochrome panel whose buffer is smaller than the screen there is only `showMain()`, which draws everything each time
+
 ### Asking an AI
 
 The **Ask an AI** tab lets ChatGPT, Claude or another chat lay out the screens.
@@ -165,7 +179,8 @@ canvas.setRotation(MyDisplay::lcd.getRotation());
   and to export the same header again. Keeping it next to the sketch is a good idea
 - In Chrome and Edge, the second save onwards **writes over the same file**. Save the header in the sketch folder once, and from then on
   it is change, press, build. To use another place, choose "Save elsewhere" under Code. Other browsers download the file each time
-- With "Keep the screen layouts as a comment" under Code, the screens can be brought back from the header alone: paste the header where the AI's reply goes
+- The header ends with the screen layouts as a comment. Paste the header where the AI's reply goes, and the screens are back, from the header alone.
+  The program does not grow. Hidden items and notes are in it as well; to leave it out, turn off "Keep the screen layouts as a comment" under Code
 - If there is unsaved work when you open an example or another project, you are asked whether to save it first. ↶ still brings it back afterwards, until you close the page
 - Work in progress is also kept in the browser, but is lost if you clear the browser's data
 - Your font files and the pictures before shrinking are not included. You choose them again to add characters or to resize a picture

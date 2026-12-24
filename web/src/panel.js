@@ -2,9 +2,9 @@
 import { BOARDS, BUS_TYPES, busOf, newProject, normalize, panelDefaults, surfaceOf } from './model.js';
 import { PANELS } from './panels.js';
 import { pictureOf } from './editor.js';
-import { L, button, checkField, docLink, guide, h, numField, paint, panelNote, selectField, textField } from './ui.js';
+import { L, button, checkField, docLink, fold, guide, h, numField, paint, panelNote, selectField, textField } from './ui.js';
 
-const ui = { choosing: false, kind: 'all', query: '', advanced: false };
+const ui = { choosing: false, kind: 'all', query: '' };
 /** Another project: show its panel, not the list. */
 export const resetPanel = () => { Object.assign(ui, { choosing: false, kind: 'all', query: '' }); };
 
@@ -58,11 +58,11 @@ function gallery(app, p, choose) {
     h('div', { class: 'row' }, h('h2', { class: 'grow' }, L('パネルを選ぶ', 'Choose the panel')), !p.undecided && button(L('閉じる', 'Close'), () => { ui.choosing = false; app.render(); })),
     h('div', { class: 'row chips' }, chip('all', L('すべて', 'All')), chip('board', L('ボード', 'Boards')), chip('color', L('カラー', 'Colour')), chip('mono', L('モノクロ', 'Monochrome')),
       h('input', { type: 'search', 'data-k': 'panel-query', value: ui.query, placeholder: L('1.3、240x240、ST7789 など', '1.3, 240x240, ST7789 …'), 'aria-label': L('パネルを探す', 'Search the panels'), oninput: (e) => { ui.query = e.target.value; app.render(); } })),
-    h('details', { class: 'plain' }, h('summary', {}, L('どれなのか、わからないとき', 'Not sure which one it is?')), h('ul', {},
+    fold('panel-which', L('どれなのか、わからないとき', 'Not sure which one it is?'), h('ul', {},
       h('li', {}, L('商品のページか基板の裏に、ドライバの名前（ST7789、SSD1306 など）と画素数があります。両方が合うものを選びます。', 'The shop’s page or the back of the board names the driver (ST7789, SSD1306 …) and the resolution. Choose the one where both match.')),
       h('li', {}, L('白や青の文字だけが出る 0.96 インチは、ほとんどが SSD1306 128×64 です。1.3 インチは、SSD1306 と書いてあっても SH1106 のことがよくあります。', 'A 0.96 inch one with white or blue text is nearly always SSD1306 128×64. A 1.3 inch one is often SH1106, even when it says SSD1306.')),
       h('li', {}, L('名前と画素数が同じものが 2 つあるときは、まず名前に何も付いていないほうを選び、絵がおかしければ、もう片方にします。', 'Where two have the same name and resolution, start with the one that has nothing after its name, and take the other if the picture is wrong.')),
-      h('li', {}, L('一覧に無いときは、同じドライバで画素数の近いものでは正しく映りません。「使わない」を選び、lcd はスケッチで用意します。', 'If yours is not here, one with the same driver and a similar size will not do. Choose "None" and set up lcd in the sketch.')))),
+      h('li', {}, L('一覧に無いときは、同じドライバで画素数の近いものでは正しく映りません。「使わない」を選び、lcd はスケッチで用意します。', 'If yours is not here, one with the same driver and a similar size will not do. Choose "None" and set up lcd in the sketch.'))), { class: 'plain' }),
     groups, !groups.length && h('p', { class: 'dim' }, L('見つかりません。', 'Nothing found.')),
     h('h3', { style: 'margin-top:14px' }, L('その他', 'Other')),
     button(L('使わない（lcd は自分で用意）', 'None (I set up lcd myself)'), () => choose('custom'), { 'data-k': 'panel-custom', 'aria-pressed': String(p.id === 'custom') }));
@@ -143,7 +143,7 @@ export function panelView(app) {
       e.mono && h('p', { class: 'dim wide', style: 'margin:0' }, L('描く絵を RAM にためる大きさです。RAM が 2 KB くらいのマイコンでは小さくします。', 'How much RAM holds the picture while it is drawn. Make it small on a microcontroller with about 2 KB.'))),
     !board && wires(p, e)),
     b.begin !== undefined && h('p', { style: 'margin:10px 0 0' }, checkField(L('{0} もここで開始する（ほかの機器のために自分で開始しているなら切る）', 'Start {0} here (turn off if the sketch already does, for something else)', b.type === 'spi' ? 'SPI' : 'Wire'), 'bus-begin', b.begin, (v) => setBus({ begin: v }))),
-    h('details', { open: ui.advanced, ontoggle: (ev) => { ui.advanced = ev.target.open; } }, h('summary', {}, L('映りがおかしいとき・細かい設定', 'When the picture is wrong, and other settings')), h('div', { class: 'fields' },
+    fold('panel-details', L('映りがおかしいとき・細かい設定', 'When the picture is wrong, and other settings'), [h('div', { class: 'fields' },
       tri(L('色の反転', 'Inversion'), 'invert', L('反転する', 'On'), L('反転しない', 'Off')),
       !e.mono && [tri(L('色の並び（赤と青が逆のとき）', 'Colour order (red and blue swapped)'), 'bgr', 'BGR', 'RGB'),
         selectField(L('鏡像', 'Mirror'), 'mirror', p.mirror ? `${+p.mirror[0]}${+p.mirror[1]}` : '', [['', unset], ['00', L('なし', 'None')], ['10', L('左右', 'Left-right')], ['01', L('上下', 'Up-down')], ['11', L('両方', 'Both')]], (v) => set({ mirror: v ? [v[0] === '1', v[1] === '1'] : null })),
@@ -154,6 +154,6 @@ export function panelView(app) {
       b.type === 'spi' && b.begin && [pin(L('SCK（ESP32 など）', 'SCK (ESP32 etc.)'), 'sck', { empty: boardPins }), pin('MISO', 'miso', { empty: none }), pin('MOSI', 'mosi', { empty: boardPins })],
       b.type === 'i2c' && b.begin && [pin(L('SDA（ESP32 など）', 'SDA (ESP32 etc.)'), 'sda', { empty: boardPins }), pin('SCL', 'scl', { empty: boardPins }), numField(L('クロック（kHz）', 'Clock (kHz)'), 'bus-clock', b.clock && b.clock / 1000, (v) => setBus({ clock: v === null ? null : v * 1000 }), { min: 10, max: 5000, empty: boardPins })],
       textField(L('黙らせる CS（同じバスの SD など）', 'Other CS pins to hold high (an SD card)'), 'deselect', p.deselect.join(', '), (v) => set({ deselect: v.split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isInteger) }))),
-    h('p', { style: 'margin:8px 0 0' }, checkField(L('begin() で画面を黒くする', 'begin() clears the screen'), 'clear', p.clear !== false, (v) => set({ clear: v })))));
+    h('p', { style: 'margin:8px 0 0' }, checkField(L('begin() で画面を黒くする', 'begin() clears the screen'), 'clear', p.clear !== false, (v) => set({ clear: v })))]));
   return h('div', { class: 'page' }, help, now, ui.choosing ? gallery(app, p, choose) : wiring, app.next('fonts'));
 }

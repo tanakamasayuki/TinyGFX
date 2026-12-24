@@ -1,7 +1,8 @@
 // The page: tabs, files, and what connects them.
 import { FILE_SUFFIX, cloneProject, makeName, neededCodes, newProject, normalize } from './model.js';
 import { compile, compileFonts, compileImages } from './compile.js';
-import { exampleSketch, generate } from './generate.js';
+import { generate } from './generate.js';
+import { exampleSketch } from './sketch.js';
 import { check } from './check.js';
 import { Store } from './store.js';
 import { startView } from './start.js';
@@ -198,9 +199,9 @@ function codeView() {
     warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w)))),
     codeCard(`${n}.h`, header, folded(header), exportHeader, [
       h('p', { class: 'dim' }, L('スケッチのフォルダに置きます。長い数値の表は、ここでは省いて表示しています。', 'Put it in the sketch folder. Long tables of numbers are folded here.')),
-      store.project.screens.length > 0 && h('p', {}, checkField(L('画面の配置をコメントで残す（プログラムの大きさは変わりません。ヘッダだけから画面を戻せます）', 'Keep the screen layouts as a comment (the program does not grow; the screens can be brought back from the header alone)'), 'embed', store.project.embed,
-        (v) => app.edit((p) => { if (v) p.embed = true; else delete p.embed; })))]),
-    codeCard(`${n}_example.ino`, sketch, sketch, (elsewhere) => write(`${n}_example.ino`, sketch, 'text/plain', elsewhere === true), h('p', { class: 'dim' }, L('使い方の例です。', 'An example of how it is used.'))));
+      store.project.screens.length > 0 && h('p', {}, checkField(L('画面の配置をコメントで残す（プログラムの大きさは変わりません。ヘッダだけから画面を戻せます）', 'Keep the screen layouts as a comment (the program does not grow; the screens can be brought back from the header alone)'), 'embed', store.project.embed !== false,
+        (v) => app.edit((p) => { if (v) delete p.embed; else p.embed = false; })))]),
+    codeCard(`${n}_example.ino`, sketch, sketch, (elsewhere) => write(`${n}_example.ino`, sketch, 'text/plain', elsewhere === true), h('p', { class: 'dim' }, L('このまま動くスケッチです。show…() が画面全体を描き、update…() が変わった値だけを描き直します。仮の値（時計や乱数）を、自分のセンサーなどに置き換えます。', 'A sketch that runs as it is. show…() draws a whole screen, update…() only the values that have changed. Put your sensors in place of the stand-in values (a clock, random numbers).'))));
 }
 
 /** One file: copy it, save it where it was saved before, or somewhere else. */
@@ -220,6 +221,7 @@ function warnings(project = store.project, ctx = app.ctx) {
     noFont: () => L('{0}: フォントがありません', '{0}: no font', at(w)),
     noImage: () => L('{0}: 画像がありません', '{0}: no picture', at(w)),
     offScreen: () => L('{0}: 画面からはみ出しています', '{0}: reaches off the screen', at(w)),
+    digits: () => L('{0}: 数字を出しますが、「使う文字」に {1} がありません。その数字は表示されません', '{0}: shows a number, but "Characters it may show" lacks {1}; those will not appear', at(w), w.chars),
     overflow: () => L('{0}: 例の値が枠より長いです（{1} / {2} px）', '{0}: the example is wider than its box ({1} / {2} px)', at(w), w.need, w.have),
   }[w.code]()));
 }

@@ -195,3 +195,5 @@ static constexpr Area graph = {0, 20, 128, 44};
 }  // namespace Main
 
 }  // namespace MonoDisplay
+
+// TinyGFXBuilder screens: {"screens":[{"id":"Main","background":"#000000","items":[{"type":"line","x":0,"y":16,"x2":127,"y2":16,"color":"#ffffff"},{"type":"text","x":0,"y":0,"color":"#ffffff","text":"室温","align":"left","font":"body","size":1},{"type":"text","x":112,"y":0,"color":"#ffffff","text":"℃","align":"left","font":"body","size":1},{"type":"value","x":64,"y":0,"w":48,"color":"#ffffff","align":"right","font":"body","size":1,"bg":"#000000","sample":"-12.5","chars":"0123456789.-","id":"temp"},{"type":"area","x":0,"y":20,"w":128,"h":44,"id":"graph"}]}]}

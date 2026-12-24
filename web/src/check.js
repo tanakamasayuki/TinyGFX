@@ -63,6 +63,9 @@ export function check(project, ctx) {
         const f = ctx.fonts.get(it.font);
         const w = f ? textWidth(f, it.sample, it.size) : 0;
         if (w > it.w) out.push({ code: 'overflow', ...at, need: w, have: it.w });
+        // A number that moves on would lose the digits its example does not have.
+        const gone = f && /\d/.test(it.sample) ? [...'0123456789'].filter((d) => !f.needed.includes(d.charCodeAt(0))) : [];
+        if (gone.length) out.push({ code: 'digits', ...at, chars: gone.join('') });
       }
     });
   }

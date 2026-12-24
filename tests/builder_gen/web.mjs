@@ -145,7 +145,6 @@ try {
   await page.locator('[data-k=font-fallback]').selectOption({ label: 'Noto Sans JP' });
   await page.getByText('Noto Sans JP から補いました').waitFor();
   await shot('fonts');
-  await page.locator('.split details').filter({ hasText: '収録文字の一覧' }).locator('summary').click();
   await page.locator('[data-k=map-scope]').selectOption({ label: 'ひらがな (86)' }).catch(async () => page.locator('[data-k=map-scope]').selectOption({ index: 6 }));
   await page.locator('.charmap').waitFor();
   await page.locator('[data-k=font-italic]').check();
@@ -163,7 +162,13 @@ try {
   await page.getByText('作成中').waitFor({ state: 'detached' });
 
   // Only the weights a typeface has are offered. A set that one CellFont cannot hold comes out in parts.
-  await page.locator('.split details').filter({ hasText: '書体を変える' }).locator('summary').click();
+  // Everything is open to begin with; what was closed stays closed.
+  assert.equal(await page.locator('.split details:not([open])').count(), 0);
+  await page.locator('[data-k=fold-font-map] > summary').click();
+  await page.locator('[data-k=font-ranges]').fill('41-44');
+  await page.keyboard.press('Tab');
+  await settle();
+  assert.equal(await page.locator('[data-k=fold-font-map]').evaluate((e) => e.open), false);
   await page.locator('.face').filter({ hasText: 'DotGothic16' }).last().click();
   await page.locator('[data-k=font-em]').fill('40');
   await page.keyboard.press('Tab');
@@ -420,7 +425,7 @@ try {
     { id: 'Setup', items: [] }] }) + '\n```');
   await page.locator('[data-k=ai-take]').waitFor();
   const outcome = await page.locator('[data-k=ai-result]').textContent();
-  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', 'はみ出しています', 'なくなる名前: Main::', '変わる画面: Setup']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
+  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', ' B) .0123456789', 'はみ出しています', 'なくなる名前: Main::', '変わる画面: Setup']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
   assert.equal(await page.locator('.try canvas').count(), 3);
   // The chat has the rules now: the next request leaves them out.
   await page.locator('[data-k=ai-reply]').blur();
@@ -433,11 +438,19 @@ try {
   await page.getByText('取り込みました').waitFor();
   h = await header();
   assert(h.text.includes('g.fillScreen(0x0010)') && h.text.includes('TinyGFXFontRef big') && h.text.includes('"室温"') && h.text.includes('namespace Setup'));
+  // What the screens bring in is shown with the font, digits that are not in the example, too.
+  await tab('フォント');
+  await page.locator('.split aside button').filter({ hasText: 'big' }).click();
+  await page.locator('[data-k=placed-digits]').waitFor();
+  const placed = await page.locator('[data-k=font-placed]').textContent();
+  assert(placed.includes('0123456789') && placed.includes('温'), placed);
+  assert(!await page.locator('[data-k=set-digits]').isChecked());
+  await shot('font-placed');
   await page.locator('[data-k=undo]').click();
   await settle();
   assert.equal((await header()).text, before);
   await tab('コード');
-  await page.locator('[data-k=embed]').check();
+  assert(await page.locator('[data-k=embed]').isChecked(), 'the screens are not kept to begin with');
   await settle();
   assert((await header()).text.includes('// TinyGFXBuilder screens: {'));
   await page.locator('[data-k=embed]').uncheck();

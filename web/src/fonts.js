@@ -5,10 +5,10 @@
 import { codesOf, makeName, neededCodes, rangesOf } from './model.js';
 import { Surface, textWidth } from './raster.js';
 import { addFontFile, canBuild, googleFonts, previewFont, tools } from './sources.js';
-import { L, button, checkField, guide, h, numField, paint, pickFile, selectField, textField } from './ui.js';
+import { L, button, checkField, fold, guide, h, numField, paint, pickFile, selectField, textField } from './ui.js';
 
 const { fontTool } = tools;
-const ui = { font: 0, adding: false, query: '', kind: 'all', samples: new Map(), open: new Set(), scope: '' };
+const ui = { font: 0, adding: false, query: '', kind: 'all', samples: new Map(), scope: '' };
 const FONT_FILES = '.ttf,.otf,.woff,.woff2';
 
 // ---- the typefaces ---------------------------------------------------------
@@ -81,11 +81,20 @@ const TEMPLATE_NAMES = () => ({ clock: L('時計', 'Clock'), clockJa: L('日付�
 
 function charactersView(app, f, change) {
   const names = SET_NAMES();
-  const count = (id) => h('small', { class: 'dim' }, ` ${fontTool.countOf(id).toLocaleString()}`);
+  // What the texts and values on the screens bring in, whatever is chosen here.
+  const placed = neededCodes({ ...app.project, fonts: [{ ...f, sets: [], chars: '', ranges: '' }] }, f.id, fontTool.resolveCharset);
+  const has = new Set(placed);
+  const within = (id) => !f.sets.includes(id) && fontTool.countOf(id) > 0 && fontTool.countOf(id) <= has.size && fontTool.resolveCharset({ sets: [id], customRanges: '' }).every((c) => has.has(c));
+  const count = (id) => h('small', { class: 'dim' }, ` ${fontTool.countOf(id).toLocaleString()}`, within(id) && h('span', { class: 'state', 'data-k': `placed-${id}` }, ` ✓ ${L('画面から入っています', 'in, from the screens')}`));
   const toggle = (id, on) => change({ sets: fontTool.toggleSet(f.sets, id, on) });
   const chip = (label, on, onclick, o = {}) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick, ...o }, label);
   const same = (t) => t.text === f.chars && t.sets.length === f.sets.length && t.sets.every((s) => f.sets.includes(s));
   return [
+    h('div', { class: 'note' }, h('p', {}, h('strong', {}, L('画面から自動で入る文字', 'From the screens, by themselves')), h('span', { class: 'dim' }, ` ${placed.length.toLocaleString()}`)),
+      placed.length ? [h('p', { class: 'mono', 'data-k': 'font-placed' }, String.fromCharCode(...placed.slice(0, 300)), placed.length > 300 && ' …'),
+        h('p', { class: 'dim' }, L('置いた文字と、「値の文字」の「使う文字」です。例に出ていない数字も入ります。', 'The texts you placed, and all the characters a "Value" may show - also those not in its example.'))]
+        : h('p', { class: 'dim' }, L('このフォントは、まだ画面で使っていません。', 'No screen uses this font yet.'))),
+    h('h3', { style: 'margin:12px 0 6px' }, L('ほかに足す文字', 'Characters to add')),
     h('div', { class: 'row chips' }, h('span', { class: 'dim' }, L('用途', 'For')),
       fontTool.TEMPLATES.map((t) => chip(TEMPLATE_NAMES()[t.id] ?? t.id, same(t), () => { ui.samples.set(f.id, t.sample); change({ sets: [...t.sets], chars: t.text, ranges: '' }); },
         { title: L('今の選択を置き換えます', 'Replaces the current choice') })),
@@ -173,11 +182,7 @@ function settingsView(app, f, i) {
   const change = (patch) => app.edit((p) => { Object.assign(p.fonts[i], patch); });
   // Another typeface or size makes every glyph again.
   const again = (patch) => app.edit((p) => { Object.assign(p.fonts[i], { source: { ...f.source, ...patch }, data: null, missing: [] }); });
-  const section = (id, title, body, note) => h('details', { class: 'card', open: ui.open.has(id), ontoggle: (e) => {
-    if (e.target.open === ui.open.has(id)) return;
-    if (e.target.open) ui.open.add(id); else ui.open.delete(id);
-    app.render();
-  } }, h('summary', {}, h('strong', {}, title), h('span', { class: 'dim' }, note)), ui.open.has(id) && body());
+  const section = (id, title, body, note) => fold(id, [h('strong', {}, title), h('span', { class: 'dim' }, note)], body, { class: 'card' });
 
   // The preview: the font itself once it is made; until then, just its text.
   const needed = neededCodes(app.project, f.id, fontTool.resolveCharset);
@@ -242,9 +247,9 @@ function settingsView(app, f, i) {
       f.attribution.license ? h('p', { class: 'dim', style: 'margin:8px 0 0' }, L('ライセンス: {0}（ヘッダにも書かれます）', 'Licence: {0} (also written in the header)', f.attribution.license))
         : f.source.kind === 'file' && h('p', { class: 'warn', style: 'margin:8px 0 0' }, L('このフォントを製品やファイルに埋め込んで配ってよいか、ライセンスを確かめてください。', 'Check that this font’s licence lets you embed it and pass it on.'))),
     h('section', { class: 'card' }, h('h2', {}, L('使う文字', 'Characters')),
-      h('p', { class: 'dim' }, L('画面に置いた文字は自動で入ります。スケッチから直接描く文字を、ここで選びます。', 'Those on the screens go in by themselves. Choose here what the sketch draws on its own.')), charactersView(app, f, change)),
-    section('map', L('収録文字の一覧', 'All the characters'), () => charmap(app, f, needed, absent), ` ${(needed.length - absent.length).toLocaleString()}`),
-    section('face', L('書体を変える', 'Change the typeface'), () => [h('p', { style: 'margin-top:8px' }, button(L('手元のファイルを使う…', 'Use a file of mine…'), () => useFile())),
+      h('p', { class: 'dim' }, L('画面の分は自動で入るので、選ばなくてかまいません。スケッチから直接描く文字だけを足します。', 'Those on the screens need no choosing. Add only what the sketch draws on its own.')), charactersView(app, f, change)),
+    section('font-map', L('収録文字の一覧', 'All the characters'), charmap(app, f, needed, absent), ` ${(needed.length - absent.length).toLocaleString()}`),
+    section('font-face', L('書体を変える', 'Change the typeface'), [h('p', { style: 'margin-top:8px' }, button(L('手元のファイルを使う…', 'Use a file of mine…'), () => useFile())),
       catalogueView(app, f.source.name, (family) => app.edit((p) => { Object.assign(p.fonts[i], { source: { ...f.source, kind: 'google', name: family, weight: f.source.weight ?? 400 }, attribution: {}, data: null, missing: [] }); }))], ` ${f.source.name}`),
   ];
 

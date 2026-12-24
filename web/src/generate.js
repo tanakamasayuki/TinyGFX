@@ -1,9 +1,9 @@
-// Project -> the header, and a sketch that uses it.
+// Project -> the header. The sketch that uses it is made in sketch.js.
 //
 // The same project always gives the same text: no dates, no versions of this
 // tool, nothing that would make a diff out of nothing.
 import { PANELS } from './panels.js';
-import { EMBED, hasFunction, readableScreens, shownOnly, surfaceOf } from './model.js';
+import { EMBED, readableScreens, shownOnly, surfaceOf } from './model.js';
 import { textLeft, textTop } from './raster.js';
 import { boxOf } from './check.js';
 import { symbolOf } from './compile.js';
@@ -264,40 +264,6 @@ export function generate(whole, ctx) {
   }
   s += `\n}  // namespace ${n}\n`;
   // For tools, and for getting the screens back: paste the header where an AI's reply goes.
-  if (project.embed && whole.screens.length) s += `\n${EMBED}${JSON.stringify(readableScreens(whole))}\n`;
+  if (project.embed !== false && whole.screens.length) s += `\n${EMBED}${JSON.stringify(readableScreens(whole)).replace(/\?(?=\?)/g, '\\u003f')}\n`;
   return s;
-}
-
-/** A sketch to start from: everything in the project, used once. */
-export function exampleSketch(whole, ctx) {
-  const project = shownOnly(whole);
-  const n = project.name;
-  const p = project.panel;
-  const own = p.id !== 'custom';
-  const { mono } = surfaceOf(project);
-  const band = own && mono && isBand(p);
-  const scr = project.screens[0];
-  let s = `#include "${n}.h"\n`;
-  if (!own) return `${s}\n// Set up the display yourself, then draw on it:\n${usage(project, ctx).replace(/^\/\/ {3}/gm, '//   ')}`;
-  s += `using ${n}::lcd;\n\nvoid setup() {\n`;
-  if (!p.bus.begin && (p.bus.type === 'spi' || p.bus.type === 'i2c')) s += `  ${p.bus.type === 'spi' ? 'SPI' : 'Wire'}.begin();\n`;
-  s += `  ${n}::begin();\n`;
-  const values = scr?.items.filter((i) => hasFunction(i) && (i.own || ctx.fonts.has(i.font))) ?? [];
-  const calls = (g, pad) => values.map((v) => `${pad}${n}::${scr.id}::${v.id}(${g}${v.own ? '' : `, ${cString(v.sample)}`});\n`).join('');
-  if (scr && !band) {
-    s += `  ${n}::${scr.id}::draw(lcd);\n}\n\nvoid loop() {\n  // Draw each one again when it changes.\n${calls('lcd', '  ')}`;
-    if (mono) s += `  ${n}::panel.display();\n`;
-    return `${s}  delay(1000);\n}\n`;
-  }
-  if (scr) {
-    return `${s}}\n\nvoid loop() {\n  ${n}::panel.render(lcd, [&](TinyGFX& g) {\n    ${n}::${scr.id}::draw(g);\n${calls('g', '    ')}`
-      + '  });\n  delay(1000);\n}\n';
-  }
-  const id = [...ctx.fonts.keys()][0];
-  const text = id ? String.fromCharCode(...ctx.fonts.get(id).needed.filter((c) => ctx.fonts.get(id).glyph(c)).slice(0, 8)) : '';
-  const body = (g, pad) => (id ? `${pad}${g}.setFont(&${n}::fonts::${id});\n${pad}${g}.setTextColor(TFT_WHITE);\n`
-    + `${pad}${g}.drawString(${cString(text)}, 8, 8);\n` : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), TFT_WHITE);\n`);
-  if (band) s += `  ${n}::panel.render(lcd, [&](TinyGFX& g) {\n${body('g', '    ')}  });\n`;
-  else s += body('lcd', '  ') + (mono ? `  ${n}::panel.display();\n` : '');
-  return `${s}}\n\nvoid loop() {}\n`;
 }

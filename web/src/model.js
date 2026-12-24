@@ -126,8 +126,6 @@ export const screenNamesTaken = (project, except) =>
 export const itemNamesTaken = (screen, except, box = false) =>
   ['draw', 'g', 's', 'fonts', 'images', 'detail', 'Area', ...screen.items.filter((i) => i !== except && i.id)
     .flatMap((i) => [i.id, ...(i.box ? [`${i.id}Box`] : []), ...(box ? [i.id.replace(/Box$/, ''), ...(i.box ? [`${i.id}BoxBox`] : [])] : [])])];
-/** What the sketch draws itself, by calling the item's own function. */
-export const hasFunction = (it) => it.type === 'value' || !!it.own;
 
 // ---- items ---------------------------------------------------------------
 
@@ -304,7 +302,7 @@ export function normalize(raw) {
   if (!(raw.version >= 1 && raw.version <= VERSION)) throw new Error(`project version ${Number(raw.version)} is newer than this tool`);
   const project = { format: FORMAT, version: VERSION, name: makeName(raw.name, 'MyDisplay'),
     panel: normalizePanel(raw.panel), fonts: [], images: [], screens: [] };
-  if (raw.embed === true) project.embed = true;
+  if (raw.embed === false) project.embed = false;  // the screens as a comment in the header: unless turned off
   for (const f of raw.fonts ?? []) project.fonts.push(normalizeFont(f, project));
   for (const m of raw.images ?? []) {
     const id = makeName(m.id, 'image', project.images.map((x) => x.id));

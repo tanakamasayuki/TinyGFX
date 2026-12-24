@@ -4,7 +4,7 @@ import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken,
 import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
 import { ALL, NEW, aiPrompt, readReply } from './ai.js';
-import { L, button, checkField, colorField, guide, h, numField, paint, selectField, textField } from './ui.js';
+import { L, button, checkField, colorField, fold, guide, h, numField, paint, selectField, textField } from './ui.js';
 
 const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', sent: false, follow: false, target: ALL, reply: '', trial: null, trying: null };
 
@@ -96,7 +96,7 @@ export function aiView(app, catalogue) {
   const target = ui.target === NEW || project.screens.some((s) => s.id === ui.target) ? ui.target : ALL;
   const { follow } = ui;  // the chat has the rules already
   const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? [], follow ? null : rules ?? '', target);
-  const shown = h('pre', {});
+  const shown = h('pre', { style: 'max-height:36vh' });
   const size = h('span', { class: 'dim', 'data-k': 'ai-size' });
   const update = () => { const text = prompt(); shown.textContent = text; size.textContent = L('約 {0} 文字', 'about {0} characters', (Math.round(text.length / 100) * 100).toLocaleString()); };
   update();
@@ -128,11 +128,15 @@ export function aiView(app, catalogue) {
     if (!reply) return [h('p', { class: 'warn' }, L('画面のデータ（JSON）が見つかりません。返事を全部貼り付けてください。', 'No screen data (JSON) in it. Paste the whole reply.'))];
     const wide = `width:${W * Math.max(1, Math.floor(300 / W))}px`;
     const figure = (p, screen, c, text) => h('figure', {}, h('figcaption', {}, text), paint(h('canvas', { style: wide }), pictureOf(p, screen, c)));
-    const added = reply.newFonts.map((id) => `${id} (${next.fonts.find((f) => f.id === id).source.name}, ${(nextCtx.fonts.get(id)?.bytes ?? 0).toLocaleString()} B)`).join(', ');
+    const added = reply.newFonts.map((id) => {
+      const c = nextCtx.fonts.get(id);
+      const chars = String.fromCharCode(...c?.needed ?? []).trim();
+      return `${id} (${next.fonts.find((f) => f.id === id).source.name}, ${(c?.bytes ?? 0).toLocaleString()} B) ${chars.length > 60 ? `${chars.slice(0, 60)}…` : chars}`;
+    });
     const beside = reply.changed.filter((c) => (target === NEW ? !c.added : target !== ALL && c.id !== target)).map((c) => c.id);
     const remarks = [
       beside.length && L('頼んだ画面のほかに、変わる画面: {0}', 'Also changed, though not asked for: {0}', beside.join(', ')),
-      reply.newFonts.length && L('フォントを足します: {0}', 'Adds fonts: {0}', added),
+      ...added.map((x) => L('フォントを足します: {0}', 'Adds fonts: {0}', x)),
       reply.lost.length && L('なくなる名前: {0}（スケッチで使っていたら、そこも直します）', 'Names that go away: {0} (change the sketch if it uses them)', reply.lost.join(', ')),
       reply.unknown.length && L('使えない書体: {0}', 'Typefaces that are not available: {0}', reply.unknown.join(', ')),
       reply.skipped && L('読めない部品が {0} 個あり、取り込みません', '{0} item(s) cannot be read and are left out', reply.skipped),
@@ -179,7 +183,7 @@ export function aiView(app, catalogue) {
         project.screens.length > 0 && h('li', {}, L('今の画面（{0}）と、見つかっている問題', 'the screens as they are ({0}), and the problems found in them', target === ALL || target === NEW ? project.screens.map((s) => s.id).join(', ') : target))),
       h('div', { class: 'row' }, button(L('コピー', 'Copy'), () => { if (!follow) ui.sent = true; app.copy(prompt(), `${project.name}_ai.txt`); }, { class: 'primary big', 'data-k': 'ai-copy', disabled: !follow && rules === null }), size),
       h('p', { class: 'dim', style: 'margin:10px 0 0' }, L('ルールの文書: ', 'The rules: '), h('a', { href: 'AI_SCREENS.md', target: '_blank' }, 'AI_SCREENS.md')),
-      h('details', {}, h('summary', {}, L('コピーされる内容', 'What is copied')), shown)),
+      fold('ai-text', L('コピーされる内容', 'What is copied'), shown)),
     h('section', { class: 'card' }, h('h2', {}, L('3. AI の返事を貼り付ける', '3. Paste the reply')),
       area('reply', L('AI の返事', 'The reply'), 5, L('前後に文章が付いたままでかまいません', 'Words around the data do no harm'), () => { clearTimeout(wait); wait = setTimeout(attemptReply, 250); }), result));
 }

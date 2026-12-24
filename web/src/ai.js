@@ -7,7 +7,7 @@ import { textWidth } from './raster.js';
 
 const problem = (w) => `- ${w.screen} / ${w.name}: ${{
   noFont: 'has no font', noImage: 'has no image', offScreen: 'reaches off the screen',
-  overflow: `the sample is ${w.need} px wide, its box only ${w.have} px` }[w.code]}`;
+  overflow: `the sample is ${w.need} px wide, its box only ${w.have} px`, digits: `shows a number, but its chars lack ${w.chars}` }[w.code]}`;
 
 /** What a request is about: every screen, or a new one; otherwise the id of one. No id looks like these. */
 export const ALL = '*';

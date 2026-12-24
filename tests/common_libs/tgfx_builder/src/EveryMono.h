@@ -143,3 +143,5 @@ static inline void draw(TinyGFX& g) {
 }  // namespace Main
 
 }  // namespace EveryMono
+
+// TinyGFXBuilder screens: {"screens":[{"id":"Main","background":"#000000","items":[{"type":"rect","x":0,"y":32,"w":128,"h":32,"r":0,"fill":true,"color":"#ffffff"},{"type":"image","x":0,"y":0,"image":"split"},{"type":"image","x":5,"y":33,"image":"split"},{"type":"image","x":32,"y":0,"image":"spread"},{"type":"image","x":37,"y":33,"image":"spread"},{"type":"image","x":64,"y":0,"image":"dots"},{"type":"image","x":69,"y":33,"image":"dots"},{"type":"image","x":96,"y":0,"image":"turned"},{"type":"image","x":101,"y":33,"image":"turned"},{"type":"image","x":120,"y":-9,"image":"spread"}]}]}
