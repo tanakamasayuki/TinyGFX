@@ -3,10 +3,12 @@
 // and an Arduino Uno with web/samples (docs/builder/CONCEPT.ja.md).
 import { PANELS } from './panels.js';
 import { surfaceOf } from './model.js';
+import { boardOf } from './panel.js';
+import { ROOM, ramOf } from './ram.js';
 import { calledIn, fillsOf } from './sketch.js';
 import { L, button, checkField, h, selectField } from './ui.js';
 
-export function makingCard(app) {
+export function makingCard(app, sketch) {
   const { project } = app;
   const { panel: p, code } = project;
   const e = PANELS.find((x) => x.id === p.id);
@@ -27,6 +29,9 @@ export function makingCard(app) {
   const value = project.screens[0]?.items.find((it) => it.type === 'value' && !it.hidden)?.id ?? 'temp';
   const bands = p.bandRows > 0;
   const calls = (lines) => !classes && lines;  // a class is called the same in every way
+  // A board of its own pins, or pins given to SPI or I2C, is neither of the two.
+  const small = e && !boardOf(p) && !(['spi', 'i2c'].includes(p.bus.type) && (p.bus.sck ?? p.bus.sda) != null) && ramOf(project, { mono }, e, sketch);
+  const over = small && Math.max(small.ch32v003, small.uno) > ROOM;
   const choices = e && [...new Set([...(mono ? [8, 16, 32] : [1, 2, 4, 8, 16, 32]), p.bandRows])].filter((n) => n && (!mono || n < e.height)).sort((x, y) => x - y);
   const count = bands && selectField(L('1 回に描く行数', 'Rows at a time'), 'band', p.bandRows,
     choices.map((n) => [n, L('{0} 行 — RAM {1} B、{2} 回に分けて', '{0} — RAM {1} B, {2} times over', n, ram(n), Math.ceil((mono ? e.height : height) / n))]), rows);
@@ -50,7 +55,9 @@ export function makingCard(app) {
         way('bands', bands, L('帯に分けて描く', 'In bands'), () => bands || rows(1), [
           L('数行ずつ RAM に描いてから送ります。重なった絵も、画面全体の描き直しも、ちらつきません。', 'A few rows at a time are drawn in RAM and then sent. Overlapping things and whole screens can be drawn again without flicker.'),
           L('描く関数が、帯の数だけ繰り返し呼ばれます。時間のかかる計算は、描く前に済ませます。', 'The drawing function is called once for every band. Do slow work before drawing, not in it.'),
-          L('行が多いほど速くなり、RAM を使います。プログラムは 0.7〜1.5 KB 大きくなります。', 'More rows are faster and take more RAM. The program grows by 0.7 to 1.5 KB.')], calls(`canvas.render(lcd, ${draw});\ncanvas.render(lcd, ${draw}, x, y, w, h);`), count)])],
+          L('行が多いほど速くなり、RAM を使います。プログラムは 0.7〜1.5 KB 大きくなります。', 'More rows are faster and take more RAM. The program grows by 0.7 to 1.5 KB.')], calls(`canvas.render(lcd, ${draw});\ncanvas.render(lcd, ${draw}, x, y, w, h);`), count)]),
+      small && h('p', { class: 'dim', 'data-k': 'ram' }, L('RAM の目安: CH32V003 で約 {0} B、Arduino Uno で約 {1} B。どちらも 2,048 B のうち、{2} B までに収めます。自分で足す変数のぶんは別です。', 'RAM, roughly: {0} B on a CH32V003, {1} B on an Arduino Uno. Both have 2,048 B; keep within {2} B. What you add yourself comes on top.', small.ch32v003.toLocaleString(), small.uno.toLocaleString(), ROOM.toLocaleString()),
+        over && h('strong', {}, bands ? L('このままでは、この 2 つには多すぎます。行数を減らしてください。ESP32 などでは問題ありません。', 'That is too much for these two: use fewer rows. An ESP32 or the like has no trouble with it.') : L('このままでは、この 2 つには多すぎます。帯に分けると減ります。ESP32 などでは問題ありません。', 'That is too much for these two: bands take less. An ESP32 or the like has no trouble with it.')))],
     project.screens.length > 0 && [h('h3', {}, L('書き方', 'Form')),
       h('div', { class: 'ways making' },
         way('plain', !classes, L('画面ごとの関数', 'A function for each screen'), () => set({ form: 'plain' }), [

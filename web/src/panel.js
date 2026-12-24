@@ -9,7 +9,7 @@ const ui = { choosing: false, kind: 'all', query: '' };
 export const resetPanel = () => { Object.assign(ui, { choosing: false, kind: 'all', query: '' }); };
 
 const entryOf = (id) => PANELS.find((x) => x.id === id);
-const boardOf = (p) => BOARDS.find((b) => b.panel.id === p.id && b.panel.bus.dc === p.bus?.dc && b.panel.bus.cs === p.bus?.cs);
+export const boardOf = (p) => BOARDS.find((b) => b.panel.id === p.id && b.panel.bus.dc === p.bus?.dc && b.panel.bus.cs === p.bus?.cs);
 const inches = (e) => (e.inch ? L('{0} インチ', '{0} inch', e.inch) : '');
 const kindOf = (e) => (e.mono ? L('モノクロ', 'Monochrome') : L('カラー', 'Colour'));
 const variantOf = (e) => (e.id.split('_')[2] ? ` ${e.id.split('_')[2]}` : '');

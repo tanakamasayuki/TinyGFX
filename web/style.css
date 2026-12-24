@@ -77,7 +77,7 @@ dialog.ask { border: 1px solid var(--line); border-radius: 10px; background: var
 .hero { border-left: 4px solid var(--accent); } .hero h2 { font-size: 20px; }
 .steps { list-style: none; margin: 8px 0 0; padding: 0; } .steps li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .steps .grow { min-width: 0; overflow-wrap: anywhere; }
 .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; } .state { color: var(--accent); font-size: 13px; }
-.samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; } .sample-card { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; } .sample-card .bench { min-height: 150px; } .sample-card button { margin-top: 6px; }
+.samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; } .sample-card { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; } .sample-card .bench { min-height: 150px; } .sample-card button { margin-top: 6px; }
 .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; } .ways > div { border: 1px solid var(--line); border-radius: 8px; padding: 12px; } ul.has { margin: 0 0 10px; padding-left: 1.4em; }
 
 .bench { display: grid; place-items: center; background: var(--stage); border-radius: 7px; padding: 10px; }

@@ -200,7 +200,7 @@ function codeView() {
   const warns = warnings();
   return h('div', { class: 'page' }, help,
     warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w)))),
-    makingCard(app),
+    makingCard(app, sketch),
     codeCard(sketchFile(), sketch, folded(sketch), exportSketch, h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.'))));
 }
 

@@ -580,10 +580,12 @@ try {
       assert.equal(await page.locator('[data-k=way-class]').getAttribute('aria-pressed'), 'true');
       assert.equal(await page.locator('.ways.making pre').count(), 2, 'the calls of the functions are shown for a class');
       await shot('class');
+      assert.match(await page.locator('[data-k=ram]').innerText(), /CH32V003.*\d+ B.*Uno.*\d+ B/);
       await page.locator('[data-k=undo]').click();  // back to what is not a change
       await settle();
       assert.equal((await sketch()).text, plain);
     }
+    if (n === 'MinimalDisplay') { await tab('コード'); assert.equal(await page.locator('[data-k=ram]').count(), 0, 'an M5Stack is neither of the two'); }
     if (n !== 'MinimalDisplay') { await tab('画面'); await settle(); await shot(n); }
   }
   await tab('コード');

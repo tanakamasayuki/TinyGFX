@@ -1,4 +1,6 @@
-"""The sketches TinyGFXBuilder writes build on real boards, whatever the settings, and what they weigh."""
+"""The sketches TinyGFXBuilder writes build on real boards, whatever the settings, and take the RAM the page says."""
+
+import json
 
 import pytest
 
@@ -21,6 +23,9 @@ pytestmark = [
 def test_generated_sketch_builds(fqbn, name, tmp_path):
     sketch = tmp_path / name
     sketch.mkdir()
-    (sketch / f"{name}.ino").write_text(bt.node("variant", name))
+    made = json.loads(bt.node("all", name))  # the lines it holds as comments are built too
+    (sketch / f"{name}.ino").write_text(made["sketch"])
     r = tb.compile_sketch(sketch, fqbn)
-    print(f"  {fqbn:<32} {name:<8} flash={r['flash']:>7} ram={r['ram']}")
+    told = made["ram"].get({V003: "ch32v003", UNO: "uno"}.get(fqbn))
+    print(f"  {fqbn:<32} {name:<8} flash={r['flash']:>7} ram={r['ram']} told={told}")
+    assert told is None or abs(told - r["ram"]) <= 30, f"the page tells {told} B of RAM: see web/src/ram.js"

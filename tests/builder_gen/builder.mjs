@@ -3,6 +3,7 @@
 //   node builder.mjs samples [--check] [name]  sample projects, and the sketches the tests run
 //   node builder.mjs preview <project> <jobs.json>    its screens as images: [[screen, values, out.ppm], ...]
 //   node builder.mjs variant <name>         a sketch, as the page gives it
+//   node builder.mjs all <name>             the same with every screen in use, and the RAM the page tells: { sketch, ram }
 //   node builder.mjs sketch <project>       a project's sketch, to stdout
 //   node builder.mjs unit                   the rules that need no compiler
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
 const [model, { compile }, { cString, makeSketch }, raster, { packPixels }, { check }, ai, { encodePictures }, files] = await Promise.all(
   ['model.js', 'compile.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js', 'files.js'].map((f) => import(new URL(f, SRC))));
+const [{ inUse, ramOf }, { PANELS: KNOWN }] = await Promise.all(['ram.js', 'panels.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, encode: (job) => encodePictures(imageTool, job) };
 const RULES = readFileSync(new URL('web/AI_SCREENS.md', ROOT), 'utf8');
 
@@ -622,6 +624,11 @@ else if (cmd === 'sketch') {  // with other settings: '{"code":{"trim":true},"pa
   process.stdout.write(await sketchOf(model.normalize(p)));
 }
 else if (cmd === 'variant') process.stdout.write(await variant(args[0]));
+else if (cmd === 'all') {
+  const p = model.normalize(await VARIANTS[args[0]]());
+  const sketch = await variant(args[0]);
+  console.log(JSON.stringify({ sketch: inUse(sketch), ram: ramOf(p, model.surfaceOf(p), KNOWN.find((x) => x.id === p.panel.id), sketch) }));
+}
 else if (cmd === 'preview') {
   const project = read(args[0]);
   for (const [screen, values, out] of JSON.parse(readFileSync(args[1], 'utf8'))) {
@@ -629,4 +636,4 @@ else if (cmd === 'preview') {
     writeFileSync(out, Buffer.concat([Buffer.from(`P6\n${s.width} ${s.height}\n255\n`), Buffer.from(s.toBytes(3))]));
   }
 } else if (cmd === 'unit') await unit();
-else { console.error('samples [--check] | sketch | preview | variant | unit'); process.exitCode = 2; }
+else { console.error('samples [--check] | sketch | preview | variant | all | unit'); process.exitCode = 2; }

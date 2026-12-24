@@ -94,6 +94,9 @@ Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes th
 | OLED: **bands** | `panel.render(lcd, drawMain);` | About 2 KB of RAM, such as a CH32V003. From 128 B |
 
 - With bands, `drawMain` is called once for each band. Only draw in it: no sensors, no `delay()`
+- "**RAM, roughly**" below it is what a CH32V003 and an Arduino Uno need with all the screens in use, to within about 20 B.
+  Of the 2,048 B both have, 512 B are left for the stack that functions use, so keep within 1,536 B.
+  To see the flash it takes, build it in the IDE
 - "OLED" here is an SSD1306 or SH1106. One byte of it is 8 dots, one above the other, so its bands come in steps of 8 rows
 - `#define TINYGFX_MONO_BUFFER_PAGES`, at the top for an OLED, leaves out code that is not needed.
   When you change the size of the buffer, change it together with the number given to `panel(...)`. If they differ, nothing appears
