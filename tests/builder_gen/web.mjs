@@ -214,12 +214,24 @@ try {
     let last = performance.now();
     window.watch = setInterval(() => { const n = performance.now(); window.stuck = Math.max(window.stuck, n - last); last = n; }, 10);
   });
+  await page.evaluate(() => {
+    window.told = new Set();
+    new MutationObserver(() => {
+      const box = document.getElementById('busy');
+      if (!box.hidden) window.told.add(box.textContent);
+      if (document.querySelector('[data-k=reading] .spin')) window.told.add('card');
+      if (document.querySelector('.strip.busy canvas + .spin')) window.told.add('strip');
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   await photos.setFiles(files);
   await page.locator('[data-k=m2-stats]').filter({ hasText: '320×240・' }).waitFor({ timeout: 60000 });
   const stuck = await page.evaluate(() => { clearInterval(window.watch); return Math.round(window.stuck); });
   console.log(`two 12-megapixel photos: the page stood still for ${stuck} ms at most`);
   assert(stuck < 1500 * Number(process.env.SLOW ?? 1), `the page stood still for ${stuck} ms`);
   assert((await page.locator('#status').textContent()).includes('bad.png'));
+  const told = await page.evaluate(() => [...window.told]);
+  for (const x of ['画像を読み込んでいます… 1 / 3', '画像を読み込んでいます… 3 / 3', '画像を変換しています…', 'card', 'strip']) assert(told.includes(x), `${x} was not shown: ${told}`);
+  assert(await page.locator('#busy').isHidden() && !await page.locator('.spin:visible').count(), 'still busy');
   await shot('images');
   // Another name needs no conversion; half the size is half the size.
   await page.locator('[data-k=m2-id]').fill('photo');
@@ -395,16 +407,11 @@ try {
   await page.locator('[data-k=ai-copy]').click();
   await page.getByText('コピーしました').waitFor();
   const sent = await page.evaluate(() => navigator.clipboard.readText());
-  for (const x of ['320x240', 'Change only the screen "Main"', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md']) assert(sent.includes(x), x);
-  assert(!sent.includes('Before you reply, check') && sent.length < 5000, `${sent.length} characters`);
-  await page.locator('[data-k=ai-full]').check();
-  await settle();
-  await page.locator('[data-k=ai-copy]').click();
-  await page.waitForFunction((n) => navigator.clipboard.readText().then((t) => t.length > n * 2 && t.includes('### Before you reply, check')), sent.length);
-  await page.locator('[data-k=ai-full]').uncheck();
+  for (const x of ['320x240', 'Change only the screen "Main"', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', '### Before you reply, check']) assert(sent.includes(x), x);
   await page.locator('[data-k=ai-reply]').fill('できません');
   await page.getByText('JSON）が見つかりません').waitFor();
   assert.equal(await page.locator('[data-k=ai-take]').count(), 0);
+  assert.equal(await page.locator('[data-k=ai-first]').getAttribute('aria-pressed'), 'true', 'a reply without screens does not show that the rules are known');
   await page.locator('[data-k=ai-reply]').fill('どうぞ\n```json\n' + JSON.stringify({
     fonts: [{ id: 'big', typeface: 'Orbitron', size: 40, weight: 400 }],
     screens: [{ id: 'Main', background: '#000080', items: [
@@ -415,6 +422,11 @@ try {
   const outcome = await page.locator('[data-k=ai-result]').textContent();
   for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', 'はみ出しています', 'なくなる名前: Main::', '変わる画面: Setup']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
   assert.equal(await page.locator('.try canvas').count(), 3);
+  // The chat has the rules now: the next request leaves them out.
+  await page.locator('[data-k=ai-reply]').blur();
+  await page.locator('[data-k=ai-follow][aria-pressed=true]').waitFor();
+  await page.locator('[data-k=ai-copy]').click();
+  await page.waitForFunction((n) => navigator.clipboard.readText().then((t) => t.length < n / 3 && t.includes('given earlier in this conversation') && t.includes('温度を大きく')), sent.length);
   await shot('ai');
   assert.equal((await header()).text, before, 'changed before it was taken in');
   await page.locator('[data-k=ai-take]').click();

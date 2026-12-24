@@ -297,8 +297,8 @@ async function unit() {
   const asked = ai.aiPrompt(p, await compile(p, deps), '', faces, RULES);
   assert(asked.includes('- Main / temp: the sample is ') && asked.includes('latin: Roboto, Roboto Mono (fixed width)'), 'problems and typefaces are passed on');
   assert(asked.includes('`sample` is the **longest**'), 'the rules are not in the text');
-  const link = ai.aiPrompt(p, await compile(p, deps), '', faces, null);
-  assert(link.includes(ai.RULES_URL) && !link.includes('**longest**') && link.length < asked.length / 2);
+  const on = ai.aiPrompt(p, await compile(p, deps), '', faces, null);
+  assert(on.includes('given earlier in this conversation') && on.includes('- Main / temp: the sample is ') && !on.includes('**longest**') && !on.includes('Roboto Mono'), 'going on in a chat repeats what it has');
   // A request about one screen carries that screen only; one for a new screen, all of them.
   const pair = { ...p, screens: [p.screens[0], { id: 'Setup', background: 0, items: [] }] };
   const pairCtx = await compile(pair, deps);

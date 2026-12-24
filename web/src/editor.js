@@ -3,10 +3,10 @@
 import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken, surfaceOf } from './model.js';
 import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
-import { ALL, NEW, RULES_URL, aiPrompt, readReply } from './ai.js';
+import { ALL, NEW, aiPrompt, readReply } from './ai.js';
 import { L, button, checkField, colorField, guide, h, numField, paint, selectField, textField } from './ui.js';
 
-const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', full: false, target: ALL, reply: '', trial: null, trying: null };
+const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', sent: false, follow: false, target: ALL, reply: '', trial: null, trying: null };
 
 /** How the editor behaves: the browser's, not the project's. */
 const PREFS = 'tinygfx-builder.editor';
@@ -69,6 +69,9 @@ function checkerboard(s) {
   for (let y = 0; y < s.height; y += 8) for (let x = 0; x < s.width; x += 8) s.fillRect(x, y, 8, 8, (x + y) & 8 ? 0x2104 : 0x3186);
 }
 
+/** With another project, begin another chat. */
+export const resetChat = () => { ui.sent = false; ui.follow = false; };
+
 let rules = null;  // AI_SCREENS.md, once it is here
 let fetching = false;
 function loadRules(app) {
@@ -91,7 +94,8 @@ export function aiView(app, catalogue) {
   loadRules(app);
   const { width: W, height: H, mono } = surfaceOf(project);
   const target = ui.target === NEW || project.screens.some((s) => s.id === ui.target) ? ui.target : ALL;
-  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? [], ui.full ? rules ?? '' : null, target);
+  const { follow } = ui;  // the chat has the rules already
+  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? [], follow ? null : rules ?? '', target);
   const shown = h('pre', {});
   const size = h('span', { class: 'dim', 'data-k': 'ai-size' });
   const update = () => { const text = prompt(); shown.textContent = text; size.textContent = L('約 {0} 文字', 'about {0} characters', (Math.round(text.length / 100) * 100).toLocaleString()); };
@@ -115,6 +119,7 @@ export function aiView(app, catalogue) {
     if (ui.trying !== key) return;  // something else was pasted meanwhile
     ui.trying = null;
     ui.trial = trial;
+    if (trial.reply && ui.sent && !ui.follow) { ui.follow = true; app.render(); }  // it knows the rules, as it shows
     if (result.isConnected) show(); else app.render();
   };
 
@@ -163,15 +168,17 @@ export function aiView(app, catalogue) {
       h('p', { class: 'dim', style: 'margin:8px 0 4px' }, L('例を押すと入ります。直して使えます。', 'Press an example to put it in, and change it as you like.')),
       h('div', { class: 'row' }, WISHES().map(([w, about]) => button(w, () => { if (about) ui.target = about; ui.wish = ui.wish.trim() ? `${ui.wish.trim()}\n${w}` : w; app.render(); }, { class: 'chip wrap' })))),
     h('section', { class: 'card' }, h('h2', {}, L('2. コピーして、チャットに貼る', '2. Copy it into the chat')),
+      h('div', { class: 'row targets' }, [[false, L('新しいチャットに貼る（ルールを入れる）', 'Into a new chat (with the rules)')], [true, L('同じチャットの続きに貼る（ルールは省く）', 'On in the same chat (without the rules)')]].map(([on, text]) =>
+        button(text, () => { ui.follow = on; app.render(); }, { 'data-k': on ? 'ai-follow' : 'ai-first', 'aria-pressed': String(on === follow) }))),
+      h('p', { class: 'dim' }, L('ルールを渡すのは、チャットごとに最初の 1 回だけです。返事を貼ると、次からは「続き」に切り替わります。', 'A chat needs the rules only once, at the beginning. When you have pasted a reply, this changes to "On in the same chat" by itself.')),
       h('p', {}, L('頼みたいことに、AI に要る次のものを足してコピーします。', 'Your request is copied together with what the AI needs:')),
-      h('ul', { class: 'has' }, h('li', {}, ui.full ? L('書き方のルール全文と、完成した例', 'the rules in full, with a finished example') : L('書き方のルールの URL（AI が開いて読みます）', 'the address of the rules (the AI opens and reads them)')),
+      h('ul', { class: 'has' }, h('li', {}, follow ? L('書き方のルールと書体の一覧は、最初に渡したので省きます', 'the rules and the list of typefaces are left out: the chat has them from the first time') : L('書き方のルール全文と、完成した例', 'the rules in full, with a finished example')),
         h('li', {}, L('パネルの大きさと色（{0}×{1}、{2}）', 'the size and colours of the panel ({0}×{1}, {2})', W, H, mono ? L('モノクロ', 'Monochrome') : L('カラー', 'Colour'))),
-        h('li', {}, L('フォント {0} 個の寸法と、足せる書体の一覧', 'the measures of the fonts ({0}), and the typefaces that can be added', project.fonts.length)),
+        h('li', {}, follow ? L('フォント {0} 個の寸法', 'the measures of the fonts ({0})', project.fonts.length) : L('フォント {0} 個の寸法と、足せる書体の一覧', 'the measures of the fonts ({0}), and the typefaces that can be added', project.fonts.length)),
         h('li', {}, L('画像 {0} 個の名前と大きさ', 'the names and sizes of the pictures ({0})', project.images.length)),
         project.screens.length > 0 && h('li', {}, L('今の画面（{0}）と、見つかっている問題', 'the screens as they are ({0}), and the problems found in them', target === ALL || target === NEW ? project.screens.map((s) => s.id).join(', ') : target))),
-      h('div', { class: 'row' }, button(L('コピー', 'Copy'), () => app.copy(prompt(), `${project.name}_ai.txt`), { class: 'primary big', 'data-k': 'ai-copy', disabled: ui.full && rules === null }), size),
-      h('p', { style: 'margin:10px 0 0' }, checkField(L('ルールを全文で入れる（AI が「URL を開けない」と答えたとき）', 'Put the rules in as text (if the AI says it cannot open the address)'), 'ai-full', ui.full, (v) => { ui.full = v; app.render(); })),
-      h('p', { class: 'dim', style: 'margin:4px 0 0' }, L('ルールの文書: ', 'The rules: '), h('a', { href: 'AI_SCREENS.md', target: '_blank' }, RULES_URL)),
+      h('div', { class: 'row' }, button(L('コピー', 'Copy'), () => { if (!follow) ui.sent = true; app.copy(prompt(), `${project.name}_ai.txt`); }, { class: 'primary big', 'data-k': 'ai-copy', disabled: !follow && rules === null }), size),
+      h('p', { class: 'dim', style: 'margin:10px 0 0' }, L('ルールの文書: ', 'The rules: '), h('a', { href: 'AI_SCREENS.md', target: '_blank' }, 'AI_SCREENS.md')),
       h('details', {}, h('summary', {}, L('コピーされる内容', 'What is copied')), shown)),
     h('section', { class: 'card' }, h('h2', {}, L('3. AI の返事を貼り付ける', '3. Paste the reply')),
       area('reply', L('AI の返事', 'The reply'), 5, L('前後に文章が付いたままでかまいません', 'Words around the data do no harm'), () => { clearTimeout(wait); wait = setTimeout(attemptReply, 250); }), result));

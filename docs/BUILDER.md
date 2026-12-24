@@ -127,9 +127,9 @@ The **Ask an AI** tab lets ChatGPT, Claude or another chat lay out the screens.
 2. Press "Copy" and paste it into the chat
 3. Copy the whole reply and paste it into this tool. The screen now and the screen after are shown side by side. If you like it, press "Take it in"
 
-- What you copy holds the address of the rules, the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
-- The rules are in [AI_SCREENS.md](https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md), which the AI opens and reads.
-  Go on in the same chat and it reads them only once. If it says it cannot open the page, turn on "Put the rules in as text" and copy again
+- What you copy holds the rules, the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
+- The rules are in [AI_SCREENS.md](https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md), and go in full into the first request only.
+  Once you have pasted a reply, the tool changes to "On in the same chat" and leaves out the rules and the list of typefaces. When you start another chat, choose "Into a new chat"
 - It can add screens or change the ones you have. If there is no font yet, the AI picks one from Google Fonts
 - Before you take it in, you are told how large the added fonts are, what runs off the screen and which names go away. Undo works afterwards as well
 - This tool sends nothing to an AI. The AI gets only what you paste into the chat

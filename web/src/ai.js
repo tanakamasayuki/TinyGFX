@@ -9,18 +9,16 @@ const problem = (w) => `- ${w.screen} / ${w.name}: ${{
   noFont: 'has no font', noImage: 'has no image', offScreen: 'reaches off the screen',
   overflow: `the sample is ${w.need} px wide, its box only ${w.have} px` }[w.code]}`;
 
-/** web/AI_SCREENS.md, once it is published. */
-export const RULES_URL = 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md';
-
 /** What a request is about: every screen, or a new one; otherwise the id of one. No id looks like these. */
 export const ALL = '*';
 export const NEW = '+';
 
 /**
  * What to paste into the chat. `wish` is the user's own words, `catalogue` the
- * typefaces fonts can be made from (googleFonts()). `rules` is null to
- * send the address of the rules, which an AI reads once in a conversation, or
- * the text of web/AI_SCREENS.md for one that cannot open pages.
+ * typefaces fonts can be made from (googleFonts()). `rules` is the text of
+ * web/AI_SCREENS.md, or null to go on in a chat that was given it before: then
+ * neither the rules nor the typefaces are repeated. Not its address: many a
+ * chat cannot open pages.
  */
 export function aiPrompt(project, ctx, wish, catalogue, rules, target = ALL) {
   const one = project.screens.find((s) => s.id === target);
@@ -46,15 +44,12 @@ ${task}
 ${wish.trim() || (target === NEW || !project.screens.length ? 'Make something that suits the display.' : 'Improve the layout.')}
 
 # Rules
-${rules === null ? `They are at ${RULES_URL}
-Open that page before you do anything else, unless you have read it earlier in this conversation. It says what the JSON has to be; do not guess. If you cannot open it, say so and stop: the text can be given to you instead.`
-    : `(These are ${RULES_URL}, in full. There is no need to open it.)
-
-${rules.trim().replace(/^# .*\n+/, '').replace(/^## /gm, '### ')}`}
+${rules === null ? `The rules for the JSON, and the typefaces that fonts can be added from, were given earlier in this conversation and still hold. What follows here is the present state, and replaces what was said of it before. If you do not have the rules, say so and stop; do not guess.`
+    : `${rules.trim().replace(/^# .*\n+/, '').replace(/^## /gm, '### ')}`}
 
 # Fonts (pixels at size 1)
 ${list(fonts)}
-${catalogue.length ? `
+${rules !== null && catalogue.length ? `
 Typefaces that fonts can be added from:
 ${scripts.map((s) => `${s}: ${catalogue.filter((f) => f.script === s).map((f) => f.family + (f.mono ? ' (fixed width)' : f.pixel ? ' (pixel style)' : '')).join(', ')}`).join('\n')}
 ` : ''}

@@ -26,12 +26,17 @@ async function shaded({ data, width, height }) {
   return between > seen / 5;
 }
 
+let reading = [];  // the names of the files being read
+
 /** Add picture files. One that cannot be read does not stop the others. */
 export async function addImages(app, files) {
   const added = [];
   const bad = [];
+  reading = files.map((f) => f.name);
+  app.tell('');
+  app.render();
   for (const [i, file] of files.entries()) {
-    app.tell(L('画像を読み込んでいます… {0} / {1}', 'Reading pictures… {0} / {1}', i + 1, files.length));
+    await app.busy(L('画像を読み込んでいます… {0} / {1}', 'Reading pictures… {0} / {1}', i + 1, files.length));
     try {
       const original = await readImage(file);
       const id = makeName(file.name.replace(/\.[^.]*$/, ''), 'image', [...app.project.images, ...added].map((m) => m.id));
@@ -40,6 +45,9 @@ export async function addImages(app, files) {
       added.push({ id, name: file.name, dither: await shaded(made) ? 'floyd-steinberg' : 'none', threshold: 128, invert: false, ...made });
     } catch (e) { console.warn(e); bad.push(file.name); }
   }
+  reading = [];
+  app.busy('');
+  app.render();
   app.tell(bad.length ? L('画像として読めませんでした: {0}', 'Not readable as pictures: {0}', bad.join(', ')) : '');
   if (added.length) app.edit((p) => { p.images.push(...added); });
 }
@@ -60,19 +68,28 @@ function imageCard(app, m, i) {
   const again = app.attempt(async () => {
     const file = await pickFile('image/*');
     if (!file) return;
-    const original = await readImage(file);
-    keepOriginal(m.id, original);
-    const w = Math.min(m.width, original.width);
-    change({ name: file.name, ...await resized(m.id, w, Math.max(1, Math.round(w * original.height / original.width))) });
+    await app.busy(L('画像を読み込んでいます… {0} / {1}', 'Reading pictures… {0} / {1}', 1, 1));
+    try {
+      const original = await readImage(file);
+      keepOriginal(m.id, original);
+      const w = Math.min(m.width, original.width);
+      change({ name: file.name, ...await resized(m.id, w, Math.max(1, Math.round(w * original.height / original.width))) });
+    } finally { app.busy(''); }
   });
-  const strip = h('div', { class: 'strip' });
+  const o = originalOf(m.id);
+  const strip = h('div', { class: app.converting ? 'strip busy' : 'strip' });
+  const shownAt = (w) => `width:${w * (w <= 64 ? 3 : 1)}px`;
   if (c) {
     const s = new Surface(c.width, c.height);
     if (!mono) s.fillRect(0, 0, c.width, c.height, 0x2104);  // so that clear parts can be told
     s.drawImage(c, 0, 0);
-    strip.append(paint(h('canvas', { style: `width:${c.width * (c.width <= 64 ? 3 : 1)}px` }), s));
+    strip.append(paint(h('canvas', { style: shownAt(c.width) }), s));
+  } else if (o) {  // as it was read, until it is converted
+    const canvas = h('canvas', { width: m.width, height: m.height, style: shownAt(m.width) });
+    canvas.getContext('2d').drawImage(o.image, 0, 0, m.width, m.height);
+    strip.append(canvas);
   }
-  const o = originalOf(m.id);
+  if (app.converting) strip.append(h('span', { class: 'spin' }));
   const sizes = o ? [[1, L('画面に合わせる', 'Fit the screen')], [0.5, L('半分', 'Half')], [0.25, L('1/4', 'Quarter')]].map(([part, text]) => [text, ...fitted(project, o.width, o.height, part)]).filter(([, w], i, all) => !i || w !== all[i - 1][1]) : [];
   return h('section', { class: 'card' },
     h('div', { class: 'row' }, h('h3', {}, `images::${m.id}`), h('span', { class: 'dim' }, m.name), h('span', { class: 'grow' }),
@@ -98,4 +115,6 @@ export const imagesView = (app) => h('div', { class: 'page' },
   h('section', { class: 'card' }, h('h2', {}, L('画像を追加', 'Add a picture')),
     h('p', { class: 'dim' }, L('PNG、JPEG、WebP、SVG など。透明な所は描かれません。いくつかまとめて選んでも、このページに落としてもかまいません。', 'PNG, JPEG, WebP, SVG and so on. Transparent parts are not drawn. Pick several at once, or drop them on this page.')),
     button(L('画像を選ぶ', 'Choose pictures'), app.attempt(async () => addImages(app, await pickFiles('image/*'))), { class: 'primary' })),
-  app.project.images.map((m, i) => imageCard(app, m, i)), app.next('screens'));
+  app.project.images.map((m, i) => imageCard(app, m, i)),
+  reading.map((name) => h('section', { class: 'card', 'data-k': 'reading' }, h('div', { class: 'row' }, h('span', { class: 'spin' }), h('strong', {}, name), h('span', { class: 'dim' }, L('読み込んでいます…', 'Reading…'))))),
+  app.next('screens'));

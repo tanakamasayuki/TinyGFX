@@ -9,7 +9,7 @@ import { panelView, resetPanel } from './panel.js';
 import { fontsView, resetFonts, typefaces } from './fonts.js';
 import { addImages, imagesView } from './images.js';
 import { buildFont, canBuild, tools } from './sources.js';
-import { aiView, editorView, showItem } from './editor.js';
+import { aiView, editorView, resetChat, showItem } from './editor.js';
 import { LANGUAGES } from './lang.js';
 import { L, ask, button, canOverwrite, checkField, docLink, download, forgetPlaces, guide, h, lang, pickProject, placeOf, saveFile, setLang } from './ui.js';
 
@@ -17,7 +17,7 @@ const { fontTool } = tools;
 const store = new Store(() => refresh());
 const app = { get project() { return store.project; }, ctx: { fonts: new Map(), empty: new Map(), images: new Map() },
   edit: (f, key) => store.edit(f, key), render: () => render(), say: (t) => say(t), attempt: (w) => attempt(w), copy: (...a) => copy(...a),
-  save: (...a) => write(...a), tryOut: (change) => tryOut(change), previewing: null, converting: false,
+  save: (...a) => write(...a), tryOut: (change) => tryOut(change), previewing: null, converting: false, busy: (text) => busy(text),
   tell: (text) => { message = text; renderStatus(); }, go: (t) => go(t), next: (t) => next(t), openSample: (name) => openSample(name), };
 const LAST_TAB = 'tinygfx-builder.tab';
 let tab = 'start';
@@ -28,6 +28,20 @@ function go(to) {
   document.getElementById('view').scrollTop = 0;
 }
 let message = '';
+let doing = '';
+/** What the page is busy with, in plain sight on every tab. */
+function renderBusy() {
+  const text = doing || (app.converting ? L('画像を変換しています…', 'Converting the pictures…') : '');
+  const box = document.getElementById('busy');
+  box.hidden = !text;
+  if (box.lastChild.textContent !== text) box.lastChild.textContent = text;
+}
+/** Say what is being done, or '' when it is over. Wait for it: then it is on the screen before the work begins. */
+function busy(text) {
+  doing = text;
+  renderBusy();
+  return new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 100); });  // no frames come while the page is hidden
+}
 const say = (text) => { message = text; render(); };
 /** Run something the user started; a failure is told, not swallowed. */
 const attempt = (work) => async (...a) => { try { return await work(...a); } catch (e) { console.error(e); say(L('失敗しました: {0}', 'Failed: {0}', e.message)); } };
@@ -110,6 +124,7 @@ async function compileNow(mine) {
     app.converting = !(images instanceof Map);
     app.ctx = { ...compileFonts(store.project, tools.fontTool), images: app.converting ? app.ctx.images : images };
     if (!app.converting) return;
+    renderBusy();
     render();
     const made = await images;
     if (mine === turn) Object.assign(app, { ctx: { ...app.ctx, images: made }, converting: false });
@@ -119,6 +134,7 @@ async function compileNow(mine) {
     app.converting = false;
     message = L('変換できませんでした: {0}', 'Could not convert: {0}', e.message);
   } finally {
+    renderBusy();
     render();
   }
 }
@@ -128,7 +144,7 @@ const ready = async () => { while (work) await work; };
 // ---- files -----------------------------------------------------------------
 
 /** Put another project in place of this one. */
-const open = (project) => { store.replace(project); forgetPlaces(); failed.clear(); building.clear(); showItem(0, -1); resetFonts(); resetPanel(); message = ''; };
+const open = (project) => { store.replace(project); forgetPlaces(); failed.clear(); building.clear(); showItem(0, -1); resetFonts(); resetPanel(); resetChat(); message = ''; };
 /** Before that: ask, if this one holds work that is in no file. False to stay with it. */
 async function mayLeave() {
   if (!store.dirty) return true;
@@ -230,7 +246,7 @@ function renderTop() {
     button('↶', () => store.undo(), { title: L('元に戻す', 'Undo'), disabled: !store.past.length, 'data-k': 'undo' }), button('↷', () => store.redo(), { title: L('やり直す', 'Redo'), disabled: !store.future.length, 'data-k': 'redo' }),
     button(L('新規', 'New'), startNew, { title: L('新しいプロジェクトを始める', 'Start a new project') }), button(L('開く…', 'Open…'), openFile, { title: L('保存したプロジェクト（{0}）を開く', 'Open a saved project ({0})', FILE_SUFFIX) }),
     button(L('保存', 'Save'), () => save(), { 'data-k': 'save', title: L('プロジェクトを保存（Ctrl+S。Shift も押すと別の場所に）', 'Save the project (Ctrl+S; with Shift, somewhere else)') }), button(`${p.name}.h`, () => exportHeader(), { class: 'primary', title: L('ヘッダを書き出す', 'Export the header') }),
-    h('select', { 'aria-label': 'Language', onchange: (e) => { setLang(e.target.value); say(''); } }, LANGUAGES.map(([v, t]) => h('option', { value: v, selected: v === lang }, t))));
+    h('select', { 'aria-label': 'Language', onchange: (e) => { setLang(e.target.value); renderBusy(); say(''); } }, LANGUAGES.map(([v, t]) => h('option', { value: v, selected: v === lang }, t))));
 }
 
 function renderStatus() {

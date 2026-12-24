@@ -93,3 +93,8 @@ button.panel { display: flex; flex-direction: column; gap: 1px; text-align: left
 details.plain ul { margin: 0; padding-left: 1.4em; }
 @media (max-width: 900px) { .now > .bench { width: 100%; } }
 .targets { margin-bottom: 10px; align-items: stretch; } .targets button { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+
+.spin { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } } @keyframes appear { from { opacity: 0; } }
+#busy { position: fixed; z-index: 5; top: 64px; left: 50%; translate: -50% 0; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 24px); padding: 9px 18px; border-radius: 99px; border: 1px solid var(--accent); background: var(--card); font-weight: 600; box-shadow: 0 4px 18px #0005; pointer-events: none; animation: appear .15s .15s backwards; }
+.strip.busy { position: relative; min-height: 64px; } .strip.busy canvas { opacity: .45; } .strip.busy .spin { position: absolute; left: 20px; top: 17px; width: 30px; height: 30px; border-width: 4px; }
