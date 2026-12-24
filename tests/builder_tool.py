@@ -36,8 +36,8 @@ def node(*args, script="builder.mjs"):
     return r.stdout
 
 
-def preview(sample, screen, values, out: Path):
+def preview(project: Path, screen, values, out: Path):
     """What the page shows for a screen, as an image."""
     from PIL import Image
-    node("preview", SAMPLES / f"{sample}.tinygfx.json", screen, json.dumps(values), out)
+    node("preview", project, screen, json.dumps(values), out)
     return Image.open(out).convert("RGB")

@@ -1,6 +1,6 @@
 // MonoDisplay, 128x64 - made with TinyGFXBuilder. It is yours now: change what you like.
-#include <TinyGFX.h>
 #define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
+#include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/FontCell.h>
@@ -13,6 +13,9 @@ TinyGFX lcd(panel);
 // The data of these is at the end of this file.
 extern const TinyGFXFontRef fontBody;
 
+// Places left free for your own drawing.
+const int16_t graphX = 0, graphY = 20, graphW = 128, graphH = 44;
+
 void drawMain(TinyGFX& g) {
   g.fillScreen(0x0000);
   g.drawFastHLine(0, 16, 128, 0xFFFF);
@@ -22,7 +25,7 @@ void drawMain(TinyGFX& g) {
   g.drawString("℃", 112, 0);
   g.setTextColor(0xFFFF, 0x0000);
   g.drawRightString("-12.5", 112, 0);  // temp
-  // graph: x 0, y 20, 128 x 44, left free for your own drawing
+  // graph: left free for your own drawing (graphX, graphY, graphW, graphH)
 }
 
 void setup() {

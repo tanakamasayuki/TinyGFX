@@ -8,6 +8,12 @@
   "height": 64,
   "mono": true
  },
+ "code": {
+  "print": false,
+  "trim": false,
+  "fill": "",
+  "example": "first"
+ },
  "fonts": [],
  "images": [
   {

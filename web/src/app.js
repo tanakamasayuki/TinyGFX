@@ -10,6 +10,7 @@ import { panelView, resetPanel } from './panel.js';
 import { fontsView, resetFonts, typefaces } from './fonts.js';
 import { addFiles, addImages, imagesView } from './images.js';
 import { buildFont, canBuild, tools } from './sources.js';
+import { makingCard } from './making.js';
 import { aiView, editorView, resetChat, showItem } from './editor.js';
 import { LANGUAGES } from './lang.js';
 import { L, ask, button, canOverwrite, checkField, docLink, download, forgetPlaces, guide, h, lang, pickProject, placeOf, saveFile, setLang } from './ui.js';
@@ -187,6 +188,7 @@ const folded = (text) => text.replace(/(= \{\n)((?: {2}(?:0x[0-9a-fA-F]+,? ?|\{ 
 
 function codeView() {
   const help = guide('code', L('使い方', 'How to'), L('そのまま動くスケッチが 1 つ出ます。', 'One sketch, which runs as it is.'), [
+    L('「作り方」で、描き方やスケッチに入れるものを選びます。そのままでも動きます。', 'Under "How it is made", choose how it draws and what goes in. It runs without changing anything.'),
     L('Arduino IDE で TinyGFX をインストールします。', 'Install TinyGFX in the Arduino IDE.'),
     L('{0} を保存して開き、書き込みます。まず映るかを確かめます。', 'Save {0}, open it and upload. First see that it shows.', sketchFile()),
     L('あとは自分のものとして書き換えます。変わる文字は、"…" を自分の変数に置き換えます。', 'From there it is yours to change. For text that changes, put your own variable in place of the "…".'),
@@ -197,6 +199,7 @@ function codeView() {
   const warns = warnings();
   return h('div', { class: 'page' }, help,
     warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w)))),
+    makingCard(app),
     codeCard(sketchFile(), sketch, folded(sketch), exportSketch, h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.'))));
 }
 

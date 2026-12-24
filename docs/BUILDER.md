@@ -51,6 +51,8 @@ TinyGFX lcd(panel);
 extern const TinyGFXFontRef fontBody;                              // (2) fonts; their data is at the end of the file
 extern const TinyGFXFontRef fontBig;
 
+const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;
+
 void drawMain(TinyGFX& g) {                                        // (3) one screen, one function
   g.fillScreen(0x0000);
   g.drawRoundRect(8, 36, 224, 96, 6, 0x4A69);
@@ -60,7 +62,7 @@ void drawMain(TinyGFX& g) {                                        // (3) one sc
   g.setFont(&fontBig);
   g.setTextColor(0xFFFF, 0x0000);
   g.drawRightString("-12.5", 200, 50);  // temp                       (4) text that changes
-  // graph: x 8, y 140, 224 x 92, left free for your own drawing      (5) yours to draw in
+  // graph: left free for your own drawing (graphX, graphY, ...)       (5) yours to draw in
 }
 
 void setup() {
@@ -77,12 +79,12 @@ void loop() {
 2. **The data of fonts and images**, long tables of numbers, is at the end. You need not look at it
 3. **One screen is one function**, and one item is one line, in the order they have on the page. What comes later is on top
 4. **A value** has its example text in it and its name behind it. Put your own variable there
-5. **A reserved place** draws nothing. Its position is left as a comment
+5. **A reserved place** draws nothing. Where it is comes as constants (`graphX`, `graphY`, `graphW`, `graphH`), ready to draw with
 6. `loop()` holds a commented example of how to change a value, for the way of drawing you chose
 
 ### Choosing how to draw
 
-"**Drawing**" under Panel changes the declarations and how `drawMain` is called. What is inside `drawMain` stays the same.
+Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes the declarations and how `drawMain` is called. What is inside `drawMain` stays the same.
 
 | Drawing | The call | Good for |
 | --- | --- | --- |
@@ -95,6 +97,30 @@ void loop() {
 - "OLED" here is an SSD1306 or SH1106. One byte of it is 8 dots, one above the other, so its bands come in steps of 8 rows
 - `#define TINYGFX_MONO_BUFFER_PAGES`, at the top for an OLED, leaves out code that is not needed.
   When you change the size of the buffer, change it together with the number given to `panel(...)`. If they differ, nothing appears
+
+### Choosing what goes into the sketch
+
+"How it is made" has these choices as well. The sketch runs with all of them left alone, and changes on the page as soon as you change one.
+
+| Setting | What changes | When to use it |
+| --- | --- | --- |
+| **Examples in loop()** | The commented examples: one, all of the first screen, or none | With many things that change, take "All" and remove the `//` from the lines you need |
+| **Make print() available** | `lcd` becomes a `TinyGFXPrint`, for `lcd.print(25)` and `printf()` | For something quick, such as debug output. About 0.5 KB; on a CH32V003, printing a number adds about 0.5 KB, or 0.8 KB with decimals |
+| **Leave out what is not used** | Looks through the screens and fonts, and takes out what they do not need by a `#define` at the top | When flash is short. Saves about 100 to 160 B |
+| **Fills** | Speed or size | See below |
+
+`print()` always aligns left, and leaves the end of a longer value behind. For numbers aligned right that change, write them as in [example 1](#example-1-change-a-temperature) and [example 2](#example-2-clear-what-a-shorter-value-leaves).
+
+"Fills" is there only when it has an effect.
+
+| Used with | The choice | What it does |
+| --- | --- | --- |
+| SSD1306 / SH1106 | Smaller program | Fills pixel by pixel. Slower, but about 200 B less on a CH32V003 and 570 B less on an Uno |
+| Colour, bands | Faster | Fills a band in larger steps, for about 200 B more. Only for AVR and the CH32V003; others do so anyway |
+| Colour, straight, hardware SPI | Faster | Sends 32 pixels at a time. For an ESP32 and the like. Takes 64 B of stack |
+
+**Look at the `#define` lines at the top when you add to the sketch.** With `TINYGFX_FONT_SCALE 0` in it, for example, `setTextSize(2)` does not make text larger. Delete the line of what you want to use.
+`TINYGFX_FONT_SPARSE 0` and `TINYGFX_FONT_RECORDS 0` have to go whenever you add or replace a font: with them, it may show the wrong characters.
 
 ### Changing a screen after you have changed the sketch
 
@@ -319,19 +345,18 @@ canvas.render(lcd, drawMain, 30, 70, 180, 100);
 
 ### Example 8: draw a graph in the place kept free
 
-**What to do:** put a "Reserved" item on the screen, and its place comes out as a comment. Make those numbers constants.
+**What to do:** put a "Reserved" item on the screen, and its place comes out as constants such as `graphX`, named after the item.
 
 ```cpp
-// graph: x 8, y 140, 224 x 92, left free for your own drawing
-const int16_t GX = 8, GY = 140, GW = 224, GH = 92;
+const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;   // already in the sketch
 
 void addBar(TinyGFX& g, int16_t percent) {      // 0 to 100
   static int16_t column = 0;
-  const int16_t h = percent * GH / 100;
-  g.fillRect(GX + column, GY, 4, GH - h, TFT_BLACK);        // above the bar: takes the old one away
-  g.fillRect(GX + column, GY + GH - h, 3, h, TFT_GREEN);    // the bar
+  const int16_t h = percent * graphH / 100;
+  g.fillRect(graphX + column, graphY, 4, graphH - h, TFT_BLACK);        // above the bar: takes the old one away
+  g.fillRect(graphX + column, graphY + graphH - h, 3, h, TFT_GREEN);    // the bar
   column += 4;
-  if (column >= GW) column = 0;                             // at the right edge, start again on the left
+  if (column >= graphW) column = 0;                                     // at the right edge, start again on the left
 }
 ```
 
@@ -343,14 +368,14 @@ Only one bar is touched at a time, so it is quick and does not flicker, even dra
 uint8_t samples[224];
 
 void drawGraph(TinyGFX& g) {
-  g.fillRect(GX, GY, GW, GH, TFT_BLACK);
-  for (int16_t i = 1; i < GW; ++i) {
-    g.drawLine(GX + i - 1, GY + GH - 1 - samples[i - 1] * (GH - 1) / 100,
-               GX + i,     GY + GH - 1 - samples[i] * (GH - 1) / 100, TFT_GREEN);
+  g.fillRect(graphX, graphY, graphW, graphH, TFT_BLACK);
+  for (int16_t i = 1; i < graphW; ++i) {
+    g.drawLine(graphX + i - 1, graphY + graphH - 1 - samples[i - 1] * (graphH - 1) / 100,
+               graphX + i,     graphY + graphH - 1 - samples[i] * (graphH - 1) / 100, TFT_GREEN);
   }
 }
 
-canvas.render(lcd, drawGraph, GX, GY, GW, GH);   // the place of the graph only
+canvas.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // the place of the graph only
 ```
 
 ### Example 9: show and hide a warning
@@ -530,11 +555,12 @@ Add a screen under **Screens** and place items on it. Drag to move them; the fie
 | --- | --- |
 | Rectangle, circle, line, text, image | One line that draws it |
 | **Value** | One line, with the example text in it and the name behind it. The width of its box serves to warn you of long text, and for the example in `loop()` |
-| **Reserved** | A comment that says where it is |
+| **Reserved** | One line of constants that say where it is, and a comment |
 
 - Items are drawn in the order of the list, and the last is on top. That holds for every kind
 - For a **value**, enter the longest one as the "Example", and every character it may show under "Characters it may show". You are warned when the example is wider than its box
-- "**Paint behind the text**" is off to begin with. Turn it on for a value you mean to write over, and choose the colour behind it ([example 1](#example-1-change-a-temperature))
+- "**Paint behind the text**" is off to begin with. Turn it on for a value you mean to write over, and choose the colour behind it ([example 1](#example-1-change-a-temperature)).
+  The colour fills the whole width of the box. When it differs from what is behind, the line that draws the value is given the width too
 - The `y` of a text or value can be its top, its middle or its bottom ("y is the"). That edge stays put when you change the font size later
 - "Hide" leaves an item out of the sketch without deleting it. The "Note" of a screen or an item becomes a comment
 
@@ -580,6 +606,7 @@ One project is for one panel. For another panel, copy the file, choose the panel
 | Nothing I draw on the OLED appears | It was not drawn through `panel.render(...)`, or, with a whole-screen buffer, `panel.display()` was not called ([example 10](#example-10-change-a-value-on-an-oled)) |
 | The OLED went blank when I changed its buffer | Make `TINYGFX_MONO_BUFFER_PAGES` at the top the same number as `panel(...)` is given |
 | Out of RAM on an Uno | Fewer rows to a band. The buffer is width × rows × 2 B |
+| Text does not get larger, has no colour behind it, or shows wrong characters | A `#define TINYGFX_FONT_… 0` is still at the top. Delete it ([Choosing what goes into the sketch](#choosing-what-goes-into-the-sketch)) |
 | A decimal comes out as `?` | `snprintf` on an Uno and the like does not know `%f` ([example 3](#example-3-turn-a-number-into-text)) |
 | I want to draw from another `.cpp` | Write `#include <TinyGFX.h>` and `extern TinyGFX lcd;` in it |
 | It stops working together with an SD card | Put the card's CS into "Other CS pins to hold high" ([example 12](#example-12-share-the-spi-bus-with-an-sd-card)) |

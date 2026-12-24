@@ -184,6 +184,10 @@ const VARIANTS = {
   pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bandRows: 8 } }; },
   bands: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 1, rotation: 1 } }; },
   color: async () => committed('ColorDisplay'),
+  // Every setting of "How it is made" at once: with print(), and without what is not used.
+  setcolor: async () => ({ ...committed('ColorDisplay'), code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...model.panelDefaults('ST7789_240x240'), bus: { type: 'spi', dc: 3, cs: 4, freq: 24e6 } } }),
+  setbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...p.panel, bandRows: 1 } }; },
+  setmono: async () => ({ ...committed('MonoDisplay'), code: { print: true, trim: true, fill: 'small', example: 'all' } }),
   mono: async () => committed('MonoDisplay'),
   minimal: async () => committed('MinimalDisplay'),
   base: async () => model.newProject(),
@@ -319,10 +323,47 @@ async function unit() {
   // The sketch: plain calls, in the order of the screen, and nothing that is only there to help.
   const plain = makeSketch(color, await compile(color, deps));
   assert(plain.includes('void drawMain(TinyGFX& g) {\n  g.fillScreen(0x0000);\n  g.fillRect(0, 0, 240, 28, 0x1945);'));
-  assert(plain.includes('g.drawRightString("-12.5", 200, 50);  // temp') && plain.includes('// graph: x 8, y 140, 224 x 92'));
+  assert(plain.includes('g.drawRightString("-12.5", 200, 50);  // temp') && plain.includes('const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;') && plain.includes('  // graph: left free for your own drawing (graphX, graphY, graphW, graphH)\n'));
   assert(/void setup\(\) \{\n  lcd.begin\(\);\n  drawMain\(lcd\);\n\}\n\nvoid loop\(\) \{\n  \/\/ When battery has changed, write it over the old one/.test(plain));
   assert(plain.includes('  // lcd.drawRightString("100%", 232, 6, 52);  // 52 wide'));
   assert(!/snprintf|millis|namespace|static inline|struct /.test(plain));
+
+  // How it is written: only what is asked for, only where it means something, and what is left out is not needed.
+  const written = async (p, code, panel = {}) => (await sketchOf(model.normalize({ ...p, code, panel: { ...p.panel, ...panel } })));
+  const defines = (t) => Object.fromEntries([...t.slice(0, t.indexOf('#include')).matchAll(/^#define TINYGFX_(\w+) (\d+)  \/\/ \S/gm)].map((m) => [m[1], +m[2]]));
+  const mono = model.normalize(sample('MonoDisplay'));
+  const every = model.normalize(sample('EveryDisplay'));
+  const spi = { bus: { type: 'spi', dc: 1, cs: 2, freq: 4e7 } };
+  for (const [p, code, panel, want] of [
+    [color, {}, {}, {}], [color, { fill: 'fast' }, {}, {}], [color, { fill: 'fast' }, spi, { FILL_CHUNK: 32 }], [color, { fill: 'small' }, spi, {}],
+    [color, { fill: 'fast' }, { bandRows: 1 }, { TILE_FAST_FILL: 1 }], [mono, { fill: 'fast' }, {}, { MONO_BUFFER_PAGES: 1 }],
+    [mono, { fill: 'small' }, { bandRows: 0 }, { MONO_BUFFER_PAGES: 0, MONO_FAST_FILL: 0 }], [color, { trim: true }, {}, { FONT_SCALE: 0 }],
+    [mono, { trim: true }, {}, { MONO_BUFFER_PAGES: 1, FONT_SCALE: 0, FONT_RECORDS: 0 }], [every, { trim: true }, {}, {}],
+    [{ ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } }, { fill: 'fast' }, {}, {}]]) assert.deepEqual(defines(await written(p, code, panel)), want);
+  // Digits alone, with nothing behind them: straight to the panel they are written over on a colour, in bands they are not.
+  const digits = structuredClone(color);
+  digits.screens[0].items = digits.screens[0].items.filter((i) => i.id === 'temp').map((i) => ({ ...i, bg: null }));
+  for (const x of digits.fonts) Object.assign(x, { chars: '', sets: [], ranges: '' });
+  digits.fonts = digits.fonts.filter((x) => x.id === 'big');
+  assert.deepEqual([(await written(digits, { trim: true })).includes('FONT_BG 0'), (await written(digits, { trim: true }, { bandRows: 1 })).includes('FONT_BG 0')], [false, true]);
+  assert.equal(defines(await written(digits, { trim: true })).FONT_UTF8, 0);
+  const printing = await written(several(color), { print: true, example: 'none' }, { bandRows: 1 });
+  assert(printing.includes('#include <TinyGFX/Print.h>') && printing.includes('TinyGFXPrint lcd(panel);') && !/\(TinyGFX& g\)/.test(printing) && /void loop\(\) \{\n\}/.test(printing));
+  const whole = await written(color, { example: 'all' });
+  for (const x of ['  // lcd.drawRightString("-12.5", 200, 50, 132);', '  // lcd.drawCenterString("45.6%", 134, 108, 132);', '  // lcd.fillRect(graphX, graphY, graphW, graphH, 0x0000);']) assert(whole.includes(x), x);
+  assert((await written(color, { example: 'all' }, { bandRows: 4 })).includes('  // canvas.render(lcd, drawMain, graphX, graphY, graphW, graphH);'));
+  // Places of the same name on two screens, and ones that would meet another name.
+  const spots = structuredClone(color);
+  spots.screens.push({ id: 'Two', background: 0, items: [area('graph', 1, 2, 3, 4), area('font', 5, 6, 7, 8)] });
+  const placed = await written(spots, {});
+  assert(placed.includes('const int16_t graph2X = 1,') && placed.includes('(graph2X, graph2Y, graph2W, graph2H)'));
+  // A value is given its width where its box would show, and only there.
+  const boxed = structuredClone(color);
+  Object.assign(boxed.screens[0].items.find((i) => i.id === 'temp'), { bg: 0x1945 });
+  const box = await written(boxed, {});
+  assert(box.includes('g.drawRightString("-12.5", 200, 50, 132);') && box.includes('g.drawRightString("100%", 232, 6);'));
+  assert.deepEqual(model.normalize({ ...color, code: { print: 1, fill: 'x); evil(', example: 9 } }).code, { print: false, trim: false, fill: '', example: 'first' });
+
   const layered = structuredClone(color);
   layered.screens[0].items = [{ ...color.screens[0].items.find((i) => i.id === 'temp'), bg: null }, color.screens[0].items[0]];
   const inOrder = makeSketch(model.normalize(layered), await compile(layered, deps));
@@ -442,7 +483,7 @@ async function unit() {
   assert.deepEqual(model.normalize(JSON.parse(JSON.stringify(e))), e);
   const eh = await sketchOf(e);
   const f16 = (await compile(e, deps)).fonts.get('body').lineHeight;
-  for (const x of ['// over ?? /\n// Goes over what is on the display.\n', `g.drawRightString("100%", 232, ${100 - f16});  // battery: evil \\ #error\n`]) assert(eh.includes(x), `${x} is not in\n${eh}`);
+  for (const x of ['// over ?? /\n// Goes over what is on the display.\n', `g.drawRightString("100%", 232, ${100 - f16}, 52);  // battery: evil \\ #error\n`]) assert(eh.includes(x), `${x} is not in\n${eh}`);
   for (const x of ['// temp', 'g.fillScreen', '??/']) assert(!eh.includes(x), x);
   assert(!/\\\n/.test(eh), 'a comment runs into the next line');
 
@@ -481,7 +522,11 @@ async function unit() {
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'samples') await samples(args.includes('--check'), args.find((x) => !x.startsWith('--')));
-else if (cmd === 'sketch') process.stdout.write(await sketchOf(read(args[0])));
+else if (cmd === 'sketch') {  // with other settings: '{"code":{"trim":true},"panel":{"bandRows":1}}'
+  const p = read(args[0]);
+  for (const [k, v] of Object.entries(JSON.parse(args[1] ?? '{}'))) p[k] = { ...p[k], ...v };
+  process.stdout.write(await sketchOf(model.normalize(p)));
+}
 else if (cmd === 'variant') process.stdout.write(await variant(args[0]));
 else if (cmd === 'preview') {
   const s = await preview(read(args[0]), args[1], JSON.parse(args[2]));

@@ -17,6 +17,12 @@
   "deselect": [],
   "bandRows": 8
  },
+ "code": {
+  "print": false,
+  "trim": false,
+  "fill": "",
+  "example": "first"
+ },
  "fonts": [
   {
    "id": "body",

@@ -3,7 +3,7 @@
 // for the user to change. It is not read back, so it needs no names to hold on to.
 import { PANELS } from './panels.js';
 import { codesOf, makeName, shownOnly, surfaceOf } from './model.js';
-import { anchorOf, textTop } from './raster.js';
+import { Surface, anchorOf, drawItem, textTop } from './raster.js';
 import { symbolOf } from './compile.js';
 import { fileSource } from './files.js';
 
@@ -61,10 +61,32 @@ function shape(it) {
     : `g.${kind}Rect(${it.x}, ${it.y}, ${it.w}, ${it.h}, ${c});`;
 }
 
+/**
+ * The values whose box shows, as the screen behind it is of another colour. Only
+ * these are drawn with a width: it costs up to 256 bytes. What is behind a screen
+ * without a background is not known, so the same is drawn over two colours.
+ */
+function boxesIn(screen, { width, height, mono }, ctx) {
+  const shown = new Set();
+  if (!screen.items.some((it) => it.type === 'value' && it.bg != null)) return shown;
+  const under = [0, 0xffff].map((c) => { const s = new Surface(width, height, mono); s.fillRect(0, 0, width, height, screen.background ?? c); return s; });
+  for (const it of screen.items) {
+    const f = it.type === 'value' && it.bg != null && ctx.fonts.get(it.font);
+    if (f) {
+      const box = new Surface(width, height, mono);
+      box.fillRect(it.x, textTop(f, it), it.w, f.lineHeight * it.size, 0xffff);
+      const color = mono ? (it.bg ? 0xffff : 0) : it.bg;
+      if (box.px.some((on, i) => on && under.some((s) => s.px[i] !== color))) shown.add(it);
+    }
+    for (const s of under) drawItem(s, it, ctx);
+  }
+  return shown;
+}
+
 /** One function that draws a screen. */
-function screenFunction(screen, name, ctx, names, sized) {
+function screenFunction(screen, name, ctx, names, sized, gfx, boxes) {
   const over = screen.background === null;
-  let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${over ? '// Goes over what is on the display.\n' : ''}void ${name}(TinyGFX& g) {\n`;
+  let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${over ? '// Goes over what is on the display.\n' : ''}void ${name}(${gfx}& g) {\n`;
   if (!over) s += `  g.fillScreen(${hex4(screen.background)});\n`;
   const set = {};
   const once = (call, args) => { if (set[call] !== args) s += `  g.${call}(${set[call] = args});\n`; };
@@ -72,7 +94,8 @@ function screenFunction(screen, name, ctx, names, sized) {
     const about = inComment([it.id, it.note].filter(Boolean).join(': '));
     const line = (code) => { s += `  ${code}${about ? `  // ${about}` : ''}\n`; };
     if (it.type === 'area') {
-      s += `  // ${about}: x ${it.x}, y ${it.y}, ${it.w} x ${it.h}, left free for your own drawing\n`;
+      const at = names.get(it);
+      s += `  // ${about}: left free for your own drawing (${at}X, ${at}Y, ${at}W, ${at}H)\n`;
     } else if (it.type === 'image') {
       if (names.has(`image ${it.image}`)) line(`g.drawImage(&${names.get(`image ${it.image}`)}, ${it.x}, ${it.y});`);
     } else if (it.type === 'text' || it.type === 'value') {
@@ -82,14 +105,14 @@ function screenFunction(screen, name, ctx, names, sized) {
       once('setFont', `&${names.get(`font ${it.font}`)}`);
       if (sized) once('setTextSize', `${it.size}`);
       once('setTextColor', hex4(it.color) + (it.bg == null ? '' : `, ${hex4(it.bg)}`));
-      line(`g.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(text)}, ${anchorOf(it)}, ${textTop(f, it)});`);
+      line(`g.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(text)}, ${anchorOf(it)}, ${textTop(f, it)}${boxes.has(it) ? `, ${it.w}` : ''});`);
     } else line(shape(it));
   }
   return `${s}}\n`;
 }
 
 /** The bus and the panel, as globals. */
-function panelGlobals(p, e, width) {
+function panelGlobals(p, e, width, gfx) {
   const cls = `TinyGFXPanel${e.id}`;
   const rows = p.bandRows;
   const pages = rows >> 3;  // of a monochrome panel
@@ -98,7 +121,7 @@ function panelGlobals(p, e, width) {
     + busLine(p.bus)
     + (e.mono ? `${cls} panel(bus, buffer${rows ? `, /*bufferPages*/ ${pages}` : ''});\n`
       : `${cls} panel(bus, /*rst*/ ${p.rst});\n${rows ? `TinyGFXTileCanvas canvas(panel, buffer, ${width} * ${rows});\n` : ''}`)
-    + 'TinyGFX lcd(panel);\n';
+    + `${gfx} lcd(panel);\n`;
 }
 
 /** What setup() does before anything is drawn. */
@@ -118,6 +141,34 @@ function panelStart(p, e) {
   // And these are commands: before begin() they would be lost or overwritten.
   if (p.invert !== undefined) s += `  panel.invertDisplay(${p.invert});\n`;
   if (p.contrast !== undefined) s += `  panel.setContrast(${p.contrast});\n`;
+  return s;
+}
+
+/** Which of the settings below mean something for this project: 'mono', 'bands' or 'spi', or none. */
+export const fillsOf = (p, mono) => (p.id === 'custom' ? '' : mono ? 'mono' : p.bandRows ? 'bands' : p.bus.type === 'spi' ? 'spi' : '');
+
+/** What TinyGFX is to be built with. Of what can be left out, only what this sketch is sure not to use. */
+function settings({ panel: p, code, screens }, mono, ctx) {
+  let s = '';
+  const say = (name, value, why) => { s += `#define TINYGFX_${name} ${value}  // ${why}\n`; };
+  const known = p.id !== 'custom';
+  if (known && mono) say('MONO_BUFFER_PAGES', p.bandRows >> 3, `${p.bandRows ? 'the same as the panel below is given' : '0: the whole screen, as below'}; for less code`);
+  const fills = fillsOf(p, mono);
+  if (fills === 'mono' && code.fill === 'small') say('MONO_FAST_FILL', 0, 'fills are slower, for less code');
+  if (fills === 'bands' && code.fill === 'fast') say('TILE_FAST_FILL', 1, 'fills are faster, for a little more code');
+  if (fills === 'spi' && code.fill === 'fast') say('FILL_CHUNK', 32, 'fills are sent 32 pixels at a time; 64 bytes of stack');
+  const fonts = [...ctx.fonts.values()];
+  if (!code.trim || !fonts.length) return s;
+  const items = screens.flatMap((x) => x.items.filter((it) => ctx.fonts.has(it.font)));
+  if (fonts.every((f) => f.needed.every((c) => c < 0x80))) say('FONT_UTF8', 0, 'not used here: characters other than ASCII');
+  if (screens.length) {
+    if (!items.some((it) => it.size > 1)) say('FONT_SCALE', 0, 'not used here: setTextSize()');
+    // Straight to the panel, a value that changes is written over the old one on a colour.
+    if (!items.some((it) => it.bg != null || (it.type === 'value' && !p.bandRows && !mono))) say('FONT_BG', 0, 'not used here: a colour behind the text');
+  }
+  // With these two, a font that does need it would show wrong letters.
+  if (!fonts.some((f) => f.sparse)) say('FONT_SPARSE', 0, 'no font here lists its characters; take this out when you add a font');
+  if (!fonts.some((f) => f.records)) say('FONT_RECORDS', 0, 'every font here is of one width; take this out when you add a font');
   return s;
 }
 
@@ -141,14 +192,23 @@ export function makeSketch(whole, ctx) {
   for (const id of ctx.fonts.keys()) name('font', id);
   for (const id of ctx.images.keys()) name('image', id);
   for (const f of project.files) name('file', f.id);
+  const areas = screens.flatMap((x) => x.items.filter((it) => it.type === 'area'));
+  for (const it of areas) {  // graphX, graphY, graphW, graphH
+    const parts = (made) => ['X', 'Y', 'W', 'H'].map((x) => made + x);
+    let made = it.id;
+    for (let i = 2; parts(made).some((x) => taken.includes(x)); ++i) made = `${it.id}${i}`;
+    taken.push(...parts(made));
+    names.set(it, made);
+  }
+  const gfx = project.code.print ? 'TinyGFXPrint' : 'TinyGFX';
 
-  let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n#include <TinyGFX.h>\n`;
-  if (e && mono) s += `#define TINYGFX_MONO_BUFFER_PAGES ${p.bandRows >> 3}  // ${p.bandRows ? 'the same as the panel below is given' : '0: the whole screen, as below'}; for less code\n`;
+  let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n${settings(project, mono, ctx)}#include <TinyGFX.h>\n`;
   if (e) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
   if (e && p.bandRows && !mono) s += '#include <TinyGFX/TileCanvas.h>\n';
   if (ctx.fonts.size) s += '#include <TinyGFX/FontCell.h>\n';
   if (ctx.images.size) s += '#include <TinyGFX/Image.h>\n';
-  s += e ? `\n${panelGlobals(p, e, width)}` : '\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   TinyGFX lcd(panel);\n';
+  if (project.code.print) s += '#include <TinyGFX/Print.h>\n';
+  s += e ? `\n${panelGlobals(p, e, width, gfx)}` : `\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   ${gfx} lcd(panel);\n`;
 
   let tables = '';
   let known = '';
@@ -167,8 +227,13 @@ export function makeSketch(whole, ctx) {
   }
   if (known) s += `\n// The data of these is at the end of this file.\n${known}`;
 
+  if (areas.length) {
+    s += '\n// Places left free for your own drawing.\n';
+    for (const it of areas) { const at = names.get(it); s += `const int16_t ${at}X = ${it.x}, ${at}Y = ${it.y}, ${at}W = ${it.w}, ${at}H = ${it.h};\n`; }
+  }
+
   const sized = screens.some((x) => x.items.some((it) => it.size > 1));
-  for (const x of screens) s += `\n${screenFunction(x, names.get(`draw ${x.id}`), ctx, names, sized)}`;
+  for (const x of screens) s += `\n${screenFunction(x, names.get(`draw ${x.id}`), ctx, names, sized, gfx, boxesIn(x, { width, height, mono }, ctx))}`;
 
   s += `\nvoid setup() {\n${e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}`;
   // In bands the drawing is a function that is called several times over.
@@ -180,7 +245,7 @@ export function makeSketch(whole, ctx) {
     const nameOf = (x) => names.get(`draw ${x.id}`);
     // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
     const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
-      : `${by}.render(lcd, ${x.background === null && x !== first ? `[](TinyGFX& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
+      : `${by}.render(lcd, ${x.background === null && x !== first ? `[](${gfx}& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
     if (first.background === null && !bands) s += '  lcd.fillScreen(0x0000);\n';
     s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
   } else {
@@ -190,22 +255,29 @@ export function makeSketch(whole, ctx) {
     const text = first ? String.fromCodePoint(...(typed.length ? typed : first[1].needed).filter((c) => !first[1].absent.includes(c)).slice(0, 8)) : '';
     const body = (g, pad) => (first ? `${pad}${g}.setFont(&${names.get(`font ${first[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
       : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
-    s += bands ? `  ${by}.render(lcd, [](TinyGFX& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
+    s += bands ? `  ${by}.render(lcd, [](${gfx}& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
   }
   // Last: what the panel holds at power-on is never seen.
   if (e && p.backlight) s += `  pinMode(${p.backlight.pin}, OUTPUT);  // backlight\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n`;
-  // How to show a change, by the first value there is.
-  const [first] = screens;
-  const value = e && first && first.background !== null && first.items.find((it) => it.type === 'value' && ctx.fonts.has(it.font));
-  const font = value && ctx.fonts.get(value.font);
   s += '}\n\nvoid loop() {\n';
-  if (value && (mono || bands)) {
-    s += `  // When ${value.id} has changed, draw that part again:\n  // ${by}.render(lcd, ${names.get(`draw ${first.id}`)}, ${value.x}, ${textTop(font, value)}, ${value.w}, ${font.lineHeight * value.size});\n`;
-  } else if (value) {
+  // How to show a change: by the first value there is, or by everything that may change.
+  const [first] = screens;
+  if (e && first && first.background !== null && project.code.example !== 'none') {
+    const may = [...first.items.filter((it) => it.type === 'value' && ctx.fonts.has(it.font) && it.sample), ...first.items.filter((it) => it.type === 'area')];
+    s += may.slice(0, project.code.example === 'all' ? may.length : 1).map((it) => change(it)).join('\n');
+  }
+  function change(it) {
+    const at = names.get(it);
+    const font = ctx.fonts.get(it.font);
+    if (mono || bands) {
+      return `  // When ${it.id} has changed, draw that part again:\n  // ${by}.render(lcd, ${names.get(`draw ${first.id}`)}, ${
+        at ? `${at}X, ${at}Y, ${at}W, ${at}H` : `${it.x}, ${textTop(font, it)}, ${it.w}, ${font.lineHeight * it.size}`});\n`;
+    }
+    if (at) return `  // When ${it.id} has changed, clear it and draw it again:\n  // lcd.fillRect(${at}X, ${at}Y, ${at}W, ${at}H, ${hex4(first.background)});\n`;
     // Straight to the panel: letters on a colour go over the old ones without clearing first.
-    s += `  // When ${value.id} has changed, write it over the old one, on the colour behind it:\n  // lcd.setFont(&${names.get(`font ${value.font}`)});\n`
-      + `${sized ? `  // lcd.setTextSize(${value.size});\n` : ''}  // lcd.setTextColor(${hex4(value.color)}, ${hex4(value.bg ?? first.background)});\n`
-      + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[value.align]}String(${cString(value.sample)}, ${anchorOf(value)}, ${textTop(font, value)}, ${value.w});  // ${value.w} wide: a shorter one leaves nothing behind\n`;
+    return `  // When ${it.id} has changed, write it over the old one, on the colour behind it:\n  // lcd.setFont(&${names.get(`font ${it.font}`)});\n`
+      + `${sized ? `  // lcd.setTextSize(${it.size});\n` : ''}  // lcd.setTextColor(${hex4(it.color)}, ${hex4(it.bg ?? first.background)});\n`
+      + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(it.sample)}, ${anchorOf(it)}, ${textTop(font, it)}, ${it.w});  // ${it.w} wide: a shorter one leaves nothing behind\n`;
   }
   s += '}\n';
   return tables ? `${s}${heading('data')}${tables.trimEnd()}\n` : s;

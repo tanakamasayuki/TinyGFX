@@ -15,5 +15,5 @@ def test_builder_mono(dut):
     dut.expect("TEST done", timeout=60)
     real = tc.image(SKETCH, "setup")
     assert tc.colors(real).keys() == {tc.BLACK, tc.WHITE}
-    box = ImageChops.difference(real, bt.preview("MonoDisplay", "Main", {}, SKETCH / "output" / "preview.ppm")).getbbox()
+    box = ImageChops.difference(real, bt.preview(bt.SAMPLES / "MonoDisplay.tinygfx.json", "Main", {}, SKETCH / "output" / "preview.ppm")).getbbox()
     assert box is None, f"the panel differs from the preview at {box}"

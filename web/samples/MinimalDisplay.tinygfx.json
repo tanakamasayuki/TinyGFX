@@ -24,6 +24,12 @@
   ],
   "bandRows": 0
  },
+ "code": {
+  "print": false,
+  "trim": false,
+  "fill": "",
+  "example": "first"
+ },
  "fonts": [
   {
    "id": "body",

@@ -19,12 +19,12 @@ def test_builder_color(dut):
     if not (SKETCH / "output").exists():
         pytest.skip("this host core has no bus probe")
     dut.expect("TEST done", timeout=120)
-    shown = bt.preview("ColorDisplay", "Main", {}, SKETCH / "output" / "preview.ppm")
+    shown = bt.preview(bt.SAMPLES / "ColorDisplay.tinygfx.json", "Main", {}, SKETCH / "output" / "preview.ppm")
     for name in ("straight", "bands"):
         box = ImageChops.difference(tc.image(SKETCH, name), shown).getbbox()
         assert box is None, f"{name}: the panel differs from the preview at {box}"
 
     # A shorter value written over a longer one leaves nothing of it.
-    shown = bt.preview("ColorDisplay", "Main", {"temp": "7"}, SKETCH / "output" / "preview.ppm")
+    shown = bt.preview(bt.SAMPLES / "ColorDisplay.tinygfx.json", "Main", {"temp": "7"}, SKETCH / "output" / "preview.ppm")
     box = ImageChops.difference(tc.image(SKETCH, "over"), shown).getbbox()
     assert box is None, f"writing over a value leaves something at {box}"

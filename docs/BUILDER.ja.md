@@ -51,6 +51,8 @@ TinyGFX lcd(panel);
 extern const TinyGFXFontRef fontBody;                              // (2) フォント。中身はファイルの最後
 extern const TinyGFXFontRef fontBig;
 
+const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;
+
 void drawMain(TinyGFX& g) {                                        // (3) 画面 1 枚 = 関数 1 つ
   g.fillScreen(0x0000);
   g.drawRoundRect(8, 36, 224, 96, 6, 0x4A69);
@@ -60,7 +62,7 @@ void drawMain(TinyGFX& g) {                                        // (3) 画面
   g.setFont(&fontBig);
   g.setTextColor(0xFFFF, 0x0000);
   g.drawRightString("-12.5", 200, 50);  // temp                       (4) 変わる文字
-  // graph: x 8, y 140, 224 x 92, left free for your own drawing      (5) 自分で描く場所
+  // graph: left free for your own drawing (graphX, graphY, ...)       (5) 自分で描く場所
 }
 
 void setup() {
@@ -77,12 +79,12 @@ void loop() {
 2. **フォントや画像の中身**（長い数値の表）は、ファイルの最後にまとまっています。ふだんは見なくて大丈夫です
 3. **画面 1 枚が関数 1 つ**です。「画面」で並べた順に、部品 1 つが 1 行になります。後に書かれたものが手前です
 4. **値の文字**には「例」に入れた文字がそのまま入り、後ろに名前が付きます。ここを自分の変数に置き換えます
-5. **予約**は何も描かず、場所をコメントで残します
+5. **予約**は何も描かず、場所を定数（`graphX`・`graphY`・`graphW`・`graphH`）で残します。描くときにそのまま使えます
 6. `loop()` には、選んだ描き方に合わせた書き換えの例がコメントで入ります
 
 ### 描き方を選ぶ
 
-「パネル」の「**描き方**」で変わるのは、宣言と、`drawMain` の呼び方だけです。`drawMain` の中身は同じです。
+「コード」の「作り方」にある「**描き方**」で選びます。変わるのは、宣言と、`drawMain` の呼び方だけです。`drawMain` の中身は同じです。
 
 | 描き方 | 呼び方 | 向いているもの |
 | --- | --- | --- |
@@ -95,6 +97,31 @@ void loop() {
 - OLED は SSD1306 / SH1106 のことです。1 バイトが縦 8 ドットなので、帯は 8 行きざみです
 - OLED の出力の先頭にある `#define TINYGFX_MONO_BUFFER_PAGES` は、使わない処理を省いて小さくする設定です。
   バッファの大きさを書き換えるときは、`panel(...)` に渡す数と一緒に直します。合わないと何も映りません
+
+### スケッチに入れるものを選ぶ
+
+「作り方」では、ほかに次のものを選べます。どれも、はじめのままで動きます。変えると、下のスケッチがすぐに変わります。
+
+| 設定 | 変わること | 選ぶとき |
+| --- | --- | --- |
+| **loop() の書き換え例** | コメントで入る例を、1 つ・最初の画面の全部・なし から選ぶ | 変わるものが多いときは「全部」にして、使う行の `//` を外す |
+| **print() を使えるようにする** | `lcd` が `TinyGFXPrint` になり、`lcd.print(25)` や `printf()` で書ける | デバッグの表示など、手軽に書きたいとき。約 0.5 KB 大きくなる。数を書くと、CH32V003 では整数で約 0.5 KB、小数で約 0.8 KB さらに増える |
+| **使っていない処理を省く** | 画面とフォントを調べ、要らない処理を先頭の `#define` で外す | フラッシュが足りないとき。100〜160 B ほど小さくなる |
+| **塗りつぶし** | 速さと大きさのどちらを取るか | 下の表 |
+
+`print()` は左揃えだけで、短くなった値の跡も消しません。右揃えの数字を書き換えるなら、[例 1](#例-1-温度を書き換える) と [例 2](#例-2-短くなった値の跡を消す) の書き方にします。
+
+「塗りつぶし」は、効き目のあるときだけ出ます。
+
+| 使い方 | 選べるもの | 効き目 |
+| --- | --- | --- |
+| SSD1306 / SH1106 | 小さいプログラム | 1 画素ずつ塗る。遅くなるが、CH32V003 で約 200 B、Uno で約 570 B 減る |
+| カラー、帯 | 速く | 帯の中をまとめて塗る。約 200 B 増える。AVR と CH32V003 だけに効く（ほかは、はじめから速い） |
+| カラー、直接、ハードウェア SPI | 速く | 32 画素ずつまとめて送る。ESP32 向き。スタックを 64 B 使う |
+
+**先頭の `#define` は、書き足すときに見直します。** たとえば `TINYGFX_FONT_SCALE 0` が入っているスケッチで `setTextSize(2)` を呼んでも、
+大きくなりません。使いたくなったら、その行を消します。とくに `TINYGFX_FONT_SPARSE 0` と `TINYGFX_FONT_RECORDS 0` は、
+フォントを足したり差し替えたりしたら必ず消します。残っていると、違う字が出ることがあります。
 
 ### 書き換えたあとで画面を直したいとき
 
@@ -319,19 +346,18 @@ canvas.render(lcd, drawMain, 30, 70, 180, 100);
 
 ### 例 8: 空けておいた場所にグラフを描く
 
-**作り方:** 「予約」を置くと、場所がコメントで出ます。その数字を定数にして使います。
+**作り方:** 「予約」を置くと、場所が `graphX` のような定数で出ます。名前は、予約に付けたものです。
 
 ```cpp
-// graph: x 8, y 140, 224 x 92, left free for your own drawing
-const int16_t GX = 8, GY = 140, GW = 224, GH = 92;
+const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;   // 出力に入っている行
 
 void addBar(TinyGFX& g, int16_t percent) {      // 0〜100
   static int16_t column = 0;
-  const int16_t h = percent * GH / 100;
-  g.fillRect(GX + column, GY, 4, GH - h, TFT_BLACK);        // 棒の上: 前の棒を消す
-  g.fillRect(GX + column, GY + GH - h, 3, h, TFT_GREEN);    // 棒
+  const int16_t h = percent * graphH / 100;
+  g.fillRect(graphX + column, graphY, 4, graphH - h, TFT_BLACK);        // 棒の上: 前の棒を消す
+  g.fillRect(graphX + column, graphY + graphH - h, 3, h, TFT_GREEN);    // 棒
   column += 4;
-  if (column >= GW) column = 0;                             // 右端まで来たら左へ
+  if (column >= graphW) column = 0;                                     // 右端まで来たら左へ
 }
 ```
 
@@ -343,14 +369,14 @@ void addBar(TinyGFX& g, int16_t percent) {      // 0〜100
 uint8_t samples[224];
 
 void drawGraph(TinyGFX& g) {
-  g.fillRect(GX, GY, GW, GH, TFT_BLACK);
-  for (int16_t i = 1; i < GW; ++i) {
-    g.drawLine(GX + i - 1, GY + GH - 1 - samples[i - 1] * (GH - 1) / 100,
-               GX + i,     GY + GH - 1 - samples[i] * (GH - 1) / 100, TFT_GREEN);
+  g.fillRect(graphX, graphY, graphW, graphH, TFT_BLACK);
+  for (int16_t i = 1; i < graphW; ++i) {
+    g.drawLine(graphX + i - 1, graphY + graphH - 1 - samples[i - 1] * (graphH - 1) / 100,
+               graphX + i,     graphY + graphH - 1 - samples[i] * (graphH - 1) / 100, TFT_GREEN);
   }
 }
 
-canvas.render(lcd, drawGraph, GX, GY, GW, GH);   // グラフの場所だけ
+canvas.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // グラフの場所だけ
 ```
 
 ### 例 9: 警告の印を出したり消したりする
@@ -529,11 +555,12 @@ play(fileBeep, fileBeepSize);     // play() は、使う音のライブラリの
 | --- | --- |
 | 矩形・円・線・文字・画像 | 描く 1 行 |
 | **値の文字** | 描く 1 行。例の文字が入り、後ろに名前が付く。枠の幅は、はみ出しの確認と `loop()` の例に使う |
-| **予約** | 場所を書いたコメントだけ |
+| **予約** | 場所の定数 1 行と、コメント |
 
 - 並びの順に描かれ、後ろにあるものが手前です。どの種類の部品でも同じです
 - **値の文字**には「例」にいちばん長い値を、「使う文字」に出るかもしれない文字を全部入れます。例の値が枠からはみ出すときは警告が出ます
-- 「**文字の背景を塗る**」は、はじめは切ってあります。直接描画で上書きする値には、入れて背景の色を選びます（[例 1](#例-1-温度を書き換える)）
+- 「**文字の背景を塗る**」は、はじめは切ってあります。直接描画で上書きする値には、入れて背景の色を選びます（[例 1](#例-1-温度を書き換える)）。
+  色が付くのは枠の幅いっぱいです。下と違う色にすると、描く行にも幅が付きます
 - 文字と値の `y` は、上端・中央・下端のどれを指すか選べます（「y の基準」）。あとでフォントの大きさを変えても、そこは動きません
 - 部品は「隠す」と、消さずに出力から外せます。画面と部品の「メモ」は、スケッチのコメントになります
 
@@ -579,6 +606,7 @@ play(fileBeep, fileBeepSize);     // play() は、使う音のライブラリの
 | OLED に描いたのに映らない | `panel.render(...)` で描いていないか、画面全体のバッファで `panel.display()` を呼んでいない（[例 10](#例-10-oled-の値を書き換える)） |
 | OLED のバッファの大きさを変えたら映らなくなった | 先頭の `TINYGFX_MONO_BUFFER_PAGES` を、`panel(...)` に渡す数と同じにする |
 | Uno で RAM が足りない | 帯の行数を減らす。帯のバッファは 幅 × 行数 × 2 B |
+| 文字が大きくならない、背景の色が付かない、違う字が出る | 先頭の `#define TINYGFX_FONT_… 0` が残っている。その行を消す（[スケッチに入れるものを選ぶ](#スケッチに入れるものを選ぶ)） |
 | 小数が `?` になる | Uno などの `snprintf` は `%f` を扱えない（[例 3](#例-3-数値を文字にする)） |
 | 別の `.cpp` から描きたい | そのファイルに `#include <TinyGFX.h>` と `extern TinyGFX lcd;` を書く |
 | SD カードと一緒だと動かない | 「黙らせる CS」に SD の CS を入れる（[例 12](#例-12-sd-カードと同じ-spi-につなぐ)） |

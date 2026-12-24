@@ -67,7 +67,7 @@ export function panelDefaults(id) {
 /** Its panel is a stand-in, and says so (`undecided`), until the user has chosen one. */
 export function newProject() {
   return { format: FORMAT, version: VERSION, name: 'MyDisplay', panel: { ...panelDefaults('ST7789_240x240'), undecided: true },
-    fonts: [], images: [], files: [], screens: [] };
+    code: normalizeCode(), fonts: [], images: [], files: [], screens: [] };
 }
 
 /** The size as drawn on (rotation applied), and whether it is monochrome. */
@@ -190,6 +190,15 @@ export const rangesOf = (v) => str(v, 2000).split(',').map((x) => /^\s*(?:U\+)?(
 const creditOf = (a) => Object.fromEntries(['typeface', 'author', 'license', 'licenseUrl', 'origin', 'sourceHash']
   .filter((k) => a?.[k]).map((k) => [k, oneLine(a[k], 300)]));
 
+/**
+ * How the sketch is written, beside `panel.bandRows`: with print(); without what
+ * it does not use; what matters in a fill, speed or size ('' is TinyGFX's own
+ * choice); which examples of a change stand in loop().
+ */
+function normalizeCode(c) {
+  return { print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small', 'fast'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
+}
+
 function normalizePanel(p = {}) {
   if (p.id === 'custom') {
     return { id: 'custom', width: int(p.width, 240, 1, 2048), height: int(p.height, 240, 1, 2048), mono: !!p.mono };
@@ -293,7 +302,7 @@ export function normalize(raw) {
   if (!raw || raw.format !== FORMAT) throw new Error('not a TinyGFXBuilder project');
   if (!(raw.version >= 1 && raw.version <= VERSION)) throw new Error(`project version ${Number(raw.version)} is newer than this tool`);
   const project = { format: FORMAT, version: VERSION, name: makeName(raw.name, 'MyDisplay'),
-    panel: normalizePanel(raw.panel), fonts: [], images: [], files: [], screens: [] };
+    panel: normalizePanel(raw.panel), code: normalizeCode(raw.code), fonts: [], images: [], files: [], screens: [] };
   for (const f of raw.fonts ?? []) project.fonts.push(normalizeFont(f, project));
   for (const m of raw.images ?? []) {
     const id = makeName(m.id, 'image', project.images.map((x) => x.id));

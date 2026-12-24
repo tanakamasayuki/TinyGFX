@@ -116,11 +116,20 @@ try {
   await page.locator('[data-k=panel-name]').filter({ hasText: 'ST7789 240×240' }).waitFor();
 
   // Straight to the panel, or in bands: the size of the buffer goes with the width.
-  await page.locator('[data-k=band]').selectOption({ index: 1 });
+  await tab('コード');
+  assert.equal(await page.locator('[data-k=way-direct]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-k=band]').count(), 0);
+  await page.locator('[data-k=way-bands]').click();
   await settle();
   assert((await sketch()).text.includes('uint16_t buffer[240 * 1];'));
-  await page.locator('[data-k=band]').selectOption({ index: 0 });
+  await page.locator('[data-k=band]').selectOption({ label: '8 行 — RAM 3,840 B、30 回に分けて' });
   await settle();
+  assert((await sketch()).text.includes('uint16_t buffer[240 * 8];'));
+  await shot('making');
+  await page.locator('[data-k=way-direct]').click();
+  await settle();
+  assert(!(await sketch()).text.includes('buffer['));
+  await tab('パネル');
 
   // The panel alone, then with a font: no screen is ever needed.
   let h = await sketch();

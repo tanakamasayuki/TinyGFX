@@ -45,6 +45,8 @@ function packFont(project, f, needed, fontTool) {
   }
   return {
     needed, absent, blank, bytes, lacking: absent.filter((c) => named.has(c)), count: font.glyphs.size, links: chain.length,
+    // What reading it takes: a list of its characters, a width for each.
+    sparse: chain.some((x) => !x.contiguous), records: chain.some((x) => !x.fixed),
     source: `${source.trim()}\n`,
     // Where the text sits comes from the packed font, not from the typeface.
     lineHeight: chain[0].yAdvance, ascent: -chain[0].yOffset,

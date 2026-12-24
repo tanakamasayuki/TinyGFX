@@ -14,9 +14,9 @@ pytestmark = [
 
 
 @pytest.mark.parametrize("fqbn,name", [
-    (V003, "base"), (V003, "every"), (V003, "tuned"), (V003, "oled"), (V003, "several"), (V003, "pages"), (V003, "files"), (V003, "bands"), (V003, "color"), (V003, "mono"),
-    (UNO, "every"), (UNO, "spioled"), (UNO, "tuned"), (UNO, "several"), (UNO, "pages"), (UNO, "files"), (UNO, "bands"), (UNO, "color"),
-    (M5, "several"), (M5, "bands"), (M5, "minimal"), (M5, "esp32spi"), (M5, "esp32i2c"),
+    (V003, "base"), (V003, "every"), (V003, "tuned"), (V003, "oled"), (V003, "several"), (V003, "pages"), (V003, "files"), (V003, "bands"), (V003, "color"), (V003, "mono"), (V003, "setcolor"), (V003, "setbands"), (V003, "setmono"),
+    (UNO, "every"), (UNO, "spioled"), (UNO, "tuned"), (UNO, "several"), (UNO, "pages"), (UNO, "files"), (UNO, "bands"), (UNO, "color"), (UNO, "setcolor"), (UNO, "setmono"),
+    (M5, "several"), (M5, "bands"), (M5, "minimal"), (M5, "setcolor"), (M5, "esp32spi"), (M5, "esp32i2c"),
 ])
 def test_generated_sketch_builds(fqbn, name, tmp_path):
     sketch = tmp_path / name

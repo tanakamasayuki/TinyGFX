@@ -12,6 +12,9 @@ TinyGFX lcd(panel);
 extern const TinyGFXFontRef fontBody;
 extern const TinyGFXFontRef fontBig;
 
+// Places left free for your own drawing.
+const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;
+
 void drawMain(TinyGFX& g) {
   g.fillScreen(0x0000);
   g.fillRect(0, 0, 240, 28, 0x1945);
@@ -31,7 +34,7 @@ void drawMain(TinyGFX& g) {
   g.setFont(&fontBody);
   g.setTextColor(0x07FF, 0x0000);
   g.drawCenterString("45.6%", 134, 108);  // humidity
-  // graph: x 8, y 140, 224 x 92, left free for your own drawing
+  // graph: left free for your own drawing (graphX, graphY, graphW, graphH)
 }
 
 void setup() {

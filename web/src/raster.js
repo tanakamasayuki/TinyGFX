@@ -200,7 +200,14 @@ export function drawItem(s, it, ctx, values = {}) {
     case 'text': case 'value': {
       const f = ctx.fonts.get(it.font);
       const text = it.type === 'text' ? it.text : values[it.id] ?? it.sample;
-      if (f) s.drawText(f, text, textLeft(f, text, anchorOf(it), it.align, it.size), textTop(f, it), it.size, it.color, it.bg ?? undefined);
+      if (!f) break;
+      const y = textTop(f, it);
+      const left = textLeft(f, text, anchorOf(it), it.align, it.size);
+      const box = it.type === 'value' && it.bg != null;  // the rest of its box too, in the order of drawString(s, x, y, w)
+      const rest = (from, to) => { if (box) s.fillRect(from, y, to - from, f.lineHeight * it.size, it.bg); };
+      if (it.align === 'center') rest(it.x, left);
+      const end = left + s.drawText(f, text, left, y, it.size, it.color, it.bg ?? undefined);
+      if (it.align === 'right') rest(it.x, left); else rest(end, it.x + it.w);
       break;
     }
     case 'image': {
