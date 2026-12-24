@@ -92,3 +92,4 @@ button.panel { display: flex; flex-direction: column; gap: 1px; text-align: left
 .wiring { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start; } .wiring .fields { flex: 1 1 300px; } .wires { border-collapse: collapse; font-size: 13px; } .wires th { text-align: left; font-weight: 600; color: var(--dim); } .wires td, .wires th { padding: 3px 8px 3px 0; } .wire { display: block; width: 56px; height: 4px; border-radius: 2px; outline: 1px solid #8886; }
 details.plain ul { margin: 0; padding-left: 1.4em; }
 @media (max-width: 900px) { .now > .bench { width: 100%; } }
+.targets { margin-bottom: 10px; align-items: stretch; } .targets button { display: flex; align-items: center; gap: 8px; min-height: 40px; }

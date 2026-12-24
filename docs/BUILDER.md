@@ -123,8 +123,9 @@ Below the screen, **showing the grid** and **snapping** (to the grid / to items 
 
 The **Ask an AI** tab lets ChatGPT, Claude or another chat lay out the screens.
 
-1. Write what you want in your own words, press "Copy" and paste it into the chat
-2. Copy the whole reply and paste it into this tool. The screen now and the screen after are shown side by side. If you like it, press "Take it in"
+1. Choose which screen it is about (all of them, one, or a new one), and write what you want in your own words. Coming from Screens, the one that was open is chosen
+2. Press "Copy" and paste it into the chat
+3. Copy the whole reply and paste it into this tool. The screen now and the screen after are shown side by side. If you like it, press "Take it in"
 
 - What you copy holds the address of the rules, the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
 - The rules are in [AI_SCREENS.md](https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md), which the AI opens and reads.

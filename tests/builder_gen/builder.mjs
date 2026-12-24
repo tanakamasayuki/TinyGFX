@@ -299,6 +299,13 @@ async function unit() {
   assert(asked.includes('`sample` is the **longest**'), 'the rules are not in the text');
   const link = ai.aiPrompt(p, await compile(p, deps), '', faces, null);
   assert(link.includes(ai.RULES_URL) && !link.includes('**longest**') && link.length < asked.length / 2);
+  // A request about one screen carries that screen only; one for a new screen, all of them.
+  const pair = { ...p, screens: [p.screens[0], { id: 'Setup', background: 0, items: [] }] };
+  const pairCtx = await compile(pair, deps);
+  const told = (target) => { const t = ai.aiPrompt(pair, pairCtx, '', [], null, target); return [/# Request\n(.+)/.exec(t)[1], JSON.parse(/# Screens now\n(.+)\n/.exec(t)[1]).screens.map((x) => x.id).join(), t.includes('# Problems')]; };
+  assert.deepEqual(told('Setup'), ['Change only the screen "Setup", and reply with that screen alone. The project also has Main; leave them out.', 'Setup', false]);
+  assert.deepEqual(told(ai.ALL).slice(1), ['Main,Setup', true]);
+  assert(told(ai.NEW)[0].startsWith('Add a new screen') && told(ai.NEW)[1] === 'Main,Setup');
   // The rules name everything the tool can read, and their example is one it takes in without a remark.
   for (const x of [...model.ITEM_TYPES, 'align', 'valign', 'size', 'bg', 'sample', 'chars', 'note', 'hidden', 'own', 'box', 'background', 'typeface', 'weight', 'italic']) assert(new RegExp(`\\b${x}\\b`).test(RULES), `${x} is not in the rules`);
   const example = JSON.parse(/```json\n([\s\S]+?)```/.exec(RULES)[1]);

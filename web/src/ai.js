@@ -12,13 +12,23 @@ const problem = (w) => `- ${w.screen} / ${w.name}: ${{
 /** web/AI_SCREENS.md, once it is published. */
 export const RULES_URL = 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md';
 
+/** What a request is about: every screen, or a new one; otherwise the id of one. No id looks like these. */
+export const ALL = '*';
+export const NEW = '+';
+
 /**
  * What to paste into the chat. `wish` is the user's own words, `catalogue` the
  * typefaces fonts can be made from (googleFonts()). `rules` is null to
  * send the address of the rules, which an AI reads once in a conversation, or
  * the text of web/AI_SCREENS.md for one that cannot open pages.
  */
-export function aiPrompt(project, ctx, wish, catalogue, rules) {
+export function aiPrompt(project, ctx, wish, catalogue, rules, target = ALL) {
+  const one = project.screens.find((s) => s.id === target);
+  const others = project.screens.filter((s) => s !== one).map((s) => s.id);
+  const task = !project.screens.length ? 'Make one or more new screens; there are none yet.'
+    : target === NEW ? `Add a new screen, with an id that is not taken (${others.join(', ')}). Leave those that exist as they are, and out of the reply; they show the style to keep to.`
+      : one ? `Change only the screen "${one.id}", and reply with that screen alone.${others.length ? ` The project also has ${others.join(', ')}; leave them out.` : ''}`
+        : 'This is about all the screens below. Reply with those you change.';
   const { width, height, mono } = surfaceOf(project);
   const fonts = project.fonts.map((f) => {
     const c = ctx.fonts.get(f.id);
@@ -26,13 +36,14 @@ export function aiPrompt(project, ctx, wish, catalogue, rules) {
     return { id: f.id, typeface: f.source.name, size: f.source.em, lineHeight: c?.lineHeight ?? Math.round(f.source.em * 1.3), widthOf0: wide('0'), widthOfA: wide('A'), widthOfあ: wide('あ') };
   });
   const images = project.images.map((m) => ({ id: m.id, w: m.width, h: m.height }));
-  const problems = check(project, ctx).filter((w) => w.screen).map(problem);
+  const problems = check(project, ctx).filter((w) => w.screen && (!one || w.screen === one.id)).map(problem);
   const list = (all) => (all.length ? all.map((x) => JSON.stringify(x)).join('\n') : '(none)');
   const scripts = [...new Set(catalogue.map((f) => f.script))];
   return `Lay out screens for a small display on a microcontroller: ${width}x${height} pixels, ${mono ? 'monochrome (use only #ffffff = lit and #000000 = off)' : 'colour'}. Reply with one JSON code block, as the rules say.
 
 # Request
-${wish.trim() || 'Improve the layout of the screens below.'}
+${task}
+${wish.trim() || (target === NEW || !project.screens.length ? 'Make something that suits the display.' : 'Improve the layout.')}
 
 # Rules
 ${rules === null ? `They are at ${RULES_URL}
@@ -51,7 +62,7 @@ ${scripts.map((s) => `${s}: ${catalogue.filter((f) => f.script === s).map((f) =>
 ${list(images)}
 
 # Screens now
-${JSON.stringify(readableScreens(project))}
+${JSON.stringify(readableScreens(one ? { ...project, screens: [one] } : project))}
 ${problems.length ? `\n# Problems found in them\n${problems.join('\n')}\n` : ''}`;
 }
 

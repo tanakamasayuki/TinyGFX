@@ -383,6 +383,11 @@ try {
   const before = (await header()).text;
   await page.locator('[data-k=ai]').click();
   await page.getByRole('tab', { name: 'AI に頼む', selected: true }).waitFor();
+  assert.equal(await page.locator('[data-k=target-Main]').getAttribute('aria-pressed'), 'true', 'the screen it was asked from is not chosen');
+  await page.getByRole('button', { name: '設定の画面を足して' }).click();
+  await page.locator('[data-k="target-+"][aria-pressed=true]').waitFor();
+  await page.locator('[data-k=target-Main]').click();
+  await page.locator('[data-k=ai-wish]').fill('');
   await page.getByRole('button', { name: '時計の画面' }).click();
   await settle();
   assert((await page.locator('[data-k=ai-wish]').inputValue()).startsWith('時計の画面'));
@@ -390,7 +395,7 @@ try {
   await page.locator('[data-k=ai-copy]').click();
   await page.getByText('コピーしました').waitFor();
   const sent = await page.evaluate(() => navigator.clipboard.readText());
-  for (const x of ['320x240', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md']) assert(sent.includes(x), x);
+  for (const x of ['320x240', 'Change only the screen "Main"', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md']) assert(sent.includes(x), x);
   assert(!sent.includes('Before you reply, check') && sent.length < 5000, `${sent.length} characters`);
   await page.locator('[data-k=ai-full]').check();
   await settle();
@@ -408,7 +413,7 @@ try {
     { id: 'Setup', items: [] }] }) + '\n```');
   await page.locator('[data-k=ai-take]').waitFor();
   const outcome = await page.locator('[data-k=ai-result]').textContent();
-  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', 'はみ出しています', 'なくなる名前: Main::']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
+  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', 'はみ出しています', 'なくなる名前: Main::', '変わる画面: Setup']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
   assert.equal(await page.locator('.try canvas').count(), 3);
   await shot('ai');
   assert.equal((await header()).text, before, 'changed before it was taken in');
