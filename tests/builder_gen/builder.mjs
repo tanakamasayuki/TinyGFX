@@ -1,6 +1,6 @@
 // TinyGFXBuilder without its page: the modules the page runs, driven by Node.
 //
-//   node builder.mjs samples [--check]      sample projects and the headers they give
+//   node builder.mjs samples [--check] [name]  sample projects and the headers they give
 //   node builder.mjs header <project>       a project's header, to stdout
 //   node builder.mjs preview <project> <screen> <values.json> <out.ppm>
 //   node builder.mjs variant <name> <dir>  a sketch and its header, as the page gives them
@@ -142,6 +142,20 @@ const SAMPLES = {
     ] });
     return p;
   },
+  // Pictures on a monochrome panel, in every way of getting there. It has no
+  // panel of its own, so that a sketch can hold it beside MonoDisplay.
+  async EveryMono() {
+    const p = project('EveryMono', { id: 'custom', width: 128, height: 64, mono: true });
+    const ramp = Array.from({ length: 31 }, (_, i) => [i * 8, i * 8, i * 8]);
+    p.images.push(await disc('split', 31, ramp), { ...await disc('spread', 31, ramp), dither: 'floyd-steinberg' }, { ...await disc('dots', 31, ramp), dither: 'bayer4' },
+      { ...await disc('turned', 17, ramp), invert: true, threshold: 60 });
+    p.screens.push({ id: 'Main', background: 0, items: [
+      { type: 'rect', x: 0, y: 32, w: 128, h: 32, r: 0, fill: true, color: 0xffff },
+      ...['split', 'spread', 'dots', 'turned'].flatMap((image, i) => [{ type: 'image', image, x: i * 32, y: 0 }, { type: 'image', image, x: i * 32 + 5, y: 33 }]),
+      { type: 'image', image: 'spread', x: 120, y: -9 },
+    ] });
+    return p;
+  },
 };
 /** Settings the samples do not touch, to be compiled on real cores. */
 const committed = (name) => read(new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS));
@@ -169,7 +183,7 @@ async function variant(name, dir) {
 const HEADERS = new URL('tests/common_libs/tgfx_builder/src/', ROOT);
 const PROJECTS = new URL('web/samples/', ROOT);
 
-async function samples(checkOnly) {
+async function samples(checkOnly, only) {
   let stale = 0;
   const put = (url, body) => {
     if (existsSync(url) && readFileSync(url, 'utf8') === body) return;
@@ -178,6 +192,7 @@ async function samples(checkOnly) {
     if (!checkOnly) writeFileSync(url, body);
   };
   for (const [name, make] of Object.entries(SAMPLES)) {
+    if (only && name !== only) continue;
     const url = new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS);
     // --check reads the committed project: what must not move is the header.
     const p = checkOnly ? read(url) : await fill(await make());
@@ -314,6 +329,16 @@ async function unit() {
   assert.deepEqual(color, model.normalize(sample('ColorDisplay')), 'the project itself is not touched');
   for (const bad of ['', 'no', '{"screens":[]}', '{"a":1}', '[1]', 'null']) assert.equal(ai.readReply(color, bad), null, bad);
 
+  // On a monochrome panel a picture of two colours goes by its settings like any other; one with nothing lit is still a picture.
+  const two = async (o) => {
+    const rgba = new Uint8Array(8 * 2 * 4).map((_, i) => (i % 4 === 3 ? 255 : Math.floor(i / 4) % 8 < 3 ? 0 : 255));
+    const pictures = [{ width: 8, height: 2, dither: 'none', threshold: 128, invert: false, data: await packPixels(rgba), ...o }];
+    const [m] = await encodePictures(imageTool, { mono: true, pictures });
+    assert([...m.px].every((c, i) => !m.on[i] || c === 0xffff), 'lit in something else than white');
+    return [...m.on.slice(0, 8)].join('');
+  };
+  assert.deepEqual([await two(), await two({ invert: true }), await two({ data: await packPixels(new Uint8Array(64)) })], ['00011111', '11100000', '00000000']);
+
   // Undo, and what counts as saved.
   const { Store } = await import(new URL('store.js', SRC));
   const st = new Store(() => {});
@@ -381,7 +406,7 @@ async function unit() {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-if (cmd === 'samples') await samples(args.includes('--check'));
+if (cmd === 'samples') await samples(args.includes('--check'), args.find((x) => !x.startsWith('--')));
 else if (cmd === 'header') process.stdout.write(await header(read(args[0])));
 else if (cmd === 'variant') process.stdout.write(await variant(args[0], args[1]));
 else if (cmd === 'preview') {

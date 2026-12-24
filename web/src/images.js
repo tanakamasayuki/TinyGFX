@@ -1,5 +1,6 @@
 // The "Images" tab: pictures to put in the header, shrunk to what the panel needs.
 import { makeName, surfaceOf } from './model.js';
+import { unpackPixels } from './pixels.js';
 import { Surface } from './raster.js';
 import { hasOriginal, keepOriginal, originalOf, readImage, resized } from './sources.js';
 import { L, button, checkField, guide, h, numField, paint, pickFile, pickFiles, selectField, textField } from './ui.js';
@@ -9,6 +10,20 @@ function fitted(project, w, h2, part = 1) {
   const { width: W, height: H } = surfaceOf(project);
   const k = Math.min(1, W * part / w, H * part / h2);
   return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h2 * k))];
+}
+
+/** Whether a picture is more than black and white: then a threshold alone would leave little of it. */
+async function shaded({ data, width, height }) {
+  const px = await unpackPixels(data, width, height);
+  let seen = 0;
+  let between = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 128) continue;
+    const light = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+    ++seen;
+    if (light > 48 && light < 208) ++between;
+  }
+  return between > seen / 5;
 }
 
 /** Add picture files. One that cannot be read does not stop the others. */
@@ -22,7 +37,7 @@ export async function addImages(app, files) {
       const id = makeName(file.name.replace(/\.[^.]*$/, ''), 'image', [...app.project.images, ...added].map((m) => m.id));
       keepOriginal(id, original);
       const made = await resized(id, ...fitted(app.project, original.width, original.height));
-      added.push({ id, name: file.name, dither: 'none', threshold: 128, invert: false, ...made });
+      added.push({ id, name: file.name, dither: await shaded(made) ? 'floyd-steinberg' : 'none', threshold: 128, invert: false, ...made });
     } catch (e) { console.warn(e); bad.push(file.name); }
   }
   app.tell(bad.length ? L('画像として読めませんでした: {0}', 'Not readable as pictures: {0}', bad.join(', ')) : '');
@@ -53,7 +68,7 @@ function imageCard(app, m, i) {
   const strip = h('div', { class: 'strip' });
   if (c) {
     const s = new Surface(c.width, c.height);
-    s.fillRect(0, 0, c.width, c.height, 0x2104);
+    if (!mono) s.fillRect(0, 0, c.width, c.height, 0x2104);  // so that clear parts can be told
     s.drawImage(c, 0, 0);
     strip.append(paint(h('canvas', { style: `width:${c.width * (c.width <= 64 ? 3 : 1)}px` }), s));
   }

@@ -190,7 +190,7 @@ node builder.mjs samples --check     # 最新か確かめるだけ
 `tests/builder_gen/package.json` の両方で固定しているので、上げるときは両方を変えます（テストが食い違いを検出します）。
 手元で動かすには `python3 -m http.server -d web` として <http://localhost:8000/> を開きます。
 
-AI に渡すルールは `web/AI_SCREENS.md` だけに書きます。ページはこれを読んで依頼文に入れます。部品や項目を増やしたら、ここも直します
+AI に渡すルールは `web/AI_SCREENS.md` だけに書きます。依頼文にはこの URL が入り、「全文で入れる」のときはページが読んで入れます。部品や項目を増やしたら、ここも直します
 （名前の抜けと、例がそのまま取り込めるかはテストが見ます）。
 
 `web/` を変えて `main` に push すると、`.github/workflows/pages.yml` がページのテストを通してから公開します

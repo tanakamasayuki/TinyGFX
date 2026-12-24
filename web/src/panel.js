@@ -4,9 +4,9 @@ import { PANELS } from './panels.js';
 import { pictureOf } from './editor.js';
 import { L, button, checkField, docLink, guide, h, numField, paint, panelNote, selectField, textField } from './ui.js';
 
-const ui = { choosing: null, kind: 'all', query: '', advanced: false };
-/** Another project: show its panel, not the list; with null, the list if it is a new one. */
-export const resetPanel = (choosing = false) => { Object.assign(ui, { choosing, kind: 'all', query: '' }); };
+const ui = { choosing: false, kind: 'all', query: '', advanced: false };
+/** Another project: show its panel, not the list. */
+export const resetPanel = () => { Object.assign(ui, { choosing: false, kind: 'all', query: '' }); };
 
 const entryOf = (id) => PANELS.find((x) => x.id === id);
 const boardOf = (p) => BOARDS.find((b) => b.panel.id === p.id && b.panel.bus.dc === p.bus?.dc && b.panel.bus.cs === p.bus?.cs);
@@ -16,6 +16,7 @@ const variantOf = (e) => (e.id.split('_')[2] ? ` ${e.id.split('_')[2]}` : '');
 
 /** The panel in use, in a few words. */
 export function panelName(p) {
+  if (p.undecided) return L('まだ選んでいません', 'not chosen yet');
   const e = entryOf(p.id);
   return boardOf(p)?.label ?? (e ? `${e.driver} ${e.width}×${e.height}${variantOf(e)}` : L('自分で用意', 'Set up by the sketch'));
 }
@@ -31,7 +32,7 @@ function drawing(e, k, { rotation = 0, board = false, canvas = null, most = 999 
 }
 
 function gallery(app, p, choose) {
-  const now = boardOf(p);
+  const now = !p.undecided && boardOf(p);
   const words = ui.query.toLowerCase().replaceAll('×', 'x').split(/\s+/).filter(Boolean);
   const card = (id, e, board) => {
     const name = board ? board.label : `${e.driver}${variantOf(e)}`;
@@ -40,7 +41,7 @@ function gallery(app, p, choose) {
     const kinds = ['all', e.mono ? 'mono' : 'color', ...(board ? ['board'] : [])];
     const text = `${name} ${e.id} ${e.width}x${e.height} ${e.inch ?? ''} ${inches(e)} ${facts} ${note} ${board ? 'esp32' : ''} ${e.mono ? 'oled' : 'tft lcd'}`.toLowerCase();
     if (!kinds.includes(ui.kind) || !words.every((x) => text.includes(x))) return null;
-    return h('button', { type: 'button', class: 'panel', 'data-k': `panel-${id}`, 'aria-pressed': String(board ? now === board : !now && p.id === e.id), onclick: () => choose(id) },
+    return h('button', { type: 'button', class: 'panel', 'data-k': `panel-${id}`, 'aria-pressed': String(board ? now === board : !p.undecided && !now && p.id === e.id), onclick: () => choose(id) },
       h('span', { class: 'bench' }, drawing(e, 62, { board: !!board, most: 122 })),
       h('strong', {}, board ? name : `${e.driver} ${e.width}×${e.height}`, !board && variantOf(e) && h('small', {}, variantOf(e))), h('span', {}, inches(e) || '—'), h('span', { class: 'dim' }, facts), h('span', { class: 'dim' }, note));
   };
@@ -54,7 +55,7 @@ function gallery(app, p, choose) {
     group(L('モノクロ OLED', 'Monochrome OLEDs'), L('4 ピンのものは I2C、7 ピンのものは SPI です。', 'One with 4 pins is I2C, one with 7 is SPI.'), PANELS.filter((e) => e.mono).map((e) => card(e.id, e)))].filter(Boolean);
   const chip = (id, text) => button(text, () => { ui.kind = id; app.render(); }, { class: 'chip', 'aria-pressed': String(ui.kind === id), 'data-k': `kind-${id}` });
   return h('section', { class: 'card' },
-    h('div', { class: 'row' }, h('h2', { class: 'grow' }, L('パネルを選ぶ', 'Choose the panel')), entryOf(p.id) && button(L('閉じる', 'Close'), () => { ui.choosing = false; app.render(); })),
+    h('div', { class: 'row' }, h('h2', { class: 'grow' }, L('パネルを選ぶ', 'Choose the panel')), !p.undecided && button(L('閉じる', 'Close'), () => { ui.choosing = false; app.render(); })),
     h('div', { class: 'row chips' }, chip('all', L('すべて', 'All')), chip('board', L('ボード', 'Boards')), chip('color', L('カラー', 'Colour')), chip('mono', L('モノクロ', 'Monochrome')),
       h('input', { type: 'search', 'data-k': 'panel-query', value: ui.query, placeholder: L('1.3、240x240、ST7789 など', '1.3, 240x240, ST7789 …'), 'aria-label': L('パネルを探す', 'Search the panels'), oninput: (e) => { ui.query = e.target.value; app.render(); } })),
     h('details', { class: 'plain' }, h('summary', {}, L('どれなのか、わからないとき', 'Not sure which one it is?')), h('ul', {},
@@ -92,7 +93,6 @@ export function panelView(app) {
     (v) => app.edit((q) => { if (v === undefined) delete q.panel[k]; else q.panel[k] = v; }));
   const none = L('なし', 'none');
   const boardPins = L('ボードの既定', "board's own");
-  ui.choosing ??= app.untouched;
 
   const choose = (id) => {
     app.edit((q) => {
@@ -113,13 +113,14 @@ export function panelView(app) {
         e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
         !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
           checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v }))]),
-      !ui.choosing && h('p', { style: 'margin:12px 0 0' }, button(L('ほかのパネルを選ぶ', 'Choose another panel'), () => { ui.choosing = true; app.render(); }, { 'data-k': 'panel-change', class: app.untouched ? 'primary' : '' }))));
+      !ui.choosing && h('p', { style: 'margin:12px 0 0' }, button(L('ほかのパネルを選ぶ', 'Choose another panel'), () => { ui.choosing = true; app.render(); }, { 'data-k': 'panel-change' }))));
 
   const help = guide('panel', L('使い方', 'How to'), L('使うパネルと、つないだピンを決めます。', 'Say which panel you use, and which pins it is on.'), [
     L('下の一覧から、持っているパネルかボードを選びます。大きさや名前で絞り込めます。', 'Choose your panel or board from the list below. Search by size or name.'),
     L('「配線」に、パネルの各ピンをつないだマイコンのピン番号を入れます。その下か横の表が、つなぎ方です。', 'Under "Wiring", enter the microcontroller pin each panel pin goes to. The table there shows the wiring.'),
     L('「向き」で、縦長と横長を選びます。画面を並べる前に決めておくと、やり直しがありません。', 'Choose upright or sideways under "Rotation". Decide before laying out screens, and nothing has to be moved later.')],
   h('p', { class: 'dim' }, L('絵がずれる、色が違う、裏返しになるとき: ', 'Picture shifted, wrong colours, mirrored: '), docLink('PANEL_TUNING', L('映りの直し方', 'how to put it right'))));
+  if (p.undecided) return h('div', { class: 'page' }, help, gallery(app, p, choose));
   if (!e) return h('div', { class: 'page' }, help, now, ui.choosing && gallery(app, p, choose), app.next('fonts'));
 
   const b = p.bus;

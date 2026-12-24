@@ -2,6 +2,7 @@
 // MonoDisplay::begin() and its screen, through the real I2C bus, into a model
 // of the panel.
 #include <MonoDisplay.h>
+#include <EveryMono.h>
 #include <TinyGFX/MemoryTarget.h>
 #include <tgfx_test.h>
 
@@ -66,6 +67,10 @@ void setup() {
   scene(g, "-12.5");
   MonoDisplay::Main::temp(g, "7");
   tgfxShot("memory", mem, W, H);
+
+  // Pictures: dithered, turned over, and with clear parts, on black and on white.
+  EveryMono::Main::draw(g);
+  tgfxShot("pictures", mem, W, H);
   tgfxTestDone();
 }
 void loop() {}

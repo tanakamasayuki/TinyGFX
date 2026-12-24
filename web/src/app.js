@@ -18,9 +18,7 @@ const store = new Store(() => refresh());
 const app = { get project() { return store.project; }, ctx: { fonts: new Map(), empty: new Map(), images: new Map() },
   edit: (f, key) => store.edit(f, key), render: () => render(), say: (t) => say(t), attempt: (w) => attempt(w), copy: (...a) => copy(...a),
   save: (...a) => write(...a), tryOut: (change) => tryOut(change), previewing: null, converting: false,
-  tell: (text) => { message = text; renderStatus(); }, go: (t) => go(t), next: (t) => next(t), openSample: (name) => openSample(name),
-  /** Nothing has been made yet. */
-  get untouched() { const p = store.project; return !store.dirty && !p.fonts.length && !p.images.length && !p.screens.length; } };
+  tell: (text) => { message = text; renderStatus(); }, go: (t) => go(t), next: (t) => next(t), openSample: (name) => openSample(name), };
 const LAST_TAB = 'tinygfx-builder.tab';
 let tab = 'start';
 function go(to) {
@@ -148,7 +146,7 @@ const openSample = attempt(async (name) => {
   go(project.screens.length ? 'screens' : 'fonts');
   say(L('見本「{0}」を開きました（↶ で前のプロジェクトに戻ります）', 'Opened the example "{0}" (↶ goes back to the project before)', name));
 });
-const startNew = attempt(async () => { if (await mayLeave()) { open(newProject()); resetPanel(null); go('panel'); } });
+const startNew = attempt(async () => { if (await mayLeave()) { open(newProject()); go('panel'); } });
 const write = attempt(async (name, data, type, elsewhere) => {
   if (!await saveFile(name, data, type, elsewhere)) return false;
   say(L('{0} を保存しました', 'Saved {0}', placeOf(name) ?? name));
@@ -161,7 +159,7 @@ async function save(elsewhere) {
   if (done && state === store.state) store.markSaved();
   return done;
 }
-const exportHeader = attempt(async (elsewhere) => { await ready(); await write(`${store.project.name}.h`, generate(store.project, app.ctx), 'text/plain', elsewhere === true); });
+const exportHeader = attempt(async (elsewhere) => { if (store.project.panel.undecided) { go('panel'); say(L('先にパネルを選びます', 'Choose the panel first')); return; } await ready(); await write(`${store.project.name}.h`, generate(store.project, app.ctx), 'text/plain', elsewhere === true); });
 
 // ---- the code --------------------------------------------------------------
 
@@ -213,8 +211,12 @@ function warnings(project = store.project, ctx = app.ctx) {
 // ---- the frame around the tabs ---------------------------------------------
 
 const TABS = { start: [() => L('はじめに', 'Start'), () => startView(app)], panel: [() => L('パネル', 'Panel'), () => panelView(app)],
-  fonts: [() => L('フォント', 'Fonts'), () => fontsView(app)], images: [() => L('画像', 'Images'), () => imagesView(app)],
-  screens: [() => L('画面', 'Screens'), () => editorView(app)], ai: [() => L('AI に頼む', 'Ask an AI'), () => aiView(app, typefaces(app))], code: [() => L('コード', 'Code'), codeView] };
+  fonts: [() => L('フォント', 'Fonts'), () => fontsView(app)], images: [() => L('画像', 'Images'), () => onPanel(() => imagesView(app))],
+  screens: [() => L('画面', 'Screens'), () => onPanel(() => editorView(app))], ai: [() => L('AI に頼む', 'Ask an AI'), () => onPanel(() => aiView(app, typefaces(app)))], code: [() => L('コード', 'Code'), () => onPanel(codeView)] };
+/** What depends on the size of the panel, and on its colours, waits until it is chosen. */
+const onPanel = (view) => (!store.project.panel.undecided ? view() : h('div', { class: 'page' }, h('section', { class: 'card' },
+  h('h2', {}, L('先にパネルを選びます', 'Choose the panel first')), h('p', { class: 'dim' }, L('画面の大きさと、カラーかモノクロかが、パネルで決まるためです。', 'It decides the size of the screen, and whether there is colour.')),
+  button(L('パネルを選ぶ', 'Choose the panel'), () => go('panel'), { class: 'primary', 'data-k': 'panel-first' }))));
 /** At the end of a tab: on to the next. */
 const next = (to) => h('div', { class: 'row' }, h('span', { class: 'grow' }), button(L('次へ: {0} →', 'Next: {0} →', TABS[to][0]()), () => go(to), { 'data-k': 'next' }));
 
@@ -300,7 +302,7 @@ addEventListener('drop', attempt(async (e) => {
   const f = files.find((x) => x.name.endsWith('.json'));
   if (f) { if (await mayLeave()) { open(normalize(JSON.parse(await f.text()))); go('screens'); } return; }
   const pictures = files.filter((x) => x.type.startsWith('image/'));
-  if (pictures.length) { go('images'); await addImages(app, pictures); }
+  if (pictures.length) { go('images'); if (!store.project.panel.undecided) await addImages(app, pictures); }
 }));
 
 setLang(lang);

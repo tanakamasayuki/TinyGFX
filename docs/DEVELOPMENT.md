@@ -194,7 +194,7 @@ The page loads `lgfx-font-tool` and `gfx-image-tool` from a CDN. Their versions 
 `web/index.html` and in `tests/builder_gen/package.json`; change the two together (a test catches a mismatch).
 To run the page locally, use `python3 -m http.server -d web` and open <http://localhost:8000/>.
 
-The rules given to an AI are written in `web/AI_SCREENS.md` and nowhere else: the page reads that file into the request. Change it
+The rules given to an AI are written in `web/AI_SCREENS.md` and nowhere else: the request gives its address, or, when asked to, its text. Change it
 when an item or a field is added (a test looks for missing names, and takes in the example).
 
 Pushing a change in `web/` to `main` makes `.github/workflows/pages.yml` test the page and then publish it

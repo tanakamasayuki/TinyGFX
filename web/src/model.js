@@ -63,8 +63,9 @@ export function panelDefaults(id) {
     deselect: [], bufferPages: 0 };
 }
 
+/** Its panel is a stand-in, and says so (`undecided`), until the user has chosen one. */
 export function newProject() {
-  return { format: FORMAT, version: VERSION, name: 'MyDisplay', panel: panelDefaults('ST7789_240x240'),
+  return { format: FORMAT, version: VERSION, name: 'MyDisplay', panel: { ...panelDefaults('ST7789_240x240'), undecided: true },
     fonts: [], images: [], screens: [] };
 }
 
@@ -223,6 +224,7 @@ function normalizePanel(p = {}) {
     deselect: (Array.isArray(p.deselect) ? p.deselect : []).map((x) => pin(x, -1)).filter((x) => x >= 0).slice(0, 8),
     clear: p.clear !== false,
   };
+  if (p.undecided === true) out.undecided = true;
   if (typeof p.invert === 'boolean') out.invert = p.invert;
   if (e.mono) {
     out.bufferPages = int(p.bufferPages, 0, 0, e.height >> 3);

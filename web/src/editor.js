@@ -6,7 +6,7 @@ import { boxOf } from './check.js';
 import { RULES_URL, aiPrompt, readReply } from './ai.js';
 import { L, button, checkField, colorField, guide, h, numField, paint, selectField, textField } from './ui.js';
 
-const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', byLink: false, reply: '', trial: null, trying: null };
+const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', full: false, reply: '', trial: null, trying: null };
 
 /** How the editor behaves: the browser's, not the project's. */
 const PREFS = 'tinygfx-builder.editor';
@@ -88,7 +88,7 @@ const WISHES = () => [
 export function aiView(app, catalogue) {
   const { project, ctx } = app;
   loadRules(app);
-  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? [], ui.byLink ? null : rules ?? '');
+  const prompt = () => aiPrompt(project, ctx, ui.wish, catalogue ?? [], ui.full ? rules ?? '' : null);
   const shown = h('pre', {});
   const size = h('span', { class: 'dim', 'data-k': 'ai-size' });
   const update = () => { const text = prompt(); shown.textContent = text; size.textContent = L('約 {0} 文字', 'about {0} characters', (Math.round(text.length / 100) * 100).toLocaleString()); };
@@ -149,7 +149,7 @@ export function aiView(app, catalogue) {
       L('ほしい画面を、ふだんの言葉で書きます。細かい決まりは知らなくてかまいません。', 'Say in your own words what you want. There are no rules you need to know.'),
       L('「コピー」を押し、ChatGPT、Claude、Gemini などのチャットに貼り付けて送ります。', 'Press "Copy", then paste it into ChatGPT, Claude, Gemini or another chat, and send it.'),
       L('返事を全部コピーして、下の「AI の返事」に貼ります。今の画面と並べて見せるので、よければ取り込みます。', 'Copy the whole reply and paste it below. It is shown next to the screens you have; take it in if you like it.'),
-      L('気に入らなければ、チャットで続けて直してもらい、新しい返事を貼り直します。', 'If not, go on in the chat, and paste the new reply.')],
+      L('気に入らなければ、同じチャットで続けて直してもらい、新しい返事を貼り直します。ルールを読み直さないので、早く済みます。', 'If not, go on in the same chat, and paste the new reply. The rules need not be read again there.')],
     h('p', { class: 'dim' }, L('このツールからは何も送信しません。AI に渡るのは、自分で貼り付けた文だけです。', 'This tool sends nothing itself. The AI gets only what you paste.'))),
     h('section', { class: 'card' }, h('h2', {}, L('1. 頼みたいことを書く', '1. Say what you want')),
       area('wish', L('頼みたいこと', 'What you want'), 4, L('例: 温度を大きく、湿度を小さく。下半分はグラフ用に空ける', 'e.g. Temperature large, humidity small; keep the lower half free for a graph'), update),
@@ -157,13 +157,13 @@ export function aiView(app, catalogue) {
       h('div', { class: 'row' }, WISHES().map((w) => button(w, () => { ui.wish = ui.wish.trim() ? `${ui.wish.trim()}\n${w}` : w; app.render(); }, { class: 'chip wrap' })))),
     h('section', { class: 'card' }, h('h2', {}, L('2. コピーして、チャットに貼る', '2. Copy it into the chat')),
       h('p', {}, L('頼みたいことに、AI に要る次のものを足してコピーします。', 'Your request is copied together with what the AI needs:')),
-      h('ul', { class: 'has' }, h('li', {}, L('書き方のルール全文と、完成した例', 'the rules in full, with a finished example')),
+      h('ul', { class: 'has' }, h('li', {}, ui.full ? L('書き方のルール全文と、完成した例', 'the rules in full, with a finished example') : L('書き方のルールの URL（AI が開いて読みます）', 'the address of the rules (the AI opens and reads them)')),
         h('li', {}, L('パネルの大きさと色（{0}×{1}、{2}）', 'the size and colours of the panel ({0}×{1}, {2})', W, H, mono ? L('モノクロ', 'Monochrome') : L('カラー', 'Colour'))),
         h('li', {}, L('フォント {0} 個の寸法と、足せる書体の一覧', 'the measures of the fonts ({0}), and the typefaces that can be added', project.fonts.length)),
         h('li', {}, L('画像 {0} 個の名前と大きさ', 'the names and sizes of the pictures ({0})', project.images.length)),
         h('li', {}, L('今の画面 {0} 個と、見つかっている問題', 'the screens there are ({0}), and the problems found in them', project.screens.length))),
-      h('div', { class: 'row' }, button(L('コピー', 'Copy'), () => app.copy(prompt(), `${project.name}_ai.txt`), { class: 'primary big', 'data-k': 'ai-copy', disabled: !ui.byLink && rules === null }), size),
-      h('p', { style: 'margin:10px 0 0' }, checkField(L('ルールは URL で渡す（文が短くなります。Web を開ける AI だけ）', 'Give the rules as a link (shorter; only for an AI that can open web pages)'), 'ai-link', ui.byLink, (v) => { ui.byLink = v; app.render(); })),
+      h('div', { class: 'row' }, button(L('コピー', 'Copy'), () => app.copy(prompt(), `${project.name}_ai.txt`), { class: 'primary big', 'data-k': 'ai-copy', disabled: ui.full && rules === null }), size),
+      h('p', { style: 'margin:10px 0 0' }, checkField(L('ルールを全文で入れる（AI が「URL を開けない」と答えたとき）', 'Put the rules in as text (if the AI says it cannot open the address)'), 'ai-full', ui.full, (v) => { ui.full = v; app.render(); })),
       h('p', { class: 'dim', style: 'margin:4px 0 0' }, L('ルールの文書: ', 'The rules: '), h('a', { href: 'AI_SCREENS.md', target: '_blank' }, RULES_URL)),
       h('details', {}, h('summary', {}, L('コピーされる内容', 'What is copied')), shown)),
     h('section', { class: 'card' }, h('h2', {}, L('3. AI の返事を貼り付ける', '3. Paste the reply')),

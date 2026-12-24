@@ -43,6 +43,7 @@ function sampleCard(app, [name, title, text]) {
 
 export function startView(app) {
   const { project: p } = app;
+  const { undecided } = p.panel;
   const count = (list) => (list.length ? list.map((x) => x.id).join(', ') : L('まだありません', 'none yet'));
   const step = (n, tab, title, text, state, o = {}) => h('li', {}, h('span', { class: 'num' }, n),
     h('div', { class: 'grow' }, h('strong', {}, title, o.optional && h('small', { class: 'dim' }, ` ${L('（無くてもよい）', '(optional)')}`)), h('div', { class: 'dim' }, text), state && h('div', { class: 'state' }, state)),
@@ -53,12 +54,12 @@ export function startView(app) {
       h('p', { class: 'dim', style: 'margin:0' }, L('インストールも登録も要りません。作ったものは、どこにも送信されません。', 'Nothing to install, no account. What you make is not sent anywhere.'), ' ', docLink('BUILDER', L('くわしい説明', 'The full guide')))),
     h('section', { class: 'card' }, h('h2', {}, L('進め方', 'The way through')),
       h('ol', { class: 'steps' },
-        step('1', 'panel', L('パネル', 'Panel'), L('持っているパネルかボードを選び、つないだピンを入れます。', 'Choose your panel or board, and enter the pins it is on.'), panelName(p.panel), { main: app.untouched }),
-        step('2', 'fonts', L('フォント', 'Fonts'), L('書体、大きさ、使う文字を選びます。使う文字だけが入るので小さくなります。', 'Choose the typeface, the size and the characters. Only what is used goes in, which keeps it small.'), count(p.fonts), { main: !app.untouched && !p.fonts.length }),
+        step('1', 'panel', L('パネル', 'Panel'), L('持っているパネルかボードを選び、つないだピンを入れます。', 'Choose your panel or board, and enter the pins it is on.'), panelName(p.panel), { main: undecided }),
+        step('2', 'fonts', L('フォント', 'Fonts'), L('書体、大きさ、使う文字を選びます。使う文字だけが入るので小さくなります。', 'Choose the typeface, the size and the characters. Only what is used goes in, which keeps it small.'), count(p.fonts), { main: !undecided && !p.fonts.length }),
         step('3', 'images', L('画像', 'Images'), L('アイコンや写真を入れます。', 'Add icons and photos.'), count(p.images), { optional: true }),
-        step('4', 'screens', L('画面', 'Screens'), L('文字や図形をパネルの上に並べます。並べずに、スケッチから直接描いてもかまいません。', 'Arrange text and shapes on the panel. Or leave it, and draw from the sketch.'), count(p.screens), { optional: true, main: p.fonts.length > 0 && !p.screens.length }),
+        step('4', 'screens', L('画面', 'Screens'), L('文字や図形をパネルの上に並べます。並べずに、スケッチから直接描いてもかまいません。', 'Arrange text and shapes on the panel. Or leave it, and draw from the sketch.'), count(p.screens), { optional: true, main: !undecided && p.fonts.length > 0 && !p.screens.length }),
         step('★', 'ai', L('AI に頼む', 'Ask an AI'), L('並べるのを、ChatGPT や Claude などに任せられます。言葉で頼んで、返事を貼るだけです。', 'Let ChatGPT, Claude or another do the arranging: ask in words, and paste the reply.'), null, { optional: true }),
-        step('5', 'code', L('コード', 'Code'), L('ヘッダを保存して、例のスケッチを書き込みます。', 'Save the header, and upload the example sketch.'), `${p.name}.h`, { main: p.screens.length > 0 }))),
+        step('5', 'code', L('コード', 'Code'), L('ヘッダを保存して、例のスケッチを書き込みます。', 'Save the header, and upload the example sketch.'), `${p.name}.h`, { main: !undecided && p.screens.length > 0 }))),
     h('section', { class: 'card' }, h('h2', {}, L('見本', 'Examples')), h('p', { class: 'dim' }, L('開いて、直しながら使い方を覚えられます。', 'Open one and change it to see how things work.')),
       h('div', { class: 'samples' }, SAMPLES().map((s) => sampleCard(app, s)))),
     h('section', { class: 'card' }, h('h2', {}, L('保存と続き', 'Saving, and going on later')), h('ul', { style: 'margin:0;padding-left:1.3em' },

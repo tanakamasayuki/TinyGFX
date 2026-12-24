@@ -65,7 +65,8 @@ Choose PNG, JPEG and other pictures under **Images**. They are shrunk to fit the
 - Change the size with the width, or with buttons such as "Half". The shape stays
 - The format that comes out smallest for the picture is chosen for you. Pictures with few colours are small, photos are large
   (about 150 KB at most for 320×240)
-- Transparent parts are not drawn. For a monochrome panel you choose how the picture becomes black and white
+- Transparent parts are not drawn. For a monochrome panel you choose how the picture becomes black and white.
+  Only the white parts are drawn there; where it is black, what is below stays
 
 ## 4. Screens
 
@@ -125,9 +126,9 @@ The **Ask an AI** tab lets ChatGPT, Claude or another chat lay out the screens.
 1. Write what you want in your own words, press "Copy" and paste it into the chat
 2. Copy the whole reply and paste it into this tool. The screen now and the screen after are shown side by side. If you like it, press "Take it in"
 
-- What you copy holds the rules in full with a finished example, the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
-- The rules are published as [AI_SCREENS.md](https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md). For an AI that can open web pages,
-  "Give the rules as a link" makes the text shorter. One that cannot will guess, so leave it off normally
+- What you copy holds the address of the rules, the size of the display, the screens, the fonts and any problems, such as text running over. There is nothing else to hand over
+- The rules are in [AI_SCREENS.md](https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md), which the AI opens and reads.
+  Go on in the same chat and it reads them only once. If it says it cannot open the page, turn on "Put the rules in as text" and copy again
 - It can add screens or change the ones you have. If there is no font yet, the AI picks one from Google Fonts
 - Before you take it in, you are told how large the added fonts are, what runs off the screen and which names go away. Undo works afterwards as well
 - This tool sends nothing to an AI. The AI gets only what you paste into the chat

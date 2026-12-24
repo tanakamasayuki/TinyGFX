@@ -34,3 +34,9 @@ def test_builder_mono(dut):
     shown = bt.preview("MonoDisplay", "Main", {"temp": "7"}, SKETCH / "output" / "preview.ppm")
     box = ImageChops.difference(banded, shown).getbbox()
     assert box is None, f"the preview differs from what TinyGFX draws: bbox={box}"
+
+    pictures = tc.image(SKETCH, "pictures")
+    assert tc.colors(pictures.crop((32, 0, 64, 31))).keys() == {tc.BLACK, tc.WHITE}, "a dithered picture has no two colours"
+    shown = bt.preview("EveryMono", "Main", {}, SKETCH / "output" / "pictures_preview.ppm")
+    box = ImageChops.difference(pictures, shown).getbbox()
+    assert box is None, f"the preview of the pictures differs from what TinyGFX draws: bbox={box}"

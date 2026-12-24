@@ -1,6 +1,6 @@
 // Laying out screens with an AI chat: one text to paste there, and reading
-// what comes back. The text carries the rules in full, so nothing else has to be
-// handed over; this tool sends nothing anywhere.
+// what comes back. The rules are written down in web/AI_SCREENS.md and nowhere
+// else; this tool sends nothing anywhere.
 import { EMBED, fromHex, normalizeFont, normalizeScreen, readableScreens, recolor, surfaceOf } from './model.js';
 import { check } from './check.js';
 import { textWidth } from './raster.js';
@@ -14,9 +14,9 @@ export const RULES_URL = 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md
 
 /**
  * What to paste into the chat. `wish` is the user's own words, `catalogue` the
- * typefaces fonts can be made from (googleFonts()). `rules` is the text of
- * web/AI_SCREENS.md, the one place where the format is written down; null sends
- * its address instead, for an AI that can open it.
+ * typefaces fonts can be made from (googleFonts()). `rules` is null to
+ * send the address of the rules, which an AI reads once in a conversation, or
+ * the text of web/AI_SCREENS.md for one that cannot open pages.
  */
 export function aiPrompt(project, ctx, wish, catalogue, rules) {
   const { width, height, mono } = surfaceOf(project);
@@ -35,7 +35,8 @@ export function aiPrompt(project, ctx, wish, catalogue, rules) {
 ${wish.trim() || 'Improve the layout of the screens below.'}
 
 # Rules
-${rules === null ? `Read ${RULES_URL} first. It says what the JSON has to be; do not guess. If you cannot open it, say so and stop: the text can be given to you instead.`
+${rules === null ? `They are at ${RULES_URL}
+Open that page before you do anything else, unless you have read it earlier in this conversation. It says what the JSON has to be; do not guess. If you cannot open it, say so and stop: the text can be given to you instead.`
     : `(These are ${RULES_URL}, in full. There is no need to open it.)
 
 ${rules.trim().replace(/^# .*\n+/, '').replace(/^## /gm, '### ')}`}

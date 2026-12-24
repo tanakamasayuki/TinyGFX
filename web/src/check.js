@@ -29,7 +29,7 @@ export function check(project, ctx) {
   const { width: W, height: H } = surfaceOf(project);
   const p = project.panel;
 
-  if (p.id !== 'custom') {
+  if (p.id !== 'custom' && !p.undecided) {
     const pins = new Map();
     const use = (what, pin) => {
       if (!Number.isInteger(pin) || pin < 0) return;

@@ -103,10 +103,22 @@ try {
   await settle();
   assert.equal(await page.locator('[data-k=guide-panel]').evaluate((e) => e.open), false);
 
+  // Nothing is chosen for the user: what depends on the panel waits for it, and so does the header.
+  assert.equal(await page.locator('button.panel[aria-pressed=true]').count(), 0);
+  for (const t of ['images', 'screens', 'ai', 'code']) {
+    await page.locator(`[data-k=tab-${t}]`).click();
+    await page.locator('[data-k=panel-first]').waitFor();
+  }
+  await page.locator('#top button.primary').click();
+  await page.locator('#status').filter({ hasText: '先にパネルを選びます' }).waitFor();
+  await page.locator('[data-k="panel-ST7789_240x240"]').click();
+  await page.locator('[data-k=panel-name]').filter({ hasText: 'ST7789 240×240' }).waitFor();
+
   // The panel alone, then with a font: no screen is ever needed.
   let h = await header();
   assert.equal(h.name, 'MyDisplay.h');
   assert(h.text.includes('static inline bool begin()') && !h.text.includes('FontCell'));
+  await page.locator('[data-k=panel-change]').click();
   await page.locator('[data-k="panel-SSD1306_128x64"]').click();
   await page.locator('.wires').getByText('ボードの SDA').waitFor();
   await shot('wiring');
@@ -216,6 +228,19 @@ try {
   assert((await header()).text.includes('myDisplay_photo'));
   await page.locator('.card').filter({ hasText: 'images::photo' }).getByRole('button', { name: '半分' }).click();
   await page.locator('[data-k=m2-stats]').filter({ hasText: '160×120・' }).waitFor();
+  // The same photos on a monochrome panel: shades become dots.
+  const choose = async (id) => { await tab('パネル'); await page.locator('[data-k=panel-change]').click(); await page.locator(`[data-k="panel-${id}"]`).click(); await settle(); };
+  await choose('SH1106_128x64');
+  await tab('画像');
+  await page.locator('[data-k=m2-stats]').filter({ hasText: / B$/ }).waitFor();
+  assert.equal(await page.locator('[data-k=m2-d]').inputValue(), '誤差拡散');
+  const share = await page.locator('.strip canvas').nth(2).evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] > 128; return n / (d.length / 4); });
+  assert(share > 0.1 && share < 0.9, `the photo came out as one colour (${share})`);
+  assert(!(await page.locator('#status').textContent()).includes('変換できませんでした'));
+  await shot('mono-images');
+  await choose('board:m5stack-core');
+  await tab('画像');
+  await page.locator('[data-k=m2-stats]').filter({ hasText: / B$/ }).waitFor();
   for (const n of ['photo', 'a']) await page.locator('.card').filter({ hasText: `images::${n}` }).getByRole('button', { name: '削除' }).click();
   await settle();
 
@@ -365,12 +390,13 @@ try {
   await page.locator('[data-k=ai-copy]').click();
   await page.getByText('コピーしました').waitFor();
   const sent = await page.evaluate(() => navigator.clipboard.readText());
-  for (const x of ['320x240', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', '### Before you reply, check']) assert(sent.includes(x), x);
-  await page.locator('[data-k=ai-link]').check();
+  for (const x of ['320x240', '温度を大きく', '"id":"body"', 'my_logo', 'Orbitron', 'https://tanakamasayuki.github.io/TinyGFX/AI_SCREENS.md']) assert(sent.includes(x), x);
+  assert(!sent.includes('Before you reply, check') && sent.length < 5000, `${sent.length} characters`);
+  await page.locator('[data-k=ai-full]').check();
   await settle();
   await page.locator('[data-k=ai-copy]').click();
-  await page.waitForFunction((n) => navigator.clipboard.readText().then((t) => t.length < n / 2 && t.includes('AI_SCREENS.md first')), sent.length);
-  await page.locator('[data-k=ai-link]').uncheck();
+  await page.waitForFunction((n) => navigator.clipboard.readText().then((t) => t.length > n * 2 && t.includes('### Before you reply, check')), sent.length);
+  await page.locator('[data-k=ai-full]').uncheck();
   await page.locator('[data-k=ai-reply]').fill('できません');
   await page.getByText('JSON）が見つかりません').waitFor();
   assert.equal(await page.locator('[data-k=ai-take]').count(), 0);
@@ -414,7 +440,7 @@ try {
   assert.equal(saved.name, 'MyDisplay.tinygfx.json');
   await page.getByRole('button', { name: '新規' }).click();  // saved: nothing to ask
   await settle();
-  assert.notEqual((await header()).text, h.text);
+  await page.locator('button.panel').first().waitFor();
   const [open] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '開く' }).click()]);
   await open.setFiles(saved.path);
   await page.waitForFunction(() => document.querySelector('#status').textContent.includes('件'));
@@ -470,6 +496,8 @@ try {
   await ask(page.getByRole('button', { name: '新規' }), 'save');
   assert.deepEqual(await page.evaluate(() => [window.asked.at(-1), window.written.length]), ['Unsaved.tinygfx.json', 5]);
   assert.equal(await page.locator('#top .name').inputValue(), 'MyDisplay');
+  await page.locator('[data-k="panel-ST7789_240x240"]').click();
+  await settle();
   await page.evaluate(() => { window.refuse = true; });
   await exportTo();  // asked again, and called off: nothing is written
   assert.equal(await page.evaluate(() => window.written.length), 5);
@@ -479,6 +507,7 @@ try {
   for (const n of ['MinimalDisplay', 'ColorDisplay', 'MonoDisplay']) {
     await tab('はじめに');
     await page.locator(`[data-k=sample-${n}]`).click();
+    if (n === 'MinimalDisplay') await page.locator('[data-k=ask-drop]').click();  // a panel was chosen above
     await page.waitForFunction((v) => document.querySelector('#top .name').value === v, n);
     await settle();
     assert.equal((await header()).text, committed(n), `${n} differs from Node's`);
