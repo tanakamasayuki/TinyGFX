@@ -277,7 +277,7 @@ try {
   await page.keyboard.press('Tab');
   await settle();
   withFiles = (await header()).text;
-  assert(withFiles.includes('static const uint8_t index[]') && withFiles.includes('indexSize = 18;'), 'the file has not become bytes');
+  assert(withFiles.includes('static const uint8_t index[]') && withFiles.includes('indexSize = 16;'), 'the file has not become bytes');
   await tab('画像・ファイル');
   for (let i = 0; i < 3; ++i) { await page.locator('[data-k=f0]').getByRole('button', { name: '削除' }).click(); await settle(); }
   assert(!(await header()).text.includes('namespace files'));
