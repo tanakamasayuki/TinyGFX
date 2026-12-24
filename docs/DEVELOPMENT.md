@@ -233,6 +233,30 @@ stays black you can tell whether the sketch is running.
 
 Confirm the corrected values using the methods in [PANEL_TUNING.md](PANEL_TUNING.md), then add them to the catalogue.
 
+### Looking at what TinyGFXBuilder gives — `tests/manual/builder_m5stack/`, `builder_oled/`
+
+These show the classes the builder writes, in one way of drawing after another. No test on a PC can tell flicker or speed.
+They move on every 6 seconds. The top of the screen says how it is drawn and how long one round takes, and serial (115200) says the same.
+
+```sh
+cd tests/manual/builder_m5stack      # M5Stack Core / BASIC. No wiring. Button A goes on, C goes back
+arduino-cli compile . && arduino-cli upload -p <port> .
+
+cd tests/manual/builder_oled         # an ESP32 and a 128x64 I2C OLED (SDA 21, SCL 22)
+arduino-cli compile . && arduino-cli upload -p <port> .
+```
+
+| Drawn | What to look for |
+| --- | --- |
+| The whole screen, straight (M5Stack) | **It should flicker**: it is there to compare with |
+| The whole screen in bands / both on the OLED | No flicker |
+| Values only, straight (M5Stack) | None on black. The value on the ball blinks, as the ball is drawn again under it |
+| Values only, in bands / both on the OLED | No flicker, and faster than the whole screen |
+| The dialog | Nothing stays behind when it closes, and the values below have moved on |
+
+In all of them, no digit may be left over when a value gets shorter. A picture on the OLED that is two dots off sideways means an SH1106:
+turn on `IS_SH1106` at the top of the sketch.
+
 ### Automated tests on M5Stack — `tests/hw/m5stack/`
 
 Flashes an M5Stack Core / BASIC, reads back the drawn picture and compares it with the

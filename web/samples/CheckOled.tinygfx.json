@@ -1,0 +1,786 @@
+{
+ "format": "tinygfx-builder",
+ "version": 1,
+ "name": "CheckOled",
+ "panel": {
+  "id": "SSD1306_128x64",
+  "rotation": 0,
+  "bus": {
+   "type": "i2c",
+   "address": 60,
+   "sda": null,
+   "scl": null,
+   "clock": null
+  },
+  "rst": -1,
+  "backlight": null,
+  "deselect": [],
+  "bandRows": 8
+ },
+ "code": {
+  "form": "plain",
+  "print": false,
+  "trim": false,
+  "fill": "",
+  "example": "first"
+ },
+ "fonts": [
+  {
+   "id": "body",
+   "source": {
+    "kind": "google",
+    "name": "Silkscreen",
+    "em": 8,
+    "threshold": 128,
+    "weight": 400,
+    "fallback": ""
+   },
+   "sets": [],
+   "chars": "",
+   "ranges": "",
+   "attribution": {
+    "typeface": "Silkscreen",
+    "author": "Jason Kottke",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: Silkscreen"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "",
+    "styleName": "Regular",
+    "ascent": 5,
+    "descent": 1,
+    "lineHeight": 6,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
+     "fallback": {
+      "advance": 4,
+      "width": 0,
+      "xOffset": 0
+     },
+     "format": {
+      "gen": {
+       "em": 8,
+       "threshold": 128,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
+      }
+     }
+    },
+    "glyphs": [
+     {
+      "cp": 32,
+      "xOffset": 0,
+      "yOffset": 0,
+      "xAdvance": 4,
+      "width": 0,
+      "height": 0,
+      "bpp": 1,
+      "data": ""
+     },
+     {
+      "cp": 44,
+      "xOffset": 1,
+      "yOffset": -1,
+      "xAdvance": 4,
+      "width": 2,
+      "height": 2,
+      "bpp": 1,
+      "data": "QIA="
+     },
+     {
+      "cp": 45,
+      "xOffset": 1,
+      "yOffset": -3,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 1,
+      "bpp": 1,
+      "data": "4A=="
+     },
+     {
+      "cp": 46,
+      "xOffset": 1,
+      "yOffset": -1,
+      "xAdvance": 3,
+      "width": 1,
+      "height": 1,
+      "bpp": 1,
+      "data": "gA=="
+     },
+     {
+      "cp": 48,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YJCQkGA="
+     },
+     {
+      "cp": 49,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "wEBAQOA="
+     },
+     {
+      "cp": 50,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "4BBggPA="
+     },
+     {
+      "cp": 51,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "4BBgEOA="
+     },
+     {
+      "cp": 52,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "oKDwICA="
+     },
+     {
+      "cp": 53,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "8IDgEOA="
+     },
+     {
+      "cp": 54,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YIDgkGA="
+     },
+     {
+      "cp": 55,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "8BAgQEA="
+     },
+     {
+      "cp": 56,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YJBgkGA="
+     },
+     {
+      "cp": 57,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YJBwEGA="
+     },
+     {
+      "cp": 97,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YJDwkJA="
+     },
+     {
+      "cp": 98,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "4JDwkOA="
+     },
+     {
+      "cp": 99,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YJCAkGA="
+     },
+     {
+      "cp": 100,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "4JCQkOA="
+     },
+     {
+      "cp": 101,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "4IDggOA="
+     },
+     {
+      "cp": 102,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "4IDggIA="
+     },
+     {
+      "cp": 103,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "cICwkGA="
+     },
+     {
+      "cp": 104,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "kJDwkJA="
+     },
+     {
+      "cp": 105,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 3,
+      "width": 1,
+      "height": 5,
+      "bpp": 1,
+      "data": "gICAgIA="
+     },
+     {
+      "cp": 106,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "EBAQkGA="
+     },
+     {
+      "cp": 107,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "kKDAoJA="
+     },
+     {
+      "cp": 108,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "gICAgOA="
+     },
+     {
+      "cp": 109,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 7,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "iNioiIg="
+     },
+     {
+      "cp": 110,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 7,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "iMiomIg="
+     },
+     {
+      "cp": 111,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "YJCQkGA="
+     },
+     {
+      "cp": 112,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "4JDggIA="
+     },
+     {
+      "cp": 113,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 6,
+      "bpp": 1,
+      "data": "YJCQkGAQ"
+     },
+     {
+      "cp": 114,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "4JDgoJA="
+     },
+     {
+      "cp": 115,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "cIBgEOA="
+     },
+     {
+      "cp": 116,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "4EBAQEA="
+     },
+     {
+      "cp": 117,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 6,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "kJCQkGA="
+     },
+     {
+      "cp": 118,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 7,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "iIhQUCA="
+     },
+     {
+      "cp": 119,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 7,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "iKioqFA="
+     },
+     {
+      "cp": 120,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 7,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "iFAgUIg="
+     },
+     {
+      "cp": 121,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 7,
+      "width": 5,
+      "height": 5,
+      "bpp": 1,
+      "data": "iFAgICA="
+     },
+     {
+      "cp": 122,
+      "xOffset": 1,
+      "yOffset": -5,
+      "xAdvance": 5,
+      "width": 3,
+      "height": 5,
+      "bpp": 1,
+      "data": "4CBAgOA="
+     }
+    ]
+   }
+  },
+  {
+   "id": "big",
+   "source": {
+    "kind": "google",
+    "name": "VT323",
+    "em": 32,
+    "threshold": 128,
+    "weight": 400,
+    "fallback": ""
+   },
+   "sets": [],
+   "chars": "",
+   "ranges": "",
+   "attribution": {
+    "typeface": "VT323",
+    "author": "Peter Hull",
+    "license": "SIL Open Font License 1.1",
+    "licenseUrl": "https://openfontlicense.org/",
+    "origin": "Google Fonts: VT323"
+   },
+   "missing": [],
+   "data": {
+    "format": "lgfx-font-tool/font",
+    "version": 1,
+    "familyName": "",
+    "styleName": "Regular",
+    "ascent": 18,
+    "descent": 0,
+    "lineHeight": 18,
+    "meta": {
+     "issues": [],
+     "sourceFormat": "ttf-raster",
+     "drawProfile": "gfx",
+     "fallback": {
+      "advance": 0,
+      "width": 0,
+      "xOffset": 0,
+      "drawBox": false
+     },
+     "format": {
+      "gen": {
+       "em": 32,
+       "threshold": 128,
+       "bpp": 1,
+       "weight": 400,
+       "italic": false
+      }
+     }
+    },
+    "glyphs": [
+     {
+      "cp": 45,
+      "xOffset": 3,
+      "yOffset": -11,
+      "xAdvance": 13,
+      "width": 7,
+      "height": 3,
+      "bpp": 1,
+      "data": "/v7+"
+     },
+     {
+      "cp": 46,
+      "xOffset": 4,
+      "yOffset": -5,
+      "xAdvance": 13,
+      "width": 4,
+      "height": 5,
+      "bpp": 1,
+      "data": "8PDw8PA="
+     },
+     {
+      "cp": 48,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "PAA8AH8AYwBjAOOA44DjgOOA44DjgOOA44BjAGMAHAA8ADwA"
+     },
+     {
+      "cp": 49,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "HAAcAHwAfAB8ABwAHAAcABwAHAAcABwAHAAcABwA/wD/gP+A"
+     },
+     {
+      "cp": 50,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "fwB/AP+Aw4DDgAOAA4AHAA8ADwAcABwAPABwAHAA/4D/gP+A"
+     },
+     {
+      "cp": 51,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "fwB/AP+A44DjgAOAA4AfAB8AHwADgAOAA4DjgOOA/4B/AH8A"
+     },
+     {
+      "cp": 52,
+      "xOffset": 1,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 11,
+      "height": 18,
+      "bpp": 1,
+      "data": "D8APwB/AG8AbwDPAM8BzwGPAY8D/4P/g/+ADwAPAA8ADwAPA"
+     },
+     {
+      "cp": 53,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 10,
+      "height": 18,
+      "bpp": 1,
+      "data": "/4D/gP+A4ADgAP4A/gD/gPOA84ABwAHAAcDDgMOA/4B+AH4A"
+     },
+     {
+      "cp": 54,
+      "xOffset": 1,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 10,
+      "height": 18,
+      "bpp": 1,
+      "data": "D4APgD+AeAB4APAA8AD/gP+A/4D5wPnA+cB5wHnAD4APgA8A"
+     },
+     {
+      "cp": 55,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "/4D/gP+AA4ADgAcABwAHAA4ADgAeABwAHAA4ADgAeABwAHAA"
+     },
+     {
+      "cp": 56,
+      "xOffset": 2,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 9,
+      "height": 18,
+      "bpp": 1,
+      "data": "fgB+AP+A44DjgOOA44B/AH4APgDjgOOA44DjgOOAfwB+AD4A"
+     },
+     {
+      "cp": 57,
+      "xOffset": 1,
+      "yOffset": -18,
+      "xAdvance": 13,
+      "width": 10,
+      "height": 18,
+      "bpp": 1,
+      "data": "PgA+AP+A84DzgPPA88B/wD/AP8ABwAHAAcADgAOAP4A+AD4A"
+     }
+    ]
+   }
+  }
+ ],
+ "images": [],
+ "files": [],
+ "screens": [
+  {
+   "id": "Main",
+   "background": 0,
+   "items": [
+    {
+     "type": "value",
+     "x": 0,
+     "y": 0,
+     "w": 84,
+     "color": 65535,
+     "align": "left",
+     "font": "body",
+     "size": 1,
+     "bg": 0,
+     "sample": "all, whole",
+     "chars": "abcdefghijklmnopqrstuvwxyz ,",
+     "id": "way"
+    },
+    {
+     "type": "value",
+     "x": 84,
+     "y": 0,
+     "w": 44,
+     "color": 65535,
+     "align": "right",
+     "font": "body",
+     "size": 1,
+     "bg": 0,
+     "sample": "999.9",
+     "chars": "0123456789.",
+     "id": "time"
+    },
+    {
+     "type": "line",
+     "x": 0,
+     "y": 11,
+     "x2": 127,
+     "y2": 11,
+     "color": 65535
+    },
+    {
+     "type": "value",
+     "x": 0,
+     "y": 15,
+     "w": 76,
+     "color": 65535,
+     "align": "right",
+     "font": "big",
+     "size": 1,
+     "bg": 0,
+     "sample": "-12.5",
+     "chars": "0123456789.-",
+     "id": "temp"
+    },
+    {
+     "type": "rect",
+     "x": 86,
+     "y": 14,
+     "w": 42,
+     "h": 24,
+     "r": 4,
+     "fill": true,
+     "color": 65535
+    },
+    {
+     "type": "value",
+     "x": 90,
+     "y": 20,
+     "w": 34,
+     "color": 0,
+     "align": "center",
+     "font": "body",
+     "size": 1,
+     "bg": 65535,
+     "sample": "-12.5",
+     "chars": "0123456789.-",
+     "id": "inverse"
+    },
+    {
+     "type": "area",
+     "x": 0,
+     "y": 42,
+     "w": 128,
+     "h": 22,
+     "id": "graph"
+    }
+   ]
+  },
+  {
+   "id": "Alert",
+   "background": null,
+   "items": [
+    {
+     "type": "rect",
+     "x": 24,
+     "y": 8,
+     "w": 80,
+     "h": 48,
+     "r": 6,
+     "fill": true,
+     "color": 0
+    },
+    {
+     "type": "rect",
+     "x": 24,
+     "y": 8,
+     "w": 80,
+     "h": 48,
+     "r": 6,
+     "fill": false,
+     "color": 65535
+    },
+    {
+     "type": "value",
+     "x": 44,
+     "y": 16,
+     "w": 40,
+     "color": 65535,
+     "align": "center",
+     "font": "big",
+     "size": 1,
+     "bg": 0,
+     "sample": "10",
+     "chars": "0123456789",
+     "id": "seconds"
+    }
+   ]
+  }
+ ]
+}

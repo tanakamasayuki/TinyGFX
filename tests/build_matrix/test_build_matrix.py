@@ -52,17 +52,18 @@ def test_example_builds(profile, example):
     print(f"  {profile:<10} {example:<12} flash={build['flash']:>7} ram={build['ram']}")
 
 
-def test_manual_sketch_builds():
-    """The hardware bring-up sketch (`tests/manual/m5stack/`) has not rotted.
+@pytest.mark.parametrize("name,profile", [("m5stack", "m5stack"), ("builder_m5stack", "m5stack"), ("builder_oled", "esp32")])
+def test_manual_sketch_builds(name, profile):
+    """The sketches to look at on real hardware (`tests/manual/`) have not rotted.
 
-    It is never run automatically - it only means anything on real hardware.
-    **This only builds it.** See docs/DEVELOPMENT.md.
+    They are never run automatically - they only mean anything on real hardware.
+    **This only builds them.** See docs/DEVELOPMENT.md.
     """
-    if not tb.can_build(PROFILE_CORE["m5stack"]):
+    if not tb.can_build(PROFILE_CORE[profile]):
         pytest.skip("the esp32 platform is not pinned in tinygfx_build.PLATFORMS")
-    build = tb.compile_profile(tb.REPO / "tests" / "manual" / "m5stack", "m5stack")
+    build = tb.compile_profile(tb.REPO / "tests" / "manual" / name, profile)
     assert build["flash"] is not None
-    print(f"  manual     m5stack      flash={build['flash']:>7} ram={build['ram']}")
+    print(f"  manual     {name:<12} flash={build['flash']:>7} ram={build['ram']}")
 
 
 def test_bringup_sketch_builds_both_branches():

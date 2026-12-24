@@ -229,6 +229,30 @@ MADCTL とオフセットの表が実物と合っているか、の 3 つです�
 
 直した値は [PANEL_TUNING.ja.md](PANEL_TUNING.ja.md) の方法で確かめてから、カタログに入れます。
 
+### TinyGFXBuilder の出力を目で見る — `tests/manual/builder_m5stack/`・`builder_oled/`
+
+ビルダーが書き出したクラスを、描き方を変えながら順に出します。ちらつきと速さは、PC の検査では分かりません。
+6 秒ごとに切り替わり、画面の上に描き方と 1 回にかかった時間を出します。同じものがシリアル（115200）にも出ます。
+
+```sh
+cd tests/manual/builder_m5stack      # M5Stack Core / BASIC。配線は不要。ボタン A で次、C で前
+arduino-cli compile . && arduino-cli upload -p <ポート> .
+
+cd tests/manual/builder_oled         # ESP32 と 128x64 の I2C OLED（SDA 21、SCL 22）
+arduino-cli compile . && arduino-cli upload -p <ポート> .
+```
+
+| 描き方 | 見るところ |
+| --- | --- |
+| 画面全体を直接（M5Stack） | **ちらつくのが正しい**（比べるための画面） |
+| 画面全体を帯で / OLED の両方 | ちらつかない |
+| 値だけを直接（M5Stack） | 黒地の値はちらつかない。球の上の値は、球ごと描き直すのでまたたく |
+| 値だけを帯で / OLED の両方 | ちらつかない。全体より速い |
+| ダイアログ | 閉じたあとに跡が残らず、下の値が進んでいる |
+
+どの画面でも、値が短くなったときに前の字が残らないことを見ます。OLED の絵が横に 2 ドットずれるときは SH1106 なので、
+スケッチの先頭の `IS_SH1106` を有効にします。
+
 ### M5Stack での自動テスト — `tests/hw/m5stack/`
 
 M5Stack Core / BASIC に書き込み、描いた絵を読み戻して、ホストで作った正解

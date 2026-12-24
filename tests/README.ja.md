@@ -77,6 +77,7 @@ tests/
   sh1106/             SH1106 の配線。SSD1306 と同じ絵になること
   build_matrix/       examples が ch32v003 / uno / esp32 / m5stack でビルドできるか（実行はしない）
   manual/m5stack/     **実機検証スケッチ。** pytest では走らない（ビルドだけ検査する）
+  manual/builder_*/   **TinyGFXBuilder の出力を実機で見るスケッチ。** 描き方を順に切り替える（ビルドだけ検査する）
 ```
 
 ## 値の受け渡し

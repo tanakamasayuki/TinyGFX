@@ -163,6 +163,44 @@ const SAMPLES = {
     ] });
     return p;
   },
+  // For looking at on real panels (tests/manual/builder_m5stack and builder_oled).
+  async CheckColor() {
+    const p = project('CheckColor', structuredClone(model.BOARDS.find((b) => b.id === 'm5stack-core').panel));
+    await font(p, 'body', 'Roboto', 18);
+    await font(p, 'big', 'Roboto', 48);
+    p.images.push(await disc('ball', 72, Array.from({ length: 24 }, (_, i) => [255 - i * 6, 60 + i * 6, i * 10])));
+    p.screens.push({ id: 'Main', background: 0, items: [
+      { type: 'rect', x: 0, y: 0, w: 320, h: 28, r: 0, fill: true, color: 0x1945 },
+      value('way', 8, 5, 210, 'whole screen, straight', 'abcdefghijklmnopqrstuvwxyz ,', { align: 'left', bg: 0x1945 }),
+      value('time', 222, 5, 90, '999.9 ms', '0123456789. ms', { color: 0xffe0, bg: 0x1945 }),
+      { type: 'rect', x: 8, y: 36, w: 210, h: 92, r: 8, fill: false, color: 0x4a69 },
+      text('Temperature', 18, 42), text('Humidity', 18, 104), value('temp', 50, 63, 158, '-12.5', '0123456789.-', { font: 'big' }),
+      value('humidity', 110, 104, 98, '100.0%', '0123456789.%', { color: 0x07ff }),
+      { type: 'image', image: 'ball', x: 236, y: 44 }, value('onBall', 240, 70, 64, '-12.5', '0123456789.-', { align: 'center', bg: null }),
+      { type: 'rect', x: 7, y: 135, w: 306, h: 98, r: 0, fill: false, color: 0x4a69 }, area('graph', 8, 136, 304, 96),
+    ] });
+    p.screens.push({ id: 'Alert', background: null, items: [
+      { type: 'rect', x: 60, y: 60, w: 200, h: 110, r: 10, fill: true, color: 0xa000 }, { type: 'rect', x: 60, y: 60, w: 200, h: 110, r: 10, fill: false, color: 0xffff },
+      text('Closing in', 160, 72, { align: 'center' }), value('seconds', 120, 100, 80, '10', '0123456789', { align: 'center', font: 'big', bg: 0xa000 }),
+    ] });
+    return p;
+  },
+  async CheckOled() {
+    const p = project('CheckOled', { ...model.panelDefaults('SSD1306_128x64'), bandRows: 8 });
+    await font(p, 'body', 'Silkscreen', 8);
+    await font(p, 'big', 'VT323', 32);
+    p.screens.push({ id: 'Main', background: 0, items: [
+      value('way', 0, 0, 84, 'all, whole', 'abcdefghijklmnopqrstuvwxyz ,', { align: 'left' }), value('time', 84, 0, 44, '999.9', '0123456789.'),
+      { type: 'line', x: 0, y: 11, x2: 127, y2: 11, color: 0xffff },
+      value('temp', 0, 15, 76, '-12.5', '0123456789.-', { font: 'big' }), { type: 'rect', x: 86, y: 14, w: 42, h: 24, r: 4, fill: true, color: 0xffff },
+      value('inverse', 90, 20, 34, '-12.5', '0123456789.-', { align: 'center', color: 0, bg: 0xffff }), area('graph', 0, 42, 128, 22),
+    ] });
+    p.screens.push({ id: 'Alert', background: null, items: [
+      { type: 'rect', x: 24, y: 8, w: 80, h: 48, r: 6, fill: true, color: 0 }, { type: 'rect', x: 24, y: 8, w: 80, h: 48, r: 6, fill: false, color: 0xffff },
+      value('seconds', 44, 16, 40, '10', '0123456789', { align: 'center', font: 'big' }),
+    ] });
+    return p;
+  },
 };
 /** Settings the samples do not touch, to be compiled on real cores. */
 const committed = (name) => read(new URL(`${name}${model.FILE_SUFFIX}`, PROJECTS));
@@ -219,6 +257,10 @@ const PROJECTS = new URL('web/samples/', ROOT);
 const RUN = {
   'builder_color/ColorDisplay.h': (p) => (p.name === 'ColorDisplay' ? p : null),
   'builder_color/ColorBands.h': (p) => (p.name === 'ColorDisplay' ? { ...p, panel: { ...p.panel, bandRows: 7 } } : null),
+  'manual/builder_m5stack/Straight.h': (p) => (p.name === 'CheckColor' ? { ...p, code: { ...p.code, form: 'class' } } : null),
+  'manual/builder_m5stack/Bands.h': (p) => (p.name === 'CheckColor' ? { ...p, code: { ...p.code, form: 'class' }, panel: { ...p.panel, bandRows: 8 } } : null),
+  'manual/builder_oled/Whole.h': (p) => (p.name === 'CheckOled' ? { ...p, code: { ...p.code, form: 'class' }, panel: { ...p.panel, bandRows: 0 } } : null),
+  'manual/builder_oled/Bands.h': (p) => (p.name === 'CheckOled' ? { ...p, code: { ...p.code, form: 'class' } } : null),
   'builder_mono/MonoDisplay.h': (p) => (p.name === 'MonoDisplay' ? p : null),
   'builder_mono/MonoClass.h': (p) => (p.name === 'MonoDisplay' ? { ...p, code: { ...p.code, form: 'class' } } : null),
 };
