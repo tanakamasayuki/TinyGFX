@@ -116,7 +116,8 @@ void loop() {
   `setAutoClear(false)`。
 - フォントや色の設定は `canvas.gfx()` が返す `TinyGFX&` にします。`render` をまたいで残ります。
 - 回転は `canvas.setRotation(r)` で変えます。
-- ラムダの代わりに関数ポインタも渡せます: `canvas.render(fn, &ctx)`（`void fn(TinyGFX&, void*)`）。
+- 描画を関数にしてあるなら、名前だけ渡せます: `canvas.render(drawMain)`（`void drawMain(TinyGFX& g)`）。
+  値を添えて渡す形もあります: `canvas.render(fn, &ctx)`（`void fn(TinyGFX&, void*)`）。
   大きさは同じです。
 
 フラッシュは約 +1,050 バイト、RAM は帯バッファのぶんだけ増えます。

@@ -27,7 +27,7 @@ void drawMain(TinyGFX& g) {
 void setup() {
   Wire.begin();
   lcd.begin();
-  panel.render(lcd, [](TinyGFX& g) { drawMain(g); });
+  panel.render(lcd, drawMain);
 }
 
 void loop() {

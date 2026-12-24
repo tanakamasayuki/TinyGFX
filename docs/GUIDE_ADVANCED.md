@@ -119,8 +119,9 @@ void loop() {
 - Set fonts and colours on the `TinyGFX&` returned by `canvas.gfx()`. They persist across `render`
   calls.
 - Change rotation with `canvas.setRotation(r)`.
-- You can pass a function pointer instead of a lambda: `canvas.render(fn, &ctx)`
-  (`void fn(TinyGFX&, void*)`). The size is the same.
+- If the drawing is a function already, its name is enough: `canvas.render(drawMain)`
+  (`void drawMain(TinyGFX& g)`). There is also a form that takes a value along:
+  `canvas.render(fn, &ctx)` (`void fn(TinyGFX&, void*)`).
 
 It costs about +1,050 bytes of flash, plus RAM for the band buffer.
 

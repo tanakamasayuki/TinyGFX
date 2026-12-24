@@ -171,16 +171,15 @@ export function makeSketch(whole, ctx) {
   // In bands or pages the drawing is a function that is called several times over.
   const paged = !!e && mono && p.bufferPages > 0;
   const band = !!e && p.bandRows > 0;
-  const inParts = (body) => (band ? `canvas.render([](TinyGFX& g) {${body}});` : `panel.render(lcd, [](TinyGFX& g) {${body}});`);
+  const inParts = (draw) => (band ? `canvas.render(${draw});` : `panel.render(lcd, ${draw});`);
   const send = mono && !paged ? '  panel.display();\n' : '';
   if (screens.length) {
     const [first] = screens;
-    const drawn = (x, g) => `${names.get(`draw ${x.id}`)}(${g});`;
+    const nameOf = (x) => names.get(`draw ${x.id}`);
     // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
-    const call = (x) => (!paged && !band ? drawn(x, 'lcd')
-      : inParts(` ${x.background === null && x !== first ? `${drawn(first, 'g')} ` : ''}${drawn(x, 'g')} `));
+    const call = (x) => (!paged && !band ? `${nameOf(x)}(lcd);`
+      : inParts(x.background === null && x !== first ? `[](TinyGFX& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)));
     if (first.background === null && !paged && !band) s += '  lcd.fillScreen(0x0000);\n';
-    if (first.background !== null && band) s += '  canvas.setAutoClear(false);  // the screens fill themselves\n';
     s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
   } else {
     const [first] = ctx.fonts;
@@ -189,7 +188,7 @@ export function makeSketch(whole, ctx) {
     const text = first ? String.fromCodePoint(...(typed.length ? typed : first[1].needed).filter((c) => !first[1].absent.includes(c)).slice(0, 8)) : '';
     const body = (g, pad) => (first ? `${pad}${g}.setFont(&${names.get(`font ${first[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
       : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
-    s += paged || band ? `  ${inParts(`\n${body('g', '    ')}  `)}\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
+    s += paged || band ? `  ${inParts(`[](TinyGFX& g) {\n${body('g', '    ')}  }`)}\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
   }
   // Last: what the panel holds at power-on is never seen.
   if (e && p.backlight) s += `  pinMode(${p.backlight.pin}, OUTPUT);  // backlight\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n`;

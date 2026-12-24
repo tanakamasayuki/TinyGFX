@@ -38,8 +38,7 @@ void drawMain(TinyGFX& g) {
 
 void setup() {
   canvas.begin();
-  canvas.setAutoClear(false);  // the screens fill themselves
-  canvas.render([](TinyGFX& g) { drawMain(g); });
+  canvas.render(drawMain);
 }
 
 void loop() {
