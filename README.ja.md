@@ -52,7 +52,7 @@ void loop() {}
 スケッチに入れます（[docs/FONTS.ja.md](docs/FONTS.ja.md)）。
 
 **[TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/)** を使うと、パネルの設定、フォント、画面の配置をブラウザで決めて、
-ヘッダ 1 つにまとめられます。パネルとフォントだけでも使えます（[使い方](docs/BUILDER.ja.md)）。
+そのまま動くスケッチを 1 つ作れます。パネルとフォントだけでも使えます（[使い方](docs/BUILDER.ja.md)）。
 
 ## 対応しているもの
 

@@ -401,8 +401,7 @@ export function editorView(app) {
       textField(L('メモ（コードと AI にも伝わる）', 'Note (also in the code, and for the AI)'), 'screen-note', screen.note, (v) => editScreen({ note: v || undefined }), { class: 'wide' })),
     h('h3', {}, L('部品（下が手前）', 'Items (last is on top)')),
     h('ul', { class: 'list' }, screen.items.map((it, i) => h('li', {},
-      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it), it.hidden && h('small', {}, ` (${L('隠す', 'hidden')})`))))),
-    h('p', { class: 'dim' }, L('値の文字と「コードから描く」部品は、ほかの部品を全部描いたあとに描かれます。', 'Values, and items drawn from the code, are drawn after everything else.')));
+      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it), it.hidden && h('small', {}, ` (${L('隠す', 'hidden')})`))))));
 
   // ---- the middle ----
   const setPref = (patch) => {

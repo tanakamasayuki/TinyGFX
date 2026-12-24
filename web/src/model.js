@@ -24,7 +24,7 @@ export const BOARDS = [
     panel: {
       id: 'ILI9342_320x240', rotation: 0, rst: 33,
       bus: { type: 'spi', begin: true, dc: 27, cs: 14, freq: 24000000 },
-      backlight: { pin: 32, on: 1 }, deselect: [4], bandRows: 16,
+      backlight: { pin: 32, on: 1 }, deselect: [4], bandRows: 0,
     },
   },
 ];

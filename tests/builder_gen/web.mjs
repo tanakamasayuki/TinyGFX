@@ -118,7 +118,7 @@ try {
   // Straight to the panel, or in bands: the size of the buffer goes with the width.
   await page.locator('[data-k=band]').selectOption({ index: 1 });
   await settle();
-  assert((await sketch()).text.includes('uint16_t band[240 * 1];'));
+  assert((await sketch()).text.includes('uint16_t buffer[240 * 1];'));
   await page.locator('[data-k=band]').selectOption({ index: 0 });
   await settle();
 
@@ -191,7 +191,7 @@ try {
   await page.locator('[data-k=set-ascii]').check();
   await stats('95 文字');
   h = await sketch();
-  assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('\nconst TinyGFXFontRef fontBody') && h.text.includes('uint16_t band[320 * 16];'));
+  assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('\nconst TinyGFXFontRef fontBody') && h.text.includes('TinyGFXPanelILI9342_320x240 panel(') && !h.text.includes('TileCanvas'));
 
   // A picture.
   await tab('画像・ファイル');
@@ -414,7 +414,7 @@ try {
   await page.locator('[data-k=screen-up]').click();
   await settle();
   h = await sketch();
-  assert(h.text.indexOf('void drawScreen(') < h.text.indexOf('void drawMain(') && h.text.split('fillScreen(').length === 2, 'the order, or the screen without a background');
+  assert(h.text.indexOf('void drawScreen(') < h.text.indexOf('void drawMain(') && h.text.split('g.fillScreen(').length === 2 && h.text.includes('  lcd.fillScreen(0x0000);\n  drawScreen(lcd);'), 'the order, or the screen without a background');
   const taken = await downloaded(() => page.getByRole('button', { name: 'PNG' }).click());
   assert(taken.name === 'Screen.png' && taken.text.includes('PNG'));
   await shot('dialog');
@@ -450,7 +450,7 @@ try {
     { id: 'Setup', items: [] }] }) + '\n```');
   await page.locator('[data-k=ai-take]').waitFor();
   const outcome = await page.locator('[data-k=ai-result]').textContent();
-  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', ' B) .0123456789', 'はみ出しています', 'なくなる名前: Main::', '変わる画面: Setup']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
+  for (const x of ['Main — 置き換え', 'Setup — 追加', 'big (Orbitron', ' B) .0123456789', 'はみ出しています', 'なくなる部品: Main / value_class', '変わる画面: Setup']) assert(outcome.includes(x), `${x} is not in: ${outcome}`);
   assert.equal(await page.locator('.try canvas').count(), 3);
   // The chat has the rules now: the next request leaves them out.
   await page.locator('[data-k=ai-reply]').blur();

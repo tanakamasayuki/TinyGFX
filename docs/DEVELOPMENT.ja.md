@@ -105,9 +105,9 @@ uv run pytest linkprune -v   # 1 つだけ
 | `clifont/`・`u8g2/` | 実際のフォントツールが出したフォントを描ける |
 | `image_fmt/`・`image_oracle/` | どの符号化でも同じ絵。変換ツールの出力がツール自身の画素と一致 |
 | `hostbus/`・`monospi/`・`softi2c/`・`i2c/` | 本物のバスが流したバイトを拾って画に戻す。トランザクションの作法 |
-| `builder_color/`・`builder_mono/`・`builder_every/` | TinyGFXBuilder のヘッダが描く絵。ページのプレビューと 1 画素も違わない、値を短くしても前の字が残らない、`TileCanvas` でも同じ絵 |
-| `builder_size/` | 見本のヘッダと、設定をいろいろ変えて書き出したスケッチが、各マイコンでビルドできる |
-| `builder_gen/` | 見本のヘッダが最新。ページを Chrome で最初から最後まで操作する（Node か Chrome が無ければ飛ばす） |
+| `builder_color/`・`builder_mono/` | TinyGFXBuilder の見本のスケッチを、PC 上のコアで `setup()` から動かした絵。ページのプレビューと 1 画素も違わない、値を短くしても前の字が残らない |
+| `builder_size/` | 設定をいろいろ変えて書き出したスケッチが、各マイコンでそのままビルドできる |
+| `builder_gen/` | 見本のスケッチが最新。設定をいろいろ変えて書き出したスケッチが、直接でも帯でもプレビューと同じ絵を描く。ページを Chrome で最初から最後まで操作する（Node か Chrome が無ければ飛ばす） |
 | `window/`・`ili9341/`・`ili9342/`・`panels/` | 回転の MADCTL、原点オフセット、初期化の列、カタログの値 |
 
 ## 4. パネルを追加する
@@ -176,8 +176,10 @@ python3 tools/gen_text_font.py --check   # 最新か確かめるだけ
 
 ### TinyGFXBuilder の見本
 
-`web/samples/` のプロジェクトと、そこから書き出した `tests/common_libs/tgfx_builder/src/`・
-`examples/BuilderDisplay/ColorDisplay.h` は、`web/src/` を変えたら作り直します。
+`web/samples/` のプロジェクトから書き出した `tests/builder_color/`（`ColorDisplay.h`・`ColorBands.h`）と
+`tests/builder_mono/MonoDisplay.h` は、`web/src/` を変えたら作り直します。中身はページが出すスケッチそのままで、
+テストから include できるように拡張子だけを `.h` にしてあります。
+`examples/BuilderDisplay` は、書き出したスケッチを手で書き換えたものなので、作り直しません。
 
 ```sh
 cd tests/builder_gen

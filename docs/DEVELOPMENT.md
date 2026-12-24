@@ -108,9 +108,9 @@ The configuration sketches are in `tests/constructs/`.
 | `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
-| `builder_color/`, `builder_mono/`, `builder_every/` | What TinyGFXBuilder's headers draw: the same as the page's preview to the pixel, nothing left behind by a shorter value, the same picture through `TileCanvas` |
-| `builder_size/` | The reference headers, and sketches exported with all sorts of settings, build on each MCU |
-| `builder_gen/` | The reference headers are up to date; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
+| `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
+| `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
+| `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
 | `window/`, `ili9341/`, `ili9342/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
 
 ## 4. Adding a panel
@@ -180,8 +180,10 @@ python3 tools/gen_text_font.py --check   # only check it is current
 
 ### TinyGFXBuilder examples
 
-The projects in `web/samples/`, and the headers exported from them to `tests/common_libs/tgfx_builder/src/`
-and `examples/BuilderDisplay/ColorDisplay.h`, have to be rebuilt after a change in `web/src/`.
+What is exported from the projects in `web/samples/` - `ColorDisplay.h` and `ColorBands.h` in `tests/builder_color/`,
+`MonoDisplay.h` in `tests/builder_mono/` - has to be rebuilt after a change in `web/src/`. They are the page's sketches
+as they come, with the extension `.h` only so that a test can include them.
+`examples/BuilderDisplay` is an exported sketch changed by hand, so it is not rebuilt.
 
 ```sh
 cd tests/builder_gen

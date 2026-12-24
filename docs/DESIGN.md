@@ -219,9 +219,16 @@ decoder, so baselines line up even when chained fonts differ in height.
 
 ## 9. Flicker is handled by "putting a target in between"
 
-Tiled drawing (`TinyGFXTileCanvas`) is built without touching the drawing core. It places a RAM
-buffer as a target in front of the panel and calls the same drawing function for each band with a
-different offset and clip. Tests confirm that changing the band height doesn't change a single pixel.
+Tiled drawing (`TinyGFXTileCanvas`) is built without touching how shapes and text are drawn. It places
+a RAM buffer as a target in front of the panel and calls the same drawing function for each band with a
+different offset and clip. All the core has for it is `setTarget()`, which swaps where drawing goes. With
+that, the `lcd` used for direct drawing serves for the bands too, and there is one font and color setting,
+not two. Drawing a part of the screen works the same way, with bands over that part only.
+Tests confirm that changing the band height doesn't change a single pixel.
+
+On an SSD1306 / SH1106 the panel itself holds the buffer, so `panel.render()` does the same job; it is
+written the same way. `TinyGFXText` and `pushVBitmap`, which send 8 rows at a time, are not part of this:
+they are special features, small because they only work on those panels.
 
 There are no sprites (`createSprite`). A RAM buffer is just another target, so creating a `TinyGFX`
 on a `TinyGFXMemoryTarget` does the same job.
