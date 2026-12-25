@@ -19,6 +19,8 @@
 使っていない機能はフラッシュに載らないので、増分は例によって違います。増分は空のスケッチからで、
 I2C の例（Oled〜）には `Wire` で送る処理のぶん（約 2.5 KB）も入っています。
 
+下に載せた絵は、スケッチをテスト環境で動かして取り出した、実際に描かれるものです。OLED の絵は縦横 3 倍にしてあります。
+
 ## どれから見るか
 
 | やりたいこと | 例 |
@@ -53,6 +55,8 @@ include とパネルのクラス名を替えます。色が反転する、左右
 
 [HelloWorld.ino](HelloWorld/HelloWorld.ino) — 紺色の四角に白い枠を付け、その中に `12:34` と書きます。
 
+![紺色の四角に 12:34](../docs/images/examples/HelloWorld.png)
+
 ```cpp
 TinyGFXBusSoftSPI bus(PIN_SCK, PIN_MOSI, PIN_DC, PIN_CS);   // どうやって送るか
 TinyGFXPanelST7789_240x240 panel(bus, PIN_RST);             // 何に送るか
@@ -66,7 +70,7 @@ TinyGFX lcd(panel);                                         // 描く人
   組です。`setFont()` を呼ぶまで、文字は何も出ません。
 - このフォントには**数字と `:` `.` と空白しか入っていません**。`"Hello"` と書いても出ないので、
   ほかの文字を使うときは[フォントを作り直します](#フォント)。
-- `setTextSize(2)` は縦横 2 倍です。8 ドットのフォントが 16 ドットになります。
+- `setTextSize(6)` は縦横 6 倍です。高さ 6 ドットの数字が 36 ドットになります。
 
 **値を書き換えるには。** `setTextColor()` に 2 つ目の色（背景）を渡すと、文字の後ろを塗りながら書くので、
 前の字を消さずに上書きできます。起動からの時間を出すなら、`loop()` を次のようにします。
@@ -80,11 +84,11 @@ void loop() {
   const char text[] = {(char)('0' + m / 600), (char)('0' + m / 60 % 10), ':',
                        (char)('0' + m % 60 / 10), (char)('0' + m % 10), 0};
   lcd.setTextColor(TFT_WHITE, TFT_NAVY);                      // 四角の色を背景に
-  lcd.drawString(text, 16, 11);
+  lcd.drawString(text, 45, 102);
 }
 ```
 
-桁数が変わる値なら、`lcd.drawString(text, 16, 11, 90);` のように、いちばん長いときの幅を最後に渡します。
+桁数が変わる値なら、`lcd.drawString(text, 45, 102, 150);` のように、いちばん長いときの幅を最後に渡します。
 短くなって余った所も背景の色で塗るので、前の字が残りません。
 
 `fillRect()` で消してから書くと、消えた瞬間が見えてちらつきます。上書きならそれがありません。
@@ -93,6 +97,8 @@ void loop() {
 
 [Shapes.ino](Shapes/Shapes.ino) — 線・四角・角丸・円・三角を、枠だけのものと塗りつぶしで 1 つずつ描きます。
 図形の引数を調べるときの見本です。
+
+![枠だけの図形と塗りつぶした図形](../docs/images/examples/Shapes.png)
 
 | 図形 | 引数 |
 | --- | --- |
@@ -118,6 +124,8 @@ lcd.clearClipRect();                     // 戻し忘れると、以後の描画
 
 [FlickerFree.ino](FlickerFree/FlickerFree.ino) — 枠の中を円が跳ね回ります。毎回画面全体を描き直していますが、
 ちらつきません。
+
+![枠の中の円](../docs/images/examples/FlickerFree.png)
 
 直接描くと「消す → 描く」の途中がパネルに見えます。`TinyGFXTileCanvas` は画面を横長の帯に分け、
 **RAM の中で 1 帯ぶんを描き終えてから**送るので、途中が見えません。
@@ -165,6 +173,8 @@ canvas.render(drawScene, ball.x - 19, ball.y - 19, 39, 39);    // loop() では�
 [HardwareSPI.ino](HardwareSPI/HardwareSPI.ino) — 色を変えながら四角を入れ子に描きます。
 [HelloWorld](#helloworld) と違うのはバスの宣言と、`SPI.begin()` だけです。
 
+![入れ子の四角](../docs/images/examples/HardwareSPI.png)
+
 ```cpp
 TinyGFXBusSPI bus(SPI, /*dc*/3, /*cs*/4, /*freq*/24000000UL);
 
@@ -187,6 +197,8 @@ CH32V003 では、コアによってハードウェア SPI がまだ使えませ
 
 [OledI2C.ino](OledI2C/OledI2C.ino) — 128x64 の OLED に、枠・四角・円・`12:34` を出します。描く関数は
 カラーと同じです。違いは 2 つあります。
+
+![枠、四角、円、12:34](../docs/images/examples/OledI2C.png)
 
 ```cpp
 static uint8_t framebuffer[TinyGFXPanelSSD1306_128x64::kBufferBytes];   // 1,024 バイト
@@ -235,6 +247,8 @@ panel.render(lcd, drawScene);
 [OledText.ino](OledText/OledText.ino) — OLED に文字だけを出します。画面のバッファもフォントの用意も要らない、
 いちばん小さい方法です。`print()` した文字がそのままパネルに送られます。
 
+![文字の行と、電池と電波の印](../docs/images/examples/OledText.png)
+
 ```cpp
 TinyGFXBusI2C bus(Wire, 0x3C);
 TinyGFXText<TINYGFX_PANEL> text(bus);   // TINYGFX_PANEL は include したパネルを指す
@@ -269,6 +283,8 @@ text.clearTo(8);        // 5 + 3。8 列目より右は残る
 [OledText16.ino](OledText16/OledText16.ino) — 真ん中に大きな温度、上下に小さなラベルを出します。
 温度は 0.5 秒ごとに変わります。
 
+![大きな 23.5 と小さなラベル](../docs/images/examples/OledText16.png)
+
 ```cpp
 TinyGFXText<TINYGFX_PANEL> small(bus);     // 25 文字 × 8 行
 TinyGFXText16<TINYGFX_PANEL> big(bus);     // 18 文字 × 4 行
@@ -299,6 +315,8 @@ small.clearToEndOfLine();                    // 桁が減ったときの跡を�
 
 [OledTextGraph.ino](OledTextGraph/OledTextGraph.ino) — 上の 3 行に今の値と最小・最大、その下に流れるグラフを
 出します。文字は `TinyGFXText`、グラフは `TinyGFX` です。
+
+![3 行の文字の下にグラフ](../docs/images/examples/OledTextGraph.png)
 
 | 段 | ドット | 描くもの |
 | --- | --- | --- |
@@ -336,6 +354,8 @@ static uint8_t readLevel() {
 [TinyGFXBuilder](../docs/BUILDER.ja.md) が書き出したスケッチを、手で書き換えて仕上げました。ページで
 見本の「カラーの画面」を開くと、元の画面を見られます。バッファは使わず、パネルに直接描いています。
 
+![棒グラフの付いた室内モニター](../docs/images/examples/BuilderDisplay.png)
+
 書き換えたのは次の 3 つです。
 
 | 関数 | 元 | 変えたこと |
@@ -370,6 +390,10 @@ g.drawRightString(text, 232, 6, 52);    // 最後の 52 が幅
 28 度を超えると、上に警告が開きます。[TinyGFXBuilder](../docs/BUILDER.ja.md) の見本「何枚かの画面とダイアログ」を書き出し、
 `// ---- by hand` より下を手で書きました。センサーの代わりに温度を上げ下げしているので、つなぐのは OLED だけです。
 
+| 今の室温 | 最高と最低 | 警告 |
+| --- | --- | --- |
+| ![OLED に出した今の室温](../docs/images/examples/BuilderScreens.png) | ![OLED に出した最高と最低](../docs/images/examples/BuilderScreens-2.png) | ![OLED に出した警告](../docs/images/examples/BuilderScreens-3.png) |
+
 画面 1 枚がクラス 1 つになっています。使うのは次の 2 つだけです。
 
 ```cpp
@@ -403,6 +427,8 @@ if (shown != &alertScreen) alertScreen.show();
 [M5StackBasic.ino](M5StackBasic/M5StackBasic.ino) — M5Stack Core / BASIC 専用です。配線が要らないので、
 実機で最初に試すのに向いています。
 
+![色の帯、数字、図形](../docs/images/examples/M5StackBasic.png)
+
 ```sh
 arduino-cli compile --profile m5stack -u -p /dev/ttyUSB0 examples/M5StackBasic
 ```
@@ -428,10 +454,10 @@ arduino-cli compile --profile m5stack -u -p /dev/ttyUSB0 examples/M5StackBasic
 ## フォント
 
 TinyGFX にはフォントが入っていないので、HelloWorld・OledI2C・M5StackBasic は `tgfx_clock.h` を同梱しています。
-数字と `:` `.` 空白の 13 文字だけのフォント（データ 71 バイト）で、次のコマンドで作ったものです。
+数字と `:` `.` 空白の 13 文字だけのフォント（データ 97 バイト）で、次のコマンドで作ったものです。
 
 ```sh
-npx lgfx-font-tool build --font lgfxJapanGothic_8 --chars ':. ' --sets digits --format cellfont --out tgfx_clock.h --name tgfxClock
+npx lgfx-font-tool build --font efontJA_10 --chars ':. ' --sets digits --format cellfont --out tgfx_clock.h --name tgfxClock
 ```
 
 ほかの文字を出したいときは、[FONTS.ja.md](../docs/FONTS.ja.md) の手順で作って差し替えてください。

@@ -26,6 +26,10 @@ void setup() {
 void loop() {}
 ```
 
+| [BuilderDisplay](examples/README.md#builderdisplay) | [Shapes](examples/README.md#shapes) | [BuilderScreens](examples/README.md#builderscreens) (OLED) |
+| --- | --- | --- |
+| ![An indoor monitor](docs/images/examples/BuilderDisplay.png) | ![Shapes as outlines and filled](docs/images/examples/Shapes.png) | ![The temperature now, on an OLED](docs/images/examples/BuilderScreens.png) |
+
 ## Features
 
 | | |
@@ -127,3 +131,4 @@ on GitHub and install it with "Add .ZIP Library" in the Arduino IDE.
 
 MIT. See [LICENSE](LICENSE). The initialization values of the GC9A01, JD9853 and ILI9342E drivers come from
 [LovyanGFX](https://github.com/lovyan03/LovyanGFX) and are under its BSD license: [LICENSE-LovyanGFX.txt](LICENSE-LovyanGFX.txt).
+The digits in `tgfx_clock.h` of three examples are from /efont/, BSD-style too: [LICENSE-efont.txt](LICENSE-efont.txt).

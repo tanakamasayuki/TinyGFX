@@ -78,8 +78,10 @@ jobs:
           chk --sets digits --chars "℃"              --name tgfxDigitsChain  --out "$F/tgfx_digits_chain.h"
           chk --sets digits --chars "℃" --max-chain 1 --name tgfxDigitsSparse --out "$F/tgfx_digits_sparse.h"
           chk --sets ascii                           --name tgfxAscii        --out "$F/tgfx_ascii.h"
+          # 例のフォントだけは、8 ドットでも形の崩れない efont から
           for d in examples/HelloWorld examples/OledI2C examples/M5StackBasic tests/manual/m5stack; do
-            chk --sets digits --chars ":. " --name tgfxClock --out "$d/tgfx_clock.h"
+            npx --yes lgfx-font-tool build --font efontJA_10 --format cellfont --check \
+              --sets digits --chars ":. " --name tgfxClock --out "$d/tgfx_clock.h"
           done
           # u8g2 も同じ書体から。--no-wrapper でデータ配列だけ出す
           u8g2() {

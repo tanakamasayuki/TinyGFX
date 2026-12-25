@@ -5,6 +5,10 @@
 パネルをつないで、図形と文字を出すところまでを順に説明します。
 Arduino IDE でスケッチを書き込めることを前提にしています。
 
+**自分で書く前に、まず映してみたいとき**は、ブラウザで使う [TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/) が早道です。
+一覧からパネルを選び、ピンの番号と書体を決めると、文字が 1 行出るスケッチがそのままできます
+（[使い方](BUILDER.ja.md#1-最初の-1-枚)）。このガイドは、そのスケッチを読むときにも役立ちます。
+
 ## 1. 3 つの部品
 
 TinyGFX のスケッチは、いつも同じ 3 行で始まります。
@@ -43,6 +47,8 @@ include しなかったバスやパネルのコードは、フラッシュに 1 
 | 1.8 インチ 128x160（ST7735） | `panels/ST7735_128x160.h` |
 | 0.96 インチ 80x160（ST7735） | `panels/ST7735_80x160.h` |
 | 2.4〜2.8 インチ 240x320（ILI9341） | `panels/ILI9341_240x320.h` |
+| 1.28 インチの丸型 240x240（GC9A01） | `panels/GC9A01_240x240.h` |
+| M5Stack Core / BASIC の画面（ILI9342C） | `panels/ILI9342_320x240.h` |
 | 0.96 インチ 128x64 OLED（SSD1306） | `panels/SSD1306_128x64.h` |
 | 0.91 インチ 128x32 OLED（SSD1306） | `panels/SSD1306_128x32.h` |
 | 1.3 インチ 128x64 OLED（SH1106） | `panels/SH1106_128x64.h` |
@@ -250,6 +256,10 @@ lcd.fillTriangle(120, 200, 150, 150, 180, 200, TFT_ORANGE);
 
 画面の外にはみ出した部分は、自動で切り取られます。
 
+サンプル [Shapes](../examples/README.ja.md#shapes) は、図形を 1 つずつ描きます。左が枠だけ、右が塗りつぶしです。
+
+![Shapes の画面](images/examples/Shapes.png)
+
 ### 色
 
 `TFT_BLACK` `TFT_WHITE` `TFT_RED` `TFT_GREEN` `TFT_BLUE` `TFT_CYAN` `TFT_MAGENTA`
@@ -275,6 +285,16 @@ lcd.setRotation(1);   // 0..3。1 と 3 は横長になる
 
 ### フォントを作る
 
+いちばん手軽なのは、ブラウザで使う [TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/) です。インストールは要りません。
+
+1. 「パネル」で自分のパネルを選び、ピンの番号を入れます
+2. 「フォント」で書体のカードを選びます。大きさと「使う文字」は、あとから変えられます
+3. 「コード」で `.ino` を保存し、Arduino IDE で開きます
+
+パネルの初期化とフォントが入り、文字を 1 行出すスケッチになります。続きは `setup()` や `loop()` に書き足します。
+フォントは `fontBody` のような名前で入っているので、`lcd.setFont(&fontBody)` で使います。
+
+**すでにあるスケッチに足したいとき**は、フォントを `.h` のファイルで作ります。
 [Node.js](https://nodejs.org/) が入っていれば、次の 1 行で英数字と記号のフォントができます。
 
 ```sh
@@ -307,6 +327,10 @@ void setup() {
   lcd.drawString("温度 23℃", 10, 30);   // UTF-8 のまま書ける
 }
 ```
+
+サンプル [HelloWorld](../examples/README.ja.md#helloworld) は、紺色の四角の中に文字を出します。
+
+![HelloWorld の画面](images/examples/HelloWorld.png)
 
 - `drawString` の `y` は**文字の上端**です。
 - `setFont` を呼ぶまでは、文字を描いても何も出ません。
@@ -371,6 +395,7 @@ lcd.println(42);
 
 - サンプル: [examples/](../examples/README.ja.md)
 - ちらつきを消す・RAM を減らす・速くする: [GUIDE_ADVANCED.ja.md](GUIDE_ADVANCED.ja.md)
+- ブラウザで画面まで作る: [BUILDER.ja.md](BUILDER.ja.md)
 - フォントの作り方: [FONTS.ja.md](FONTS.ja.md)
 - 画像の描き方: [IMAGES.ja.md](IMAGES.ja.md)
 - 全 API: [API.ja.md](API.ja.md)

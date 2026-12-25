@@ -5,6 +5,10 @@
 This guide walks you through connecting a panel and drawing shapes and text on it.
 It assumes you can already upload a sketch from the Arduino IDE.
 
+**To see something on the panel before writing anything**, [TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/) is the short way. It runs
+in the browser: pick your panel from the list, enter the pin numbers, choose a typeface, and you have a sketch that
+shows a line of text ([how to use it](BUILDER.md#1-the-first-picture)). This guide helps you read that sketch, too.
+
 ## 1. Three parts
 
 A TinyGFX sketch always starts with the same three lines.
@@ -43,6 +47,8 @@ The class name is the file name with `TinyGFXPanel` in front.
 | 1.8 inch 128x160 (ST7735) | `panels/ST7735_128x160.h` |
 | 0.96 inch 80x160 (ST7735) | `panels/ST7735_80x160.h` |
 | 2.4–2.8 inch 240x320 (ILI9341) | `panels/ILI9341_240x320.h` |
+| 1.28 inch round 240x240 (GC9A01) | `panels/GC9A01_240x240.h` |
+| The screen of an M5Stack Core / BASIC (ILI9342C) | `panels/ILI9342_320x240.h` |
 | 0.96 inch 128x64 OLED (SSD1306) | `panels/SSD1306_128x64.h` |
 | 0.91 inch 128x32 OLED (SSD1306) | `panels/SSD1306_128x32.h` |
 | 1.3 inch 128x64 OLED (SH1106) | `panels/SH1106_128x64.h` |
@@ -276,6 +282,16 @@ sketch folder.
 
 ### Making a font
 
+The easiest way is [TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/), which runs in the browser. There is nothing to install.
+
+1. In "Panel", pick your panel and enter the pin numbers
+2. In "Fonts", choose the card of a typeface. You can change the size and the characters it holds later
+3. In "Code", save the `.ino` and open it in the Arduino IDE
+
+It is a sketch with the panel set up and the font in it, showing one line of text. Add the rest of your drawing to
+`setup()` and `loop()`. The font has a name such as `fontBody`; use it with `lcd.setFont(&fontBody)`.
+
+**To add a font to a sketch you already have**, make it as a `.h` file.
 If you have [Node.js](https://nodejs.org/) installed, this one line makes a font with letters, digits and symbols.
 
 ```sh
@@ -308,6 +324,10 @@ void setup() {
   lcd.drawString("温度 23℃", 10, 30);   // write UTF-8 as is
 }
 ```
+
+The example [HelloWorld](../examples/README.md#helloworld) puts text in a navy rectangle.
+
+![The screen of HelloWorld](images/examples/HelloWorld.png)
 
 - The `y` in `drawString` is the **top of the text**.
 - Until you call `setFont`, drawing text shows nothing.
@@ -373,6 +393,7 @@ For a table that goes from symptom to fix, see [PANEL_TUNING.md](PANEL_TUNING.md
 
 - Examples: [examples/](../examples/README.md)
 - Getting rid of flicker, saving RAM, speeding up: [GUIDE_ADVANCED.md](GUIDE_ADVANCED.md)
+- Making whole screens in the browser: [BUILDER.md](BUILDER.md)
 - Making fonts: [FONTS.md](FONTS.md)
 - Drawing images: [IMAGES.md](IMAGES.md)
 - The full API: [API.md](API.md)

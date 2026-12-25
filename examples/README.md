@@ -19,6 +19,9 @@
 Features you don't use are not put in flash, so the cost differs from example to example. The cost is over an empty
 sketch, and the I2C examples (Oled...) include what sending over `Wire` takes (about 2.5 KB).
 
+The pictures below are what the sketches draw, taken from a run of each on the test bench. The OLED ones are three times the
+size, pixel for pixel.
+
 ## Which one to look at
 
 | You want to | Example |
@@ -53,6 +56,8 @@ see [PANEL_TUNING.md](../docs/PANEL_TUNING.md).
 
 [HelloWorld.ino](HelloWorld/HelloWorld.ino) — draws a navy rectangle with a white outline and writes `12:34` in it.
 
+![12:34 in a navy rectangle](../docs/images/examples/HelloWorld.png)
+
 ```cpp
 TinyGFXBusSoftSPI bus(PIN_SCK, PIN_MOSI, PIN_DC, PIN_CS);   // how to send
 TinyGFXPanelST7789_240x240 panel(bus, PIN_RST);             // what to send to
@@ -66,7 +71,7 @@ This bus is software SPI, which needs nothing but `digitalWrite`, so any pins wi
   Until `setFont()` is called, no text appears.
 - This font holds **only the digits, `:`, `.` and space**. `"Hello"` would not show; for other characters,
   [make another font](#fonts).
-- `setTextSize(2)` doubles both ways: the 8-pixel font comes out 16 pixels high.
+- `setTextSize(6)` is six times both ways: digits of 6 pixels come out 36 pixels high.
 
 **To change a value**, give `setTextColor()` a second colour, the background. It fills behind each character as it
 writes, so the old text is overwritten without being cleared first. To show the time since power-on, make `loop()`:
@@ -80,11 +85,11 @@ void loop() {
   const char text[] = {(char)('0' + m / 600), (char)('0' + m / 60 % 10), ':',
                        (char)('0' + m % 60 / 10), (char)('0' + m % 10), 0};
   lcd.setTextColor(TFT_WHITE, TFT_NAVY);                      // the rectangle's colour behind
-  lcd.drawString(text, 16, 11);
+  lcd.drawString(text, 45, 102);
 }
 ```
 
-If the number of digits changes, pass the width of the longest value last: `lcd.drawString(text, 16, 11, 90);`.
+If the number of digits changes, pass the width of the longest value last: `lcd.drawString(text, 45, 102, 150);`.
 What a shorter one leaves uncovered is filled with the background too, so nothing of the old one remains.
 
 Clearing with `fillRect()` and then writing lets the empty moment show, as a flicker. Overwriting has no such moment.
@@ -93,6 +98,8 @@ Clearing with `fillRect()` and then writing lets the empty moment show, as a fli
 
 [Shapes.ino](Shapes/Shapes.ino) — a line, rectangles, rounded rectangles, circles and triangles, outlined and filled.
 Use it to look up what the arguments are.
+
+![Outlined and filled shapes](../docs/images/examples/Shapes.png)
 
 | Shape | Arguments |
 | --- | --- |
@@ -118,6 +125,8 @@ ones you use. What each one costs is under [Price tags in API.md](../docs/API.md
 
 [FlickerFree.ino](FlickerFree/FlickerFree.ino) — a circle bounces around inside a frame. The whole screen is drawn
 again every time, yet it does not flicker.
+
+![A circle inside a frame](../docs/images/examples/FlickerFree.png)
 
 When you draw straight to the panel, the moment between clearing and drawing can be seen. `TinyGFXTileCanvas` splits
 the screen into horizontal bands and sends each one **after it has been finished in RAM**, so there is nothing
@@ -165,6 +174,8 @@ If only text and numbers change, you don't need bands. Overwriting with a backgr
 [HardwareSPI.ino](HardwareSPI/HardwareSPI.ino) — draws rectangles inside each other in changing colours. Only the bus
 declaration and `SPI.begin()` differ from [HelloWorld](#helloworld).
 
+![Rectangles inside each other](../docs/images/examples/HardwareSPI.png)
+
 ```cpp
 TinyGFXBusSPI bus(SPI, /*dc*/3, /*cs*/4, /*freq*/24000000UL);
 
@@ -187,6 +198,8 @@ On some CH32V003 cores hardware SPI does not work yet. Use the software SPI of H
 
 [OledI2C.ino](OledI2C/OledI2C.ino) — a frame, a rectangle, a circle and `12:34` on a 128x64 OLED. The drawing
 functions are the same as for colour. Two things differ.
+
+![A frame, a rectangle, a circle and 12:34](../docs/images/examples/OledI2C.png)
 
 ```cpp
 static uint8_t framebuffer[TinyGFXPanelSSD1306_128x64::kBufferBytes];   // 1,024 bytes
@@ -235,6 +248,8 @@ those.
 [OledText.ino](OledText/OledText.ino) — text only on an OLED. It needs neither a screen buffer nor a font of your own,
 and is the smallest way there is. What you `print()` goes straight to the panel.
 
+![Lines of text, a battery and a signal mark](../docs/images/examples/OledText.png)
+
 ```cpp
 TinyGFXBusI2C bus(Wire, 0x3C);
 TinyGFXText<TINYGFX_PANEL> text(bus);   // TINYGFX_PANEL is the panel you included
@@ -271,6 +286,8 @@ The symbols are listed in [GUIDE_ADVANCED.md](../docs/GUIDE_ADVANCED.md#text-onl
 [OledText16.ino](OledText16/OledText16.ino) — a big temperature in the middle with small labels above and below.
 The temperature changes every half second.
 
+![A big 23.5 with small labels](../docs/images/examples/OledText16.png)
+
 ```cpp
 TinyGFXText<TINYGFX_PANEL> small(bus);     // 25 characters x 8 rows
 TinyGFXText16<TINYGFX_PANEL> big(bus);     // 18 characters x 4 lines
@@ -302,6 +319,8 @@ on a CH32V003.
 
 [OledTextGraph.ino](OledTextGraph/OledTextGraph.ino) — the current value with its minimum and maximum in the top three
 rows, and a moving graph below. The text is `TinyGFXText`, the graph `TinyGFX`.
+
+![Three lines of text above a graph](../docs/images/examples/OledTextGraph.png)
 
 | Pages | Pixels | What is there |
 | --- | --- | --- |
@@ -337,6 +356,8 @@ static uint8_t readLevel() {
 [BuilderDisplay.ino](BuilderDisplay/BuilderDisplay.ino) — a room monitor with battery, temperature, humidity and a bar
 graph. It is a sketch written by [TinyGFXBuilder](../docs/BUILDER.md) and finished by hand. Open the sample
 "A colour screen" on the page to see where it began. There is no buffer; everything is drawn straight to the panel.
+
+![A room monitor with a bar graph](../docs/images/examples/BuilderDisplay.png)
 
 Three things were changed.
 
@@ -375,6 +396,10 @@ Dialogs, switching with a button, a value on a picture and more: there are 12 su
 [TinyGFXBuilder](../docs/BUILDER.md), with `setup()` and what is around it written by hand. The temperature goes up and
 down by itself, so the OLED is all you connect.
 
+| The room now | Highest and lowest | The warning |
+| --- | --- | --- |
+| ![The temperature now, on an OLED](../docs/images/examples/BuilderScreens.png) | ![The highest and the lowest, on an OLED](../docs/images/examples/BuilderScreens-2.png) | ![A warning, on an OLED](../docs/images/examples/BuilderScreens-3.png) |
+
 Each screen is a class. There are two things to call.
 
 ```cpp
@@ -410,6 +435,8 @@ if (shown != &alertScreen) alertScreen.show();
 [M5StackBasic.ino](M5StackBasic/M5StackBasic.ino) — for M5Stack Core / BASIC only. With no wiring to do, it is a good
 first thing to try on real hardware.
 
+![Color bars, digits and shapes](../docs/images/examples/M5StackBasic.png)
+
 ```sh
 arduino-cli compile --profile m5stack -u -p /dev/ttyUSB0 examples/M5StackBasic
 ```
@@ -435,11 +462,11 @@ For your own sketch, copy these two as well:
 ## Fonts
 
 TinyGFX contains no fonts, so HelloWorld, OledI2C and M5StackBasic include `tgfx_clock.h`.
-It is a font of just 13 characters — the digits, `:`, `.` and space (71 bytes of data) —
+It is a font of just 13 characters — the digits, `:`, `.` and space (97 bytes of data) —
 made with this command:
 
 ```sh
-npx lgfx-font-tool build --font lgfxJapanGothic_8 --chars ':. ' --sets digits --format cellfont --out tgfx_clock.h --name tgfxClock
+npx lgfx-font-tool build --font efontJA_10 --chars ':. ' --sets digits --format cellfont --out tgfx_clock.h --name tgfxClock
 ```
 
 To show other characters, make a font as described in [FONTS.md](../docs/FONTS.md) and swap it in.

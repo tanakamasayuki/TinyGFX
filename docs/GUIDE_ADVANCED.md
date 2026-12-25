@@ -401,8 +401,8 @@ need. The cost of each API is listed in [API.md](API.md). Worth remembering:
 
 - `drawRoundRect` (outline) is larger than `fillRoundRect` (filled): 868 B vs 612 B.
 - Drawing even one character costs about 1KB. Further text functions add very little after that.
-- `print(float)` costs about +0.8KB on top of text (`print(long)` about +0.45KB). Converting decimals to an integer and drawing that is smaller.
-  Convert to an integer and print `v / 100` and `v % 100`.
+- `print(float)` costs about +0.8KB on top of text (`print(long)` about +0.45KB). It is smaller to
+  keep a decimal as an integer a hundred times its size, and to draw `v / 100` and `v % 100`.
 - Indexing the image list (`images_file_refs[n]`) with a runtime variable pulls in every image
   ([IMAGES.md](IMAGES.md)).
 

@@ -26,6 +26,10 @@ void setup() {
 void loop() {}
 ```
 
+| [BuilderDisplay](examples/README.ja.md#builderdisplay) | [Shapes](examples/README.ja.md#shapes) | [BuilderScreens](examples/README.ja.md#builderscreens)（OLED） |
+| --- | --- | --- |
+| ![室内モニターの画面](docs/images/examples/BuilderDisplay.png) | ![枠だけの図形と塗りつぶした図形](docs/images/examples/Shapes.png) | ![OLED に出した今の室温](docs/images/examples/BuilderScreens.png) |
+
 ## 特徴
 
 | | |
@@ -127,3 +131,4 @@ Arduino IDE の「.ZIP 形式のライブラリをインストール」で入れ
 
 MIT。[LICENSE](LICENSE) を見てください。GC9A01・JD9853・ILI9342E のドライバの初期化の値は
 [LovyanGFX](https://github.com/lovyan03/LovyanGFX) のもので、BSD ライセンスです: [LICENSE-LovyanGFX.txt](LICENSE-LovyanGFX.txt)。
+例 3 つに入っている `tgfx_clock.h` の数字は /efont/ のもので、こちらも BSD 形式です: [LICENSE-efont.txt](LICENSE-efont.txt)。

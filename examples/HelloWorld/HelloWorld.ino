@@ -37,13 +37,13 @@ void setup() {
   lcd.setRotation(1);
   lcd.fillScreen(TFT_BLACK);
 
-  lcd.fillRect(8, 8, 100, 24, TFT_NAVY);
-  lcd.drawRect(8, 8, 100, 24, TFT_WHITE);
+  lcd.fillRect(20, 80, 200, 80, TFT_NAVY);
+  lcd.drawRect(20, 80, 200, 80, TFT_WHITE);
 
   lcd.setFont(&clockFont);
   lcd.setTextColor(TFT_WHITE);
-  lcd.setTextSize(2);
-  lcd.drawString("12:34", 16, 11);
+  lcd.setTextSize(6);
+  lcd.drawString("12:34", 45, 102);
 }
 
 void loop() {}
