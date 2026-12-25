@@ -24,7 +24,8 @@ def test_generated_sketch_builds(fqbn, name, tmp_path):
     sketch = tmp_path / name
     sketch.mkdir()
     made = json.loads(bt.node("all", name))  # the lines it holds as comments are built too
-    (sketch / f"{name}.ino").write_text(made["sketch"])
+    for f in made["files"]:
+        (sketch / (f"{name}.ino" if f["name"].endswith(".ino") else f["name"])).write_text(f["text"])
     r = tb.compile_sketch(sketch, fqbn)
     told = made["ram"].get({V003: "ch32v003", UNO: "uno"}.get(fqbn))
     print(f"  {fqbn:<32} {name:<8} flash={r['flash']:>7} ram={r['ram']} told={told}")

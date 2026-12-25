@@ -186,8 +186,10 @@ python3 tools/gen_text_font.py --check   # only check it is current
 
 What is exported from the projects in `web/samples/` - `ColorDisplay.h` and `ColorBands.h` in `tests/builder_color/`,
 `MonoDisplay.h` in `tests/builder_mono/` - has to be rebuilt after a change in `web/src/`. They are the page's sketches
-as they come, with the extension `.h` only so that a test can include them.
-`examples/BuilderDisplay` and `examples/BuilderScreens` are exported sketches changed by hand, so they are not rebuilt.
+as they come, with the extension `.h` only so that a test can include them (those with a class for each screen, such as
+`MonoClass.h`, are the files of one sketch joined into one).
+In `examples/BuilderScreens` only the `.ino` is written by hand; the same command rebuilds its `.h` files.
+`examples/BuilderDisplay` is an exported sketch changed by hand, so it is not rebuilt.
 
 ```sh
 cd tests/builder_gen

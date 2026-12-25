@@ -2,9 +2,9 @@
 //
 //   node builder.mjs samples [--check] [name]  sample projects, and the sketches the tests run
 //   node builder.mjs preview <project> <jobs.json>    its screens as images: [[screen, values, out.ppm], ...]
-//   node builder.mjs variant <name>         a sketch, as the page gives it
-//   node builder.mjs all <name>             the same with every screen in use, and the RAM the page tells: { sketch, ram }
-//   node builder.mjs sketch <project>       a project's sketch, to stdout
+//   node builder.mjs all <name>             a sketch with every screen in use, and the RAM the page tells: { files, ram }
+//   node builder.mjs files <project>        a project's sketch, as the page gives it: [{ name, text, own }]
+//   node builder.mjs sketch <project>       the same in one piece, to stdout
 //   node builder.mjs unit                   the rules that need no compiler
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -14,14 +14,25 @@ import * as imageTool from 'gfx-image-tool';
 
 const ROOT = new URL('../../', import.meta.url);
 const SRC = new URL('web/src/', ROOT);
-const [model, { compile }, { cString, makeSketch }, raster, { packPixels }, { check }, ai, { encodePictures }, files] = await Promise.all(
+const [model, { compile }, { cString, makeFiles, untouched }, raster, { packPixels }, { check }, ai, { encodePictures }, files] = await Promise.all(
   ['model.js', 'compile.js', 'sketch.js', 'raster.js', 'pixels.js', 'check.js', 'ai.js', 'encode.js', 'files.js'].map((f) => import(new URL(f, SRC))));
 const [{ inUse, ramOf }, { PANELS: KNOWN }] = await Promise.all(['ram.js', 'panels.js'].map((f) => import(new URL(f, SRC))));
 const deps = { fontTool, encode: (job) => encodePictures(imageTool, job) };
 const RULES = readFileSync(new URL('web/AI_SCREENS.md', ROOT), 'utf8');
 
 const read = (path) => model.normalize(JSON.parse(readFileSync(path, 'utf8')));
-const sketchOf = async (project) => makeSketch(project, await compile(project, deps));
+const filesOf = async (project) => makeFiles(project, await compile(project, deps));
+/** The files as the compiler sees them: each in the place where it is first included. */
+function joined(files) {
+  const had = new Set();
+  const read = (f) => f.text.replace(/^#pragma once\n/m, '').replace(/^#include "(.+)"\n/gm, (_, name) => {
+    if (had.has(name)) return '';
+    had.add(name);
+    return read(files.find((x) => x.name === name));
+  });
+  return read(files[0]);
+}
+const sketchOf = async (project) => joined(await filesOf(project));
 
 async function preview(project, screenId, values) {
   const { width, height, mono } = model.surfaceOf(project);
@@ -269,12 +280,6 @@ const VARIANTS = {
   esp32i2c: async () => ({ ...committed('MonoDisplay'), panel: { ...model.panelDefaults('SSD1306_128x64'),
     bus: { type: 'i2c', address: 0x3c, sda: 21, scl: 22, clock: 400000 } } }),
 };
-async function variant(name) {
-  const p = model.normalize(await VARIANTS[name]());
-  const ctx = await compile(p, deps);
-  return makeSketch(p, ctx);
-}
-
 const PROJECTS = new URL('web/samples/', ROOT);
 /** The sketches that tests/builder_color and builder_mono run whole, bus and all. */
 const RUN = {
@@ -287,6 +292,9 @@ const RUN = {
   'builder_mono/MonoDisplay.h': (p) => (p.name === 'MonoDisplay' ? p : null),
   'builder_mono/MonoClass.h': (p) => (p.name === 'MonoDisplay' ? { ...p, code: { ...p.code, form: 'class' } } : null),
 };
+
+/** An example of the library: all of it but the .ino is as the page gives it. */
+const EXAMPLE = { RoomScreens: 'examples/BuilderScreens/' };
 
 async function samples(checkOnly, only) {
   let stale = 0;
@@ -303,6 +311,7 @@ async function samples(checkOnly, only) {
     const p = checkOnly ? read(url) : await fill(await make(), existsSync(url) ? read(url) : null);
     if (!checkOnly) put(url, `${JSON.stringify(p, null, 1)}\n`);
     for (const [path, of] of Object.entries(RUN)) if (of(p)) put(new URL(`tests/${path}`, ROOT), await sketchOf(of(p)));
+    if (EXAMPLE[name]) for (const f of await filesOf(p)) if (!f.own) put(new URL(EXAMPLE[name] + f.name, ROOT), f.text);
   }
   if (checkOnly && stale) process.exitCode = 1;
 }
@@ -399,7 +408,7 @@ async function unit() {
   assert(ai.aiPrompt(short, shortCtx, '', [], null).includes('shows a number, but its chars lack 0346789'));
 
   // The sketch: plain calls, in the order of the screen, and nothing that is only there to help.
-  const plain = makeSketch(color, await compile(color, deps));
+  const plain = joined(makeFiles(color, await compile(color, deps)));
   assert(plain.includes('void drawMain(TinyGFX& g) {\n  g.fillScreen(0x0000);\n  g.fillRect(0, 0, 240, 28, 0x1945);'));
   assert(plain.includes('g.drawRightString("-12.5", 200, 50);  // temp') && plain.includes('const int16_t graphX = 8, graphY = 140, graphW = 224, graphH = 92;') && plain.includes('  // graph: left free for your own drawing (graphX, graphY, graphW, graphH)\n'));
   assert(/void setup\(\) \{\n  lcd.begin\(\);\n  drawMain\(lcd\);\n\}\n\nvoid loop\(\) \{\n  \/\/ When battery has changed, write it over the old one/.test(plain));
@@ -448,6 +457,24 @@ async function unit() {
   for (const t of forms) assert(t.includes('\n  mainScreen.show();\n') && t.includes('  void temp(const char* text) {') && t.includes('char tempText[8] = "-12.5";') && !/void draw\w+\(TinyGFX& g\) \{\n\}/.test(t));
   assert(forms[0].includes('&& shown == this) drawTemp(lcd);') && forms[1].includes('canvas.render(lcd, [this]') && forms[2].includes('panel.render(lcd, [this]') && forms[3].includes('&& shown == this) { drawTemp(lcd); panel.display(); }'));
   assert(forms[0].includes('  // mainScreen.battery("100%");  // up to 7 bytes') && (await one(color, {}, { example: 'all' })).includes('  // mainScreen.redraw(graphX, graphY, graphW, graphH);'));
+  // In files: the .ino is the user's, and a change to one screen is in the file of that screen alone.
+  const folder = async (change = () => {}, code = {}) => { const q = structuredClone(several(color)); q.code = { form: 'class', ...code }; change(q); return filesOf(model.normalize(q)); };
+  const before = await folder();
+  assert.deepEqual(before.map((f) => [f.name, f.own]), [['ColorDisplay.ino', true], ['ClockScreen.h', false], ['SetupScreen.h', false], ['AlertScreen.h', false], ['Display.h', false], ['DisplayData.h', false]]);
+  const changed = async (change) => (await folder(change)).filter((f, i) => f.text !== before[i].text).map((f) => f.name);
+  assert.deepEqual(await changed((q) => { q.screens[1].items[0].x += 3; }), ['SetupScreen.h']);
+  assert.deepEqual(await changed((q) => { q.panel.rotation = 2; }), ['Display.h']);
+  assert.deepEqual(await changed((q) => { q.fonts[0].data.glyphs[5].yOffset -= 1; }), ['DisplayData.h']);
+  for (const f of before) {
+    if (f.own) continue;
+    assert(untouched(f.text) && untouched(f.text.replace(/\n/g, '\r\n')) && f.text.startsWith('// ') && f.text.includes('\n#pragma once\n'), f.name);
+    for (const by of [f.text.replace('x', 'y'), `${f.text}int a;\n`, f.text.slice(0, -10), '']) assert(!untouched(by), f.name);
+  }
+  assert(before[0].text.includes('#include "ClockScreen.h"\n#include "SetupScreen.h"\n') && before[0].text.includes('void drawGraph(TinyGFX& g) {\n') && before[3].text.includes('#include "ClockScreen.h"\n'));
+  assert(before[2].text.includes('void drawGraph(TinyGFX& g) __attribute__((weak));') && before[2].text.includes('    if (drawGraph) drawGraph(g);\n'));
+  const mine = await folder((q) => { q.panel = { id: 'custom', width: 240, height: 240, mono: false }; });
+  assert(mine.some((f) => f.name === 'OwnDisplay.h' && f.own) && mine[0].text.includes('  startDisplay();\n'));
+  assert.equal((await folder((q) => { q.screens = []; })).length, 1, 'without a screen there is no class');
   const odd = several(color);
   odd.screens.push({ ...odd.screens[0], id: 'clock' }, { ...odd.screens[1], id: 'ClockScreen' });
   for (const [i, id] of ['show', 'draw', 'redraw', 'keep', 'lcd', 'fontBody', 'clockScreen', 'delay', 'a', 'aText', 'drawA'].entries()) odd.screens[1].items.push({ ...odd.screens[0].items[0], id, y: i * 9 });
@@ -469,18 +496,18 @@ async function unit() {
 
   const layered = structuredClone(color);
   layered.screens[0].items = [{ ...color.screens[0].items.find((i) => i.id === 'temp'), bg: null }, color.screens[0].items[0]];
-  const inOrder = makeSketch(model.normalize(layered), await compile(layered, deps));
+  const inOrder = joined(makeFiles(model.normalize(layered), await compile(layered, deps)));
   assert(inOrder.indexOf('drawRightString') < inOrder.indexOf('fillRect') && inOrder.includes('g.setTextColor(0xFFFF);'), 'what lies on top of a value stays there');
   const many = model.normalize(several(color));
-  const more = makeSketch(many, await compile(many, deps));
+  const more = joined(makeFiles(many, await compile(many, deps)));
   assert(more.includes('  drawClock(lcd);\n  // drawSetup(lcd);\n  // drawAlert(lcd);\n') && more.includes('"a \\"%s\\" b"'));
   // Names that differ only in their first letter do not meet, and a hostile file stays inside its strings.
   const twins = structuredClone(color);
   twins.screens.push({ ...twins.screens[0], id: 'main2' }, { ...twins.screens[0], id: 'Main2' });
-  const twin = makeSketch(twins, await compile(twins, deps));
+  const twin = joined(makeFiles(twins, await compile(twins, deps)));
   assert.equal(new Set(twin.match(/^void \w+/gm)).size, 5);
   const hostile = model.normalize(evil);
-  assert(!/^#error owned|^#include "/m.test(makeSketch(hostile, await compile(hostile, deps))));
+  assert(!/^#error owned|^#include "/m.test(joined(makeFiles(hostile, await compile(hostile, deps)))));
 
   // Fonts: too thin is told apart from missing, and what a CellFont cannot say is refused, not written wrongly.
   const f = structuredClone(color);
@@ -625,16 +652,16 @@ async function unit() {
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'samples') await samples(args.includes('--check'), args.find((x) => !x.startsWith('--')));
-else if (cmd === 'sketch') {  // with other settings: '{"code":{"trim":true},"panel":{"bandRows":1}}'
+else if (cmd === 'sketch' || cmd === 'files') {  // with other settings: '{"code":{"trim":true},"panel":{"bandRows":1}}'
   const p = read(args[0]);
   for (const [k, v] of Object.entries(JSON.parse(args[1] ?? '{}'))) p[k] = { ...p[k], ...v };
-  process.stdout.write(await sketchOf(model.normalize(p)));
+  const made = await filesOf(model.normalize(p));
+  process.stdout.write(cmd === 'files' ? JSON.stringify(made) : joined(made));
 }
-else if (cmd === 'variant') process.stdout.write(await variant(args[0]));
 else if (cmd === 'all') {
   const p = model.normalize(await VARIANTS[args[0]]());
-  const sketch = await variant(args[0]);
-  console.log(JSON.stringify({ sketch: inUse(sketch), ram: ramOf(p, model.surfaceOf(p), KNOWN.find((x) => x.id === p.panel.id), sketch) }));
+  const made = await filesOf(p);
+  console.log(JSON.stringify({ files: made.map((f) => ({ ...f, text: inUse(f.text) })), ram: ramOf(p, model.surfaceOf(p), KNOWN.find((x) => x.id === p.panel.id), made) }));
 }
 else if (cmd === 'preview') {
   const project = read(args[0]);
@@ -643,4 +670,4 @@ else if (cmd === 'preview') {
     writeFileSync(out, Buffer.concat([Buffer.from(`P6\n${s.width} ${s.height}\n255\n`), Buffer.from(s.toBytes(3))]));
   }
 } else if (cmd === 'unit') await unit();
-else { console.error('samples [--check] | sketch | preview | variant | all | unit'); process.exitCode = 2; }
+else { console.error('samples [--check] | files | sketch | preview | all | unit'); process.exitCode = 2; }

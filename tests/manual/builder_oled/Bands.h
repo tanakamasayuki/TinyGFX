@@ -1,122 +1,12 @@
-// CheckOled, 128x64 - made with TinyGFXBuilder. It is yours now: change what you like.
+// CheckOled, 128x64 - made with TinyGFXBuilder. This file is yours: it is never written over.
+// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+// The display, 128x64, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/FontCell.h>
-
-uint8_t buffer[128 * 1];  // 8 of the rows at a time
-TinyGFXBusI2C bus(Wire, /*address*/ 0x3C);
-TinyGFXPanelSSD1306_128x64 panel(bus, buffer, /*bufferPages*/ 1);
-TinyGFX lcd(panel);
-
-// The data of these is at the end of this file.
-extern const TinyGFXFontRef fontBody;
-extern const TinyGFXFontRef fontBig;
-
-// Places left free for your own drawing.
-const int16_t graphX = 0, graphY = 42, graphW = 128, graphH = 22;
-
-// The screen that is on the display.
-const void* shown = nullptr;
-
-// Takes over a text, as much of it as there is room for. False when it is the same as before.
-bool keep(char* to, const char* from, uint16_t room) {
-  bool changed = false;
-  while (--room) {
-    if (*to != *from) changed = true;
-    *to++ = *from;
-    if (!*from++) break;
-  }
-  return changed;
-}
-
-class MainScreen {
- public:
-  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
-  void way(const char* text) {
-    if (keep(wayText, text, sizeof(wayText))) redraw(0, 0, 84, 6);
-  }
-  void time(const char* text) {
-    if (keep(timeText, text, sizeof(timeText))) redraw(84, 0, 44, 6);
-  }
-  void temp(const char* text) {
-    if (keep(tempText, text, sizeof(tempText))) redraw(0, 15, 76, 18);
-  }
-  void inverse(const char* text) {
-    if (keep(inverseText, text, sizeof(inverseText))) redraw(90, 20, 34, 6);
-  }
-
-  // Draws a part again, if this screen is on the display.
-  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
-    if (shown != this) return;
-    panel.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
-  }
-
-  void draw(TinyGFX& g) {
-    g.fillScreen(0x0000);
-    g.setFont(&fontBody);
-    g.setTextColor(0xFFFF, 0x0000);
-    g.drawString(wayText, 0, 0);  // way
-    g.drawRightString(timeText, 128, 0);  // time
-    g.drawFastHLine(0, 11, 128, 0xFFFF);
-    g.setFont(&fontBig);
-    g.drawRightString(tempText, 76, 15);  // temp
-    g.fillRoundRect(86, 14, 42, 24, 4, 0xFFFF);
-    g.setFont(&fontBody);
-    g.setTextColor(0x0000, 0xFFFF);
-    g.drawCenterString(inverseText, 107, 20);  // inverse
-    // graph: left free for your own drawing (graphX, graphY, graphW, graphH)
-  }
-
- private:
-  char wayText[16] = "all, whole";
-  char timeText[8] = "999.9";
-  char tempText[8] = "-12.5";
-  char inverseText[8] = "-12.5";
-};
-MainScreen mainScreen;
-
-// Goes over mainScreen.
-class AlertScreen {
- public:
-  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
-  void seconds(const char* text) {
-    if (keep(secondsText, text, sizeof(secondsText))) redraw(44, 16, 40, 18);
-  }
-
-  // Draws a part again, if this screen is on the display.
-  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
-    if (shown != this) return;
-    panel.render(lcd, [this](TinyGFX& g) { mainScreen.draw(g); draw(g); }, x, y, w, h);
-  }
-
-  void draw(TinyGFX& g) {
-    g.fillRoundRect(24, 8, 80, 48, 6, 0x0000);
-    g.drawRoundRect(24, 8, 80, 48, 6, 0xFFFF);
-    g.setFont(&fontBig);
-    g.setTextColor(0xFFFF, 0x0000);
-    g.drawCenterString(secondsText, 64, 16);  // seconds
-  }
-
- private:
-  char secondsText[8] = "10";
-};
-AlertScreen alertScreen;
-
-void setup() {
-  Wire.begin();
-  lcd.begin();
-  mainScreen.show();
-  // alertScreen.show();
-}
-
-void loop() {
-  // When way has changed:
-  // mainScreen.way("all, whole");  // up to 15 bytes
-}
-
-// ---- data ------------------------------------------------------------------
+// The fonts, pictures and files of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // checkOled_body — embedded bitmap font
 // 
@@ -323,3 +213,130 @@ static const CellFont checkOled_big LGFXFT_PROGMEM = {
 };
 
 const TinyGFXFontRef fontBig = {&checkOled_big, &tinygfxFontCellOps};
+
+// TinyGFXBuilder 23204479
+
+uint8_t buffer[128 * 1];  // 8 of the rows at a time
+TinyGFXBusI2C bus(Wire, /*address*/ 0x3C);
+TinyGFXPanelSSD1306_128x64 panel(bus, buffer, /*bufferPages*/ 1);
+TinyGFX lcd(panel);
+
+// Call this first in setup().
+inline void startDisplay() {
+  Wire.begin();
+  lcd.begin();
+}
+
+// The screen that is on the display.
+const void* shown = nullptr;
+
+// Takes over a text, as much of it as there is room for. False when it is the same as before.
+bool keep(char* to, const char* from, uint16_t room) {
+  bool changed = false;
+  while (--room) {
+    if (*to != *from) changed = true;
+    *to++ = *from;
+    if (!*from++) break;
+  }
+  return changed;
+}
+
+// TinyGFXBuilder 47c0c122
+
+// Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
+const int16_t graphX = 0, graphY = 42, graphW = 128, graphH = 22;
+void drawGraph(TinyGFX& g) __attribute__((weak));
+
+class MainScreen {
+ public:
+  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
+  void way(const char* text) {
+    if (keep(wayText, text, sizeof(wayText))) redraw(0, 0, 84, 6);
+  }
+  void time(const char* text) {
+    if (keep(timeText, text, sizeof(timeText))) redraw(84, 0, 44, 6);
+  }
+  void temp(const char* text) {
+    if (keep(tempText, text, sizeof(tempText))) redraw(0, 15, 76, 18);
+  }
+  void inverse(const char* text) {
+    if (keep(inverseText, text, sizeof(inverseText))) redraw(90, 20, 34, 6);
+  }
+
+  // Draws a part again, if this screen is on the display.
+  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (shown != this) return;
+    panel.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
+  }
+
+  void draw(TinyGFX& g) {
+    g.fillScreen(0x0000);
+    g.setFont(&fontBody);
+    g.setTextColor(0xFFFF, 0x0000);
+    g.drawString(wayText, 0, 0);  // way
+    g.drawRightString(timeText, 128, 0);  // time
+    g.drawFastHLine(0, 11, 128, 0xFFFF);
+    g.setFont(&fontBig);
+    g.drawRightString(tempText, 76, 15);  // temp
+    g.fillRoundRect(86, 14, 42, 24, 4, 0xFFFF);
+    g.setFont(&fontBody);
+    g.setTextColor(0x0000, 0xFFFF);
+    g.drawCenterString(inverseText, 107, 20);  // inverse
+    if (drawGraph) drawGraph(g);
+  }
+
+ private:
+  char wayText[16] = "all, whole";
+  char timeText[8] = "999.9";
+  char tempText[8] = "-12.5";
+  char inverseText[8] = "-12.5";
+};
+MainScreen mainScreen;
+
+// TinyGFXBuilder 3375e70b
+// The screen "Alert", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+
+// Goes over mainScreen.
+class AlertScreen {
+ public:
+  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
+  void seconds(const char* text) {
+    if (keep(secondsText, text, sizeof(secondsText))) redraw(44, 16, 40, 18);
+  }
+
+  // Draws a part again, if this screen is on the display.
+  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (shown != this) return;
+    panel.render(lcd, [this](TinyGFX& g) { mainScreen.draw(g); draw(g); }, x, y, w, h);
+  }
+
+  void draw(TinyGFX& g) {
+    g.fillRoundRect(24, 8, 80, 48, 6, 0x0000);
+    g.drawRoundRect(24, 8, 80, 48, 6, 0xFFFF);
+    g.setFont(&fontBig);
+    g.setTextColor(0xFFFF, 0x0000);
+    g.drawCenterString(secondsText, 64, 16);  // seconds
+  }
+
+ private:
+  char secondsText[8] = "10";
+};
+AlertScreen alertScreen;
+
+// TinyGFXBuilder 6f0343b1
+
+// Your own drawing on mainScreen, at graphX, graphY, graphW, graphH.
+void drawGraph(TinyGFX& g) {
+  // g.drawRect(graphX, graphY, graphW, graphH, 0xFFFF);
+}
+
+void setup() {
+  startDisplay();
+  mainScreen.show();
+  // alertScreen.show();
+}
+
+void loop() {
+  // When way has changed:
+  // mainScreen.way("all, whole");  // up to 15 bytes
+}

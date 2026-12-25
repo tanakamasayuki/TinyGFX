@@ -1,6 +1,10 @@
-// Project -> one sketch, the whole of what the page gives. A start and nothing
+// Project -> a sketch, the whole of what the page gives. A start and nothing
 // more: plain TinyGFX calls, one for each item and in the order of the screen,
 // for the user to change. It is not read back, so it needs no names to hold on to.
+//
+// With a function for each screen it is one file. With a class for each screen it
+// is a folder: the .ino is the user's and is written once, and each screen, the
+// panel and the data have a file of their own that can be written again.
 import { PANELS } from './panels.js';
 import { codesOf, isName, makeName, shownOnly, surfaceOf } from './model.js';
 import { boxOf } from './check.js';
@@ -127,7 +131,9 @@ function drawLines(screen, { ctx, names, sized, boxes, held = new Map() }, pad) 
     const own = held.get(it);
     if (it.type === 'area') {
       const at = names.get(it);
-      s += `${pad}// ${about}: left free for your own drawing (${at}X, ${at}Y, ${at}W, ${at}H)\n`;
+      const yours = names.get(`area ${at}`);  // in a class, a function of the user's
+      s += yours ? `${pad}if (${yours}) ${yours}(g);\n` : `${pad}// ${about}: left free for your own drawing (${at}X, ${at}Y, ${at}W, ${at}H)\n`;
+      if (yours) set = {};
     } else if (it.type === 'image') {
       if (names.has(`image ${it.image}`)) line(`g.drawImage(&${names.get(`image ${it.image}`)}, ${it.x}, ${it.y});`);
     } else if (own?.on !== undefined) {
@@ -260,8 +266,29 @@ function settings({ panel: p, code, screens }, mono, ctx) {
   return s;
 }
 
-/** The sketch. `ctx` is compile()'s result for the same project. */
-export function makeSketch(whole, ctx) {
+/** Whether the sketch is made of several files. */
+export const inFolder = ({ code, screens }) => code.form === 'class' && screens.length > 0;
+
+// The last line of a file that may be written again tells whether it was changed by hand.
+const SIGNED = /\n\/\/ TinyGFXBuilder ([0-9a-f]{8})\s*$/;
+function sum(text) {  // FNV-1a
+  let n = 0x811c9dc5;
+  for (const c of new TextEncoder().encode(text)) n = Math.imul(n ^ c, 0x01000193) >>> 0;
+  return n.toString(16).padStart(8, '0');
+}
+const signed = (text) => `${text}\n// TinyGFXBuilder ${sum(text)}\n`;
+/** Whether a file is as it was written here, whatever it was written from. */
+export function untouched(text) {
+  const t = text.replace(/\r\n/g, '\n');
+  const at = SIGNED.exec(t);
+  return !!at && sum(t.slice(0, at.index)) === at[1];
+}
+
+/**
+ * The files of the sketch, the .ino first: [{ name, text, own }]. `own` ones are
+ * the user's once they are there. `ctx` is compile()'s result for the same project.
+ */
+export function makeFiles(whole, ctx) {
   const project = shownOnly(whole);
   const { name: n, panel: p, screens } = project;
   const e = PANELS.find((x) => x.id === p.id);  // none: the user's own display
@@ -276,8 +303,8 @@ export function makeSketch(whole, ctx) {
     names.set(`${kind} ${id}`, made);
     return made;
   };
-  const classes = project.code.form === 'class';
-  if (classes) taken.push('shown', 'keep');
+  const classes = inFolder(project);
+  if (classes) taken.push('shown', 'keep', 'startDisplay', 'backlightOn');
   else for (const x of screens) name('draw', x.id);
   for (const id of ctx.fonts.keys()) name('font', id);
   for (const id of ctx.images.keys()) name('image', id);
@@ -289,6 +316,7 @@ export function makeSketch(whole, ctx) {
     for (let i = 2; parts(made).some((x) => taken.includes(x)); ++i) made = `${it.id}${i}`;
     taken.push(...parts(made));
     names.set(it, made);
+    if (classes) names.set(`area ${made}`, name('draw', made));
   }
   const gfx = project.code.print ? 'TinyGFXPrint' : 'TinyGFX';
   const bands = !!e && p.bandRows > 0;
@@ -300,7 +328,9 @@ export function makeSketch(whole, ctx) {
       const plain = /screen$/i.test(x.id) ? x.id : `${x.id}Screen`;
       let id = plain;
       const both = () => [id[0].toUpperCase() + id.slice(1), id[0].toLowerCase() + id.slice(1)];
-      for (let i = 2; both().some((n) => taken.includes(n) || !isName(n)); ++i) id = `${plain}_${i}`;
+      // Each is a file too, and to some systems Main.h and main.h are one.
+      const met = () => [...objects.values()].some((o) => o.cls.toLowerCase() === id.toLowerCase());
+      for (let i = 2; met() || both().some((n) => taken.includes(n) || !isName(n)); ++i) id = `${plain}_${i}`;
       const [cls, object] = both();
       objects.set(x, { cls, object, below: x.background === null && x !== screens[0] ? objects.get(screens[0]).object : null });
       taken.push(cls, object);
@@ -319,13 +349,13 @@ export function makeSketch(whole, ctx) {
     }
   }
 
-  let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n${settings(project, mono, ctx)}#include <TinyGFX.h>\n`;
-  if (e) s += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
-  if (e && p.bandRows && !mono) s += '#include <TinyGFX/TileCanvas.h>\n';
-  if (ctx.fonts.size) s += '#include <TinyGFX/FontCell.h>\n';
-  if (ctx.images.size) s += '#include <TinyGFX/Image.h>\n';
-  if (project.code.print) s += '#include <TinyGFX/Print.h>\n';
-  s += e ? `\n${panelGlobals(p, e, width, gfx)}` : `\n// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   ${gfx} lcd(panel);\n`;
+  const own = `// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   ${gfx} lcd(panel);\n`;
+  let head = `${settings(project, mono, ctx)}#include <TinyGFX.h>\n`;
+  if (e) head += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
+  if (e && p.bandRows && !mono) head += '#include <TinyGFX/TileCanvas.h>\n';
+  if (ctx.fonts.size) head += '#include <TinyGFX/FontCell.h>\n';
+  if (ctx.images.size) head += '#include <TinyGFX/Image.h>\n';
+  if (project.code.print) head += '#include <TinyGFX/Print.h>\n';
 
   let tables = '';
   let known = '';
@@ -339,52 +369,88 @@ export function makeSketch(whole, ctx) {
   }
   for (const f of project.files) {
     const id = names.get(`file ${f.id}`);
-    known += `extern const ${f.text ? 'char' : 'uint8_t'} ${id}[];${f.name ? `  // ${inComment(f.name)}` : ''}\nconst size_t ${id}Size = ${f.size};\n`;
-    tables += `${fileSource(f, id)}\n`;
+    const from = f.name ? `// ${inComment(f.name)}` : '';
+    const size = `const size_t ${id}Size = ${f.size};\n`;
+    known += `extern const ${f.text ? 'char' : 'uint8_t'} ${id}[];${from && `  ${from}`}\n${size}`;
+    tables += `${classes ? `${from && `${from}\n`}${size}` : ''}${fileSource(f, id)}\n`;
   }
-  if (known) s += `\n// The data of these is at the end of this file.\n${known}`;
-
-  if (areas.length) {
-    s += '\n// Places left free for your own drawing.\n';
-    for (const it of areas) { const at = names.get(it); s += `const int16_t ${at}X = ${it.x}, ${at}Y = ${it.y}, ${at}W = ${it.w}, ${at}H = ${it.h};\n`; }
-  }
+  const place = (it) => { const at = names.get(it); return `const int16_t ${at}X = ${it.x}, ${at}Y = ${it.y}, ${at}W = ${it.w}, ${at}H = ${it.h};\n`; };
 
   const sized = screens.some((x) => x.items.some((it) => it.size > 1));
   const by = mono ? 'panel' : 'canvas';
-  if (classes && screens.length) s += shared(held.size > 0);
-  for (const x of screens) {
+  const drawn = (x) => {
     const o = { ctx, names, sized, gfx, boxes: boxesIn(x, surface, ctx), held, by: bands ? by : '', send: mono && !bands ? ' panel.display();' : '' };
-    s += `\n${classes ? screenClass(x, objects.get(x), o) : screenFunction(x, names.get(`draw ${x.id}`), o)}`;
+    return classes ? screenClass(x, objects.get(x), o) : screenFunction(x, names.get(`draw ${x.id}`), o);
+  };
+  const [first] = screens;
+  // Last: what the panel holds at power-on is never seen.
+  const light = e && p.backlight ? `  pinMode(${p.backlight.pin}, OUTPUT);${classes ? '' : '  // backlight'}\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n` : '';
+  const black = first?.background === null && !bands ? '  lcd.fillScreen(0x0000);\n' : '';
+
+  if (classes) {
+    const files = [];
+    const put = (name, text, mine = false) => files.push({ name, own: mine, text: mine ? text : signed(text) });
+    const again = 'made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.';
+    const fileOf = (x) => `${objects.get(x).cls}.h`;
+
+    let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. This file is yours: it is never written over.\n${screens.map((x) => `#include "${fileOf(x)}"\n`).join('')}`;
+    for (const x of screens) {
+      for (const it of x.items.filter((it) => it.type === 'area')) {
+        const at = names.get(it);
+        s += `\n// Your own drawing on ${objects.get(x).object}, at ${at}X, ${at}Y, ${at}W, ${at}H.\nvoid ${names.get(`area ${at}`)}(${gfx}& g) {\n  // g.drawRect(${at}X, ${at}Y, ${at}W, ${at}H, 0xFFFF);\n}\n`;
+      }
+    }
+    s += `\nvoid setup() {\n  startDisplay();\n${black}${screens.map((x) => `  ${x === first ? '' : '// '}${objects.get(x).object}.show();\n`).join('')}${light && '  backlightOn();  // last: what the panel holds at power-on is never seen\n'}}\n\n${loop()}`;
+    put(`${n}.ino`, s, true);
+
+    for (const x of screens) {
+      const { below } = objects.get(x);
+      const areas = x.items.filter((it) => it.type === 'area');
+      put(fileOf(x), `// The screen "${x.id}", ${again}\n#pragma once\n#include "Display.h"\n${below ? `#include "${fileOf(first)}"\n` : ''}${
+        areas.length ? `\n// Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.\n${areas.map((it) => `${place(it)}void ${names.get(`area ${names.get(it)}`)}(${gfx}& g) __attribute__((weak));\n`).join('')}` : ''}\n${drawn(x)}`);
+    }
+
+    const start = e ? `\n${panelGlobals(p, e, width, gfx)}\n// Call this first in setup().\ninline void startDisplay() {\n${panelStart(p, e)}}\n${light && `\ninline void backlightOn() {\n${light}}\n`}` : '';
+    put('Display.h', `// The display, ${width}x${height}, and what the screens share, ${again}\n#pragma once\n${head}${tables && '#include "DisplayData.h"\n'}${e ? '' : '#include "OwnDisplay.h"\n'}${start}${shared(held.size > 0)}`);
+    if (!e) put('OwnDisplay.h', `// This file is yours: it is never written over.\n#pragma once\n\n${own}\nvoid startDisplay() {\n  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n}\n`, true);
+    if (tables) put('DisplayData.h', `// The fonts, pictures and files of the screens, ${again}\n#pragma once\n\n${tables.trimEnd()}\n`);
+    return files;
   }
+
+  let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n${head}\n${e ? panelGlobals(p, e, width, gfx) : own}`;
+  if (known) s += `\n// The data of these is at the end of this file.\n${known}`;
+  if (areas.length) s += `\n// Places left free for your own drawing.\n${areas.map(place).join('')}`;
+  for (const x of screens) s += `\n${drawn(x)}`;
 
   s += `\nvoid setup() {\n${e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}`;
   // In bands the drawing is a function that is called several times over.
   const send = mono && !bands ? '  panel.display();\n' : '';
-  if (screens.length) {
-    const [first] = screens;
+  if (first) {
     const nameOf = (x) => names.get(`draw ${x.id}`);
     // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
-    const call = (x) => (classes ? `${objects.get(x).object}.show();` : !bands ? `${nameOf(x)}(lcd);`
+    const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
       : `${by}.render(lcd, ${x.background === null && x !== first ? `[](${gfx}& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
-    if (first.background === null && !bands) s += '  lcd.fillScreen(0x0000);\n';
-    s += `  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${classes ? '' : send}`;
+    s += `${black}  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
   } else {
-    const [first] = ctx.fonts;
+    const [font] = ctx.fonts;
     // Something to see: what was typed in for the font, or else the first of all it has.
-    const typed = first ? codesOf(project.fonts.find((f) => f.id === first[0]).chars) : [];
-    const text = first ? String.fromCodePoint(...(typed.length ? typed : first[1].needed).filter((c) => !first[1].absent.includes(c)).slice(0, 8)) : '';
-    const body = (g, pad) => (first ? `${pad}${g}.setFont(&${names.get(`font ${first[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
+    const typed = font ? codesOf(project.fonts.find((f) => f.id === font[0]).chars) : [];
+    const text = font ? String.fromCodePoint(...(typed.length ? typed : font[1].needed).filter((c) => !font[1].absent.includes(c)).slice(0, 8)) : '';
+    const body = (g, pad) => (font ? `${pad}${g}.setFont(&${names.get(`font ${font[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
       : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
     s += bands ? `  ${by}.render(lcd, [](${gfx}& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
   }
-  // Last: what the panel holds at power-on is never seen.
-  if (e && p.backlight) s += `  pinMode(${p.backlight.pin}, OUTPUT);  // backlight\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n`;
-  s += '}\n\nvoid loop() {\n';
-  // How to show a change: by the first value there is, or by everything that may change.
-  const [first] = screens;
-  if (first && (classes || (e && first.background !== null)) && project.code.example !== 'none') {
-    const may = [...first.items.filter((it) => it.type === 'value' && ctx.fonts.has(it.font) && it.sample), ...first.items.filter((it) => it.type === 'area')];
-    s += may.slice(0, project.code.example === 'all' ? may.length : 1).map((it) => change(it)).join('\n');
+  s += `${light}}\n\n${loop()}${tables ? `${heading('data')}${tables.trimEnd()}\n` : ''}`;
+  return [{ name: `${n}.ino`, own: true, text: s }];
+
+  /** How to show a change: by the first value there is, or by everything that may change. */
+  function loop() {
+    let s = '';
+    if (first && (classes || (e && first.background !== null)) && project.code.example !== 'none') {
+      const may = [...first.items.filter((it) => it.type === 'value' && ctx.fonts.has(it.font) && it.sample), ...first.items.filter((it) => it.type === 'area')];
+      s = may.slice(0, project.code.example === 'all' ? may.length : 1).map((it) => change(it)).join('\n');
+    }
+    return `void loop() {\n${s}}\n`;
   }
   function change(it) {
     const at = names.get(it);
@@ -404,6 +470,4 @@ export function makeSketch(whole, ctx) {
       + `${sized ? `  // lcd.setTextSize(${it.size});\n` : ''}  // lcd.setTextColor(${hex4(it.color)}, ${hex4(it.bg ?? first.background)});\n`
       + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(it.sample)}, ${anchorOf(it)}, ${textTop(font, it)}, ${it.w});  // ${it.w} wide: a shorter one leaves nothing behind\n`;
   }
-  s += '}\n';
-  return tables ? `${s}${heading('data')}${tables.trimEnd()}\n` : s;
 }

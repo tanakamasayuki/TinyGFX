@@ -11,17 +11,18 @@ const COST = {
 /** Both have 2,048 B. A CH32V003 keeps 512 of it for the stack, and from there on the Arduino IDE warns for an Uno. */
 export const ROOM = 1536;
 
-/** The sketch with every line in use that setup() and loop() hold as a comment: all screens, all examples. */
-export function inUse(sketch) {
-  const from = sketch.indexOf('\nvoid setup() {');
-  const data = sketch.indexOf('\n// ---- data');
-  const to = data < 0 ? sketch.length : data;
-  return sketch.slice(0, from) + sketch.slice(from, to).replace(/^  \/\/ ((?:\w+\.\w+|draw\w+)\(.*;)/gm, '  $1') + sketch.slice(to);
+/** A file with every line in use that setup() and loop() hold as a comment: all screens, all examples. */
+export function inUse(text) {
+  const from = text.indexOf('\nvoid setup() {');
+  if (from < 0) return text;
+  const data = text.indexOf('\n// ---- data');
+  const to = data < 0 ? text.length : data;
+  return text.slice(0, from) + text.slice(from, to).replace(/^  \/\/ ((?:\w+\.\w+|draw\w+)\(.*;)/gm, '  $1') + text.slice(to);
 }
 
-/** { ch32v003, uno } in bytes, with every screen in use; `surface` is surfaceOf(project). */
-export function ramOf({ panel: p, code }, { mono }, e, sketch) {
-  const text = inUse(sketch).split('\n// ---- data')[0].replace(/^#.*$|\/\/.*$/gm, '');
+/** { ch32v003, uno } in bytes, with every screen in use; `files` is what makeFiles() gives, { mono } from surfaceOf(project). */
+export function ramOf({ panel: p, code }, { mono }, e, files) {
+  const text = files.filter((f) => f.name !== 'DisplayData.h').map((f) => inUse(f.text).split('\n// ---- data')[0]).join('').replace(/^#.*$|\/\/.*$/gm, '');
   const buffer = mono ? e.width * (p.bandRows || e.height) / 8 : (p.rotation & 1 ? e.height : e.width) * p.bandRows * 2;
   const kept = [...text.matchAll(/\bchar \w+\[(\d+)\] =/g)].reduce((a, m) => a + Number(m[1]), 0);
   // What an array begins with is in the array, not a string beside it.

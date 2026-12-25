@@ -71,7 +71,7 @@ export function startView(app) {
         step('3', 'images', L('画像・ファイル', 'Images, files'), L('アイコンや写真を入れます。音や Web ページなど、ほかのファイルも入ります。', 'Add icons and photos - and any other file, such as a sound or a web page.'), count([...p.images, ...p.files]), { optional: true }),
         step('4', 'screens', L('画面', 'Screens'), L('文字や図形をパネルの上に並べます。並べずに、スケッチから直接描いてもかまいません。', 'Arrange text and shapes on the panel. Or leave it, and draw from the sketch.'), count(p.screens), { optional: true, main: !undecided && p.fonts.length > 0 && !p.screens.length }),
         step('★', 'ai', L('AI に頼む', 'Ask an AI'), L('並べるのを、ChatGPT や Claude などに任せられます。言葉で頼んで、返事を貼るだけです。', 'Let ChatGPT, Claude or another do the arranging: ask in words, and paste the reply.'), null, { optional: true }),
-        step('5', 'code', L('コード', 'Code'), L('スケッチを保存して、書き込みます。', 'Save the sketch, and upload it.'), `${p.name}.ino`, { main: !undecided && p.screens.length > 0 }))),
+        step('5', 'code', L('コード', 'Code'), L('スケッチを保存して、書き込みます。', 'Save the sketch, and upload it.'), app.sketchName, { main: !undecided && p.screens.length > 0 }))),
     h('section', { class: 'card' }, h('h2', {}, L('見本', 'Examples')), h('p', { class: 'dim' }, L('開いて、直しながら使い方を覚えられます。', 'Open one and change it to see how things work.')),
       h('div', { class: 'samples' }, SAMPLES().map((s) => sampleCard(app, s)))),
     h('section', { class: 'card' }, h('h2', {}, L('保存と続き', 'Saving, and going on later')), h('ul', { style: 'margin:0;padding-left:1.3em' },

@@ -387,12 +387,21 @@ g.drawRightString(text, 232, 6, 52);    // 最後の 52 が幅
 ## BuilderScreens
 
 [BuilderScreens.ino](BuilderScreens/BuilderScreens.ino) — OLED に「今の室温」と「最高と最低」を 5 秒ずつ出します。
-28 度を超えると、上に警告が開きます。[TinyGFXBuilder](../docs/BUILDER.ja.md) の見本「何枚かの画面とダイアログ」を書き出し、
-`// ---- by hand` より下を手で書きました。センサーの代わりに温度を上げ下げしているので、つなぐのは OLED だけです。
+28 度を超えると、上に警告が開きます。センサーの代わりに温度を上げ下げしているので、つなぐのは OLED だけです。
 
 | 今の室温 | 最高と最低 | 警告 |
 | --- | --- | --- |
 | ![OLED に出した今の室温](../docs/images/examples/BuilderScreens.png) | ![OLED に出した最高と最低](../docs/images/examples/BuilderScreens-2.png) | ![OLED に出した警告](../docs/images/examples/BuilderScreens-3.png) |
+
+**手で書いたのは `BuilderScreens.ino` だけです。** ほかは [TinyGFXBuilder](../docs/BUILDER.ja.md) の見本「何枚かの画面とダイアログ」を、
+このフォルダーに保存したものです。画面を直すときは、ツールで直してもう一度保存します。`.ino` はそのまま残ります。
+
+| ファイル | 中身 |
+| --- | --- |
+| `BuilderScreens.ino` | 値の計算と、画面の切り替え |
+| `MainScreen.h`、`RecordsScreen.h`、`AlertScreen.h` | 画面 1 枚ずつ |
+| `Display.h` | 配線とパネル |
+| `DisplayData.h` | フォント |
 
 画面 1 枚がクラス 1 つになっています。使うのは次の 2 つだけです。
 

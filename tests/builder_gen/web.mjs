@@ -4,7 +4,7 @@
 // saved project needs no network. SLOW=6 makes the browser that many times slower, as on a busy CI machine.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { open, refused, settled, url } from './page.mjs';
 
@@ -14,8 +14,8 @@ const { context, close } = await open(chrome, { acceptDownloads: true });
 await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 const page = await context.newPage();
 if (process.env.SLOW) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
-// Saved files come as downloads here; the picker has a test of its own below.
-await page.addInitScript(() => { delete window.showSaveFilePicker; });
+// Saved files come as downloads here; the pickers have a test of their own below.
+await page.addInitScript(() => { delete window.showSaveFilePicker; delete window.showDirectoryPicker; });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
@@ -26,6 +26,24 @@ const downloaded = async (click) => {
   return { name: d.suggestedFilename(), path: await d.path(), text: readFileSync(await d.path(), 'utf8') };
 };
 const sketch = () => downloaded(() => page.locator('#top button.primary').click());
+const filesInNode = (n, o = {}) => JSON.parse(execFileSync('node', ['builder.mjs', 'files', `../../web/samples/${n}.tinygfx.json`, JSON.stringify(o)], { cwd: new URL('.', import.meta.url), encoding: 'utf8' }));
+/** What a ZIP without compression holds: [[name, text], ...]. That others can read it too is seen in Python. */
+function unzip(path) {
+  const [b, all] = [readFileSync(path), []];
+  for (let at = 0; b.readUInt32LE(at) === 0x04034b50;) {
+    const [size, name] = [b.readUInt32LE(at + 18), at + 30];
+    const data = name + b.readUInt16LE(at + 26);
+    all.push([b.toString('utf8', name, data), b.toString('utf8', data, at = data + size)]);
+  }
+  return all;
+}
+/** The same sketch from the page, in a ZIP, and from Node. */
+async function sameFolder(n, o) {
+  const { name, path } = await sketch();
+  assert.equal(name, `${n}.zip`);
+  copyFileSync(path, join(out, name));
+  assert.deepEqual(unzip(path), filesInNode(n, o).map((f) => [`${n}/${f.name}`, f.text]), `${n} differs from Node's`);
+}
 const inNode = (n) => execFileSync('node', ['builder.mjs', 'sketch', `../../web/samples/${n}.tinygfx.json`], { cwd: new URL('.', import.meta.url), encoding: 'utf8' });
 
 try {
@@ -536,6 +554,47 @@ try {
   assert.equal(await page.evaluate(() => window.written.length), 5);
   await page.evaluate(() => { delete window.showSaveFilePicker; });
 
+  /** Saving a class for each screen where the browser can write into a folder: the open project is ColorDisplay. */
+  async function inFolder() {
+    await page.evaluate(() => {
+      const dir = (name) => ({ kind: 'directory', name, has: new Map(), async *values() { yield* this.has.values(); },
+        async getDirectoryHandle(n) { if (!this.has.has(n)) this.has.set(n, dir(n)); return this.has.get(n); },
+        async getFileHandle(n) { if (!this.has.has(n)) this.has.set(n, file(n)); return this.has.get(n); } });
+      const file = (name, text = '') => ({ kind: 'file', name, text, async getFile() { return new File([this.text], name); },
+        async createWritable() { return { write: async (t) => { this.text = t; window.wrote.push(name); }, close: async () => {} }; } });
+      Object.assign(window, { wrote: [], asked: 0, disk: dir('Arduino'), aFile: file, showDirectoryPicker: async () => { ++window.asked; return window.disk; } });
+    });
+    const save = async () => { await page.locator('#top button.primary').click(); await settle(); return page.evaluate(() => window.wrote.splice(0)); };
+    const byHand = (name, more) => page.evaluate(([n, t]) => { window.disk.has.get('ColorDisplay').has.get(n).text += t; }, [name, more]);
+    const answer = async (a) => { await page.locator('#top button.primary').click(); await page.locator(`[data-k=ask-${a}]`).click(); await page.locator('dialog').waitFor({ state: 'detached' }); await settle(); return page.evaluate(() => window.wrote.splice(0)); };
+    const move = async () => { await tab('画面'); await page.locator('.list').last().getByRole('button', { name: '値の文字 temp' }).click(); await page.locator('[data-k=item-y]').fill(String(Number(await page.locator('[data-k=item-y]').inputValue()) + 1)); await page.keyboard.press('Tab'); await settle(); };
+    const all = ['ColorDisplay.ino', 'MainScreen.h', 'Display.h', 'DisplayData.h'];
+    assert.deepEqual(await save(), all);
+    assert.deepEqual(await page.evaluate(() => [...window.disk.has.get('ColorDisplay').has.values()].map((f) => [f.name, f.text])), filesInNode('ColorDisplay', { code: { form: 'class' } }).map((f) => [f.name, f.text]));
+    assert.deepEqual(await save(), [], 'what has not changed is written again');
+    // A changed layout is in the file of that screen; the .ino is the user's, from the first change by hand on.
+    await byHand(all[0], '// mine\n');
+    await move();
+    assert.deepEqual(await save(), ['MainScreen.h']);
+    // What was changed by hand is written over only when that is said.
+    await byHand('MainScreen.h', '// mine too\n');
+    assert.deepEqual(await answer('no'), []);
+    assert.deepEqual(await answer('keep'), []);
+    await page.getByText('手を入れたまま残したファイル: MainScreen.h').waitFor();
+    await shot('kept');
+    assert.deepEqual(await answer('over'), ['MainScreen.h']);
+    assert.equal(await page.locator('.warns').count(), 0);
+    assert.equal(await page.evaluate(() => window.asked), 1, 'the place is asked for once');
+    // A folder with another sketch in it: its .ino is left alone, and told what to include.
+    await page.evaluate(() => { window.disk = { ...window.disk, name: 'Mine', has: new Map([['Mine.ino', window.aFile('Mine.ino', 'void setup() {}')]]) }; });
+    await page.getByRole('button', { name: '別の場所に保存' }).click();
+    await settle();
+    assert.deepEqual(await page.evaluate(() => window.wrote.splice(0)), all.slice(1));
+    await page.getByText('Mine.ino に、この行を足します: #include "MainScreen.h"').waitFor();
+    await page.locator('[data-k=undo]').click();
+    await page.evaluate(() => { delete window.showDirectoryPicker; });
+  }
+
   // The examples give, in the browser, the same as in Node.
   for (const n of ['MinimalDisplay', 'ColorDisplay', 'MonoDisplay', 'RoomScreens']) {
     await tab('はじめに');
@@ -543,18 +602,25 @@ try {
     if (n === 'MinimalDisplay') await page.locator('[data-k=ask-drop]').click();  // a panel was chosen above
     await page.waitForFunction((v) => document.querySelector('#top .name').value === v, n);
     await settle();
-    assert.equal((await sketch()).text, inNode(n), `${n} differs from Node's`);
+    if (n === 'RoomScreens') await sameFolder(n);
+    else assert.equal((await sketch()).text, inNode(n), `${n} differs from Node's`);
     if (n === 'ColorDisplay') {  // the other form, and back
       const plain = (await sketch()).text;
       await tab('コード');
       await page.locator('[data-k=way-class]').click();
       await settle();
-      const text = (await sketch()).text;
-      assert(text.includes('class MainScreen {') && text.includes('  mainScreen.show();') && !text.includes('void drawMain('));
+      await sameFolder(n, { code: { form: 'class' } });
+      assert.deepEqual(await page.locator('[data-k^=file-]').allInnerTexts(), ['ColorDisplay.ino', 'MainScreen.h', 'Display.h', 'DisplayData.h']);
+      assert((await page.locator('pre').last().innerText()).includes('  mainScreen.show();'));
+      await page.locator('[data-k="file-MainScreen.h"]').click();
+      await settle();
+      assert((await page.locator('pre').last().innerText()).includes('class MainScreen {'));
+      assert.equal((await downloaded(() => page.getByRole('button', { name: 'これだけ保存' }).click())).name, 'MainScreen.h');
       assert.equal(await page.locator('[data-k=way-class]').getAttribute('aria-pressed'), 'true');
       assert.equal(await page.locator('.ways.making pre').count(), 2, 'the calls of the functions are shown for a class');
       await shot('class');
       assert.match(await page.locator('[data-k=ram]').innerText(), /CH32V003.*\d+ B.*Uno.*\d+ B/);
+      await inFolder();
       await page.locator('[data-k=undo]').click();  // back to what is not a change
       await settle();
       assert.equal((await sketch()).text, plain);

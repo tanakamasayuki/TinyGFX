@@ -1,77 +1,12 @@
-// MonoDisplay, 128x64 - made with TinyGFXBuilder. It is yours now: change what you like.
+// MonoDisplay, 128x64 - made with TinyGFXBuilder. This file is yours: it is never written over.
+// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+// The display, 128x64, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/FontCell.h>
-
-uint8_t buffer[128 * 1];  // 8 of the rows at a time
-TinyGFXBusI2C bus(Wire, /*address*/ 0x3C);
-TinyGFXPanelSSD1306_128x64 panel(bus, buffer, /*bufferPages*/ 1);
-TinyGFX lcd(panel);
-
-// The data of these is at the end of this file.
-extern const TinyGFXFontRef fontBody;
-
-// Places left free for your own drawing.
-const int16_t graphX = 0, graphY = 20, graphW = 128, graphH = 44;
-
-// The screen that is on the display.
-const void* shown = nullptr;
-
-// Takes over a text, as much of it as there is room for. False when it is the same as before.
-bool keep(char* to, const char* from, uint16_t room) {
-  bool changed = false;
-  while (--room) {
-    if (*to != *from) changed = true;
-    *to++ = *from;
-    if (!*from++) break;
-  }
-  return changed;
-}
-
-class MainScreen {
- public:
-  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
-  void temp(const char* text) {
-    if (keep(tempText, text, sizeof(tempText))) redraw(64, 0, 48, 14);
-  }
-
-  // Draws a part again, if this screen is on the display.
-  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
-    if (shown != this) return;
-    panel.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
-  }
-
-  void draw(TinyGFX& g) {
-    g.fillScreen(0x0000);
-    g.drawFastHLine(0, 16, 128, 0xFFFF);
-    g.setFont(&fontBody);
-    g.setTextColor(0xFFFF);
-    g.drawString("室温", 0, 0);
-    g.drawString("℃", 112, 0);
-    g.setTextColor(0xFFFF, 0x0000);
-    g.drawRightString(tempText, 112, 0);  // temp
-    // graph: left free for your own drawing (graphX, graphY, graphW, graphH)
-  }
-
- private:
-  char tempText[8] = "-12.5";
-};
-MainScreen mainScreen;
-
-void setup() {
-  Wire.begin();
-  lcd.begin();
-  mainScreen.show();
-}
-
-void loop() {
-  // When temp has changed:
-  // mainScreen.temp("-12.5");  // up to 7 bytes
-}
-
-// ---- data ------------------------------------------------------------------
+// The fonts, pictures and files of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // monoDisplay_body — embedded bitmap font
 // 
@@ -167,3 +102,83 @@ static const CellFont monoDisplay_body LGFXFT_PROGMEM = {
 };
 
 const TinyGFXFontRef fontBody = {&monoDisplay_body, &tinygfxFontCellOps};
+
+// TinyGFXBuilder a89db97b
+
+uint8_t buffer[128 * 1];  // 8 of the rows at a time
+TinyGFXBusI2C bus(Wire, /*address*/ 0x3C);
+TinyGFXPanelSSD1306_128x64 panel(bus, buffer, /*bufferPages*/ 1);
+TinyGFX lcd(panel);
+
+// Call this first in setup().
+inline void startDisplay() {
+  Wire.begin();
+  lcd.begin();
+}
+
+// The screen that is on the display.
+const void* shown = nullptr;
+
+// Takes over a text, as much of it as there is room for. False when it is the same as before.
+bool keep(char* to, const char* from, uint16_t room) {
+  bool changed = false;
+  while (--room) {
+    if (*to != *from) changed = true;
+    *to++ = *from;
+    if (!*from++) break;
+  }
+  return changed;
+}
+
+// TinyGFXBuilder 47c0c122
+
+// Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
+const int16_t graphX = 0, graphY = 20, graphW = 128, graphH = 44;
+void drawGraph(TinyGFX& g) __attribute__((weak));
+
+class MainScreen {
+ public:
+  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
+  void temp(const char* text) {
+    if (keep(tempText, text, sizeof(tempText))) redraw(64, 0, 48, 14);
+  }
+
+  // Draws a part again, if this screen is on the display.
+  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (shown != this) return;
+    panel.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
+  }
+
+  void draw(TinyGFX& g) {
+    g.fillScreen(0x0000);
+    g.drawFastHLine(0, 16, 128, 0xFFFF);
+    g.setFont(&fontBody);
+    g.setTextColor(0xFFFF);
+    g.drawString("室温", 0, 0);
+    g.drawString("℃", 112, 0);
+    g.setTextColor(0xFFFF, 0x0000);
+    g.drawRightString(tempText, 112, 0);  // temp
+    if (drawGraph) drawGraph(g);
+  }
+
+ private:
+  char tempText[8] = "-12.5";
+};
+MainScreen mainScreen;
+
+// TinyGFXBuilder 798b074e
+
+// Your own drawing on mainScreen, at graphX, graphY, graphW, graphH.
+void drawGraph(TinyGFX& g) {
+  // g.drawRect(graphX, graphY, graphW, graphH, 0xFFFF);
+}
+
+void setup() {
+  startDisplay();
+  mainScreen.show();
+}
+
+void loop() {
+  // When temp has changed:
+  // mainScreen.temp("-12.5");  // up to 7 bytes
+}

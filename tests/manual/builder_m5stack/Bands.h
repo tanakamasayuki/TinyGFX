@@ -1,145 +1,13 @@
-// CheckColor, 320x240 - made with TinyGFXBuilder. It is yours now: change what you like.
+// CheckColor, 320x240 - made with TinyGFXBuilder. This file is yours: it is never written over.
+// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+// The display, 320x240, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #include <TinyGFX.h>
 #include <TinyGFX/BusSPI.h>
 #include <TinyGFX/panels/ILI9342_320x240.h>
 #include <TinyGFX/TileCanvas.h>
 #include <TinyGFX/FontCell.h>
 #include <TinyGFX/Image.h>
-
-uint16_t buffer[320 * 8];  // 8 of the rows at a time
-TinyGFXBusSPI bus(SPI, /*dc*/ 27, /*cs*/ 14, /*freq*/ 24000000UL);
-TinyGFXPanelILI9342_320x240 panel(bus, /*rst*/ 33);
-TinyGFXTileCanvas canvas(panel, buffer, 320 * 8);
-TinyGFX lcd(panel);
-
-// The data of these is at the end of this file.
-extern const TinyGFXFontRef fontBody;
-extern const TinyGFXFontRef fontBig;
-extern const TinyGFXImageRef imageBall;
-
-// Places left free for your own drawing.
-const int16_t graphX = 8, graphY = 136, graphW = 304, graphH = 96;
-
-// The screen that is on the display.
-const void* shown = nullptr;
-
-// Takes over a text, as much of it as there is room for. False when it is the same as before.
-bool keep(char* to, const char* from, uint16_t room) {
-  bool changed = false;
-  while (--room) {
-    if (*to != *from) changed = true;
-    *to++ = *from;
-    if (!*from++) break;
-  }
-  return changed;
-}
-
-class MainScreen {
- public:
-  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
-  void way(const char* text) {
-    if (keep(wayText, text, sizeof(wayText))) redraw(8, 5, 210, 18);
-  }
-  void time(const char* text) {
-    if (keep(timeText, text, sizeof(timeText))) redraw(222, 5, 90, 18);
-  }
-  void temp(const char* text) {
-    if (keep(tempText, text, sizeof(tempText))) redraw(50, 63, 158, 34);
-  }
-  void humidity(const char* text) {
-    if (keep(humidityText, text, sizeof(humidityText))) redraw(110, 104, 98, 18);
-  }
-  void onBall(const char* text) {
-    if (keep(onBallText, text, sizeof(onBallText))) redraw(240, 70, 64, 18);
-  }
-
-  // Draws a part again, if this screen is on the display.
-  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
-    if (shown != this) return;
-    canvas.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
-  }
-
-  void draw(TinyGFX& g) {
-    g.fillScreen(0x0000);
-    g.fillRect(0, 0, 320, 28, 0x1945);
-    g.setFont(&fontBody);
-    g.setTextColor(0xFFFF, 0x1945);
-    g.drawString(wayText, 8, 5);  // way
-    g.setTextColor(0xFFE0, 0x1945);
-    g.drawRightString(timeText, 312, 5);  // time
-    g.drawRoundRect(8, 36, 210, 92, 8, 0x4A69);
-    g.setTextColor(0xFFFF);
-    g.drawString("Temperature", 18, 42);
-    g.drawString("Humidity", 18, 104);
-    g.setFont(&fontBig);
-    g.setTextColor(0xFFFF, 0x0000);
-    g.drawRightString(tempText, 208, 63);  // temp
-    g.setFont(&fontBody);
-    g.setTextColor(0x07FF, 0x0000);
-    g.drawRightString(humidityText, 208, 104);  // humidity
-    g.drawImage(&imageBall, 236, 44);
-    g.setTextColor(0xFFFF);
-    g.drawCenterString(onBallText, 272, 70);  // onBall
-    g.drawRect(7, 135, 306, 98, 0x4A69);
-    // graph: left free for your own drawing (graphX, graphY, graphW, graphH)
-  }
-
- private:
-  char wayText[24] = "whole screen, straight";
-  char timeText[16] = "999.9 ms";
-  char tempText[8] = "-12.5";
-  char humidityText[8] = "100.0%";
-  char onBallText[8] = "-12.5";
-};
-MainScreen mainScreen;
-
-// Goes over mainScreen.
-class AlertScreen {
- public:
-  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
-  void seconds(const char* text) {
-    if (keep(secondsText, text, sizeof(secondsText))) redraw(120, 100, 80, 34);
-  }
-
-  // Draws a part again, if this screen is on the display.
-  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
-    if (shown != this) return;
-    canvas.render(lcd, [this](TinyGFX& g) { mainScreen.draw(g); draw(g); }, x, y, w, h);
-  }
-
-  void draw(TinyGFX& g) {
-    g.fillRoundRect(60, 60, 200, 110, 10, 0xA000);
-    g.drawRoundRect(60, 60, 200, 110, 10, 0xFFFF);
-    g.setFont(&fontBody);
-    g.setTextColor(0xFFFF);
-    g.drawCenterString("Closing in", 160, 72);
-    g.setFont(&fontBig);
-    g.setTextColor(0xFFFF, 0xA000);
-    g.drawCenterString(secondsText, 160, 100);  // seconds
-  }
-
- private:
-  char secondsText[8] = "10";
-};
-AlertScreen alertScreen;
-
-void setup() {
-  pinMode(4, OUTPUT);  // on the same bus: not selected
-  digitalWrite(4, HIGH);
-  SPI.begin();
-  lcd.begin();
-  mainScreen.show();
-  // alertScreen.show();
-  pinMode(32, OUTPUT);  // backlight
-  digitalWrite(32, HIGH);
-}
-
-void loop() {
-  // When way has changed:
-  // mainScreen.way("whole screen, straight");  // up to 23 bytes
-}
-
-// ---- data ------------------------------------------------------------------
+// The fonts, pictures and files of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // checkColor_body — embedded bitmap font
 // 
@@ -753,3 +621,155 @@ static const CellImage checkColor_ball TINYGFX_IMAGE_PROGMEM = {
 };
 
 const TinyGFXImageRef imageBall = {&checkColor_ball, &tinygfxImageRle565Ops};
+
+// TinyGFXBuilder 4294789c
+
+uint16_t buffer[320 * 8];  // 8 of the rows at a time
+TinyGFXBusSPI bus(SPI, /*dc*/ 27, /*cs*/ 14, /*freq*/ 24000000UL);
+TinyGFXPanelILI9342_320x240 panel(bus, /*rst*/ 33);
+TinyGFXTileCanvas canvas(panel, buffer, 320 * 8);
+TinyGFX lcd(panel);
+
+// Call this first in setup().
+inline void startDisplay() {
+  pinMode(4, OUTPUT);  // on the same bus: not selected
+  digitalWrite(4, HIGH);
+  SPI.begin();
+  lcd.begin();
+}
+
+inline void backlightOn() {
+  pinMode(32, OUTPUT);
+  digitalWrite(32, HIGH);
+}
+
+// The screen that is on the display.
+const void* shown = nullptr;
+
+// Takes over a text, as much of it as there is room for. False when it is the same as before.
+bool keep(char* to, const char* from, uint16_t room) {
+  bool changed = false;
+  while (--room) {
+    if (*to != *from) changed = true;
+    *to++ = *from;
+    if (!*from++) break;
+  }
+  return changed;
+}
+
+// TinyGFXBuilder 6a655095
+
+// Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
+const int16_t graphX = 8, graphY = 136, graphW = 304, graphH = 96;
+void drawGraph(TinyGFX& g) __attribute__((weak));
+
+class MainScreen {
+ public:
+  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
+  void way(const char* text) {
+    if (keep(wayText, text, sizeof(wayText))) redraw(8, 5, 210, 18);
+  }
+  void time(const char* text) {
+    if (keep(timeText, text, sizeof(timeText))) redraw(222, 5, 90, 18);
+  }
+  void temp(const char* text) {
+    if (keep(tempText, text, sizeof(tempText))) redraw(50, 63, 158, 34);
+  }
+  void humidity(const char* text) {
+    if (keep(humidityText, text, sizeof(humidityText))) redraw(110, 104, 98, 18);
+  }
+  void onBall(const char* text) {
+    if (keep(onBallText, text, sizeof(onBallText))) redraw(240, 70, 64, 18);
+  }
+
+  // Draws a part again, if this screen is on the display.
+  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (shown != this) return;
+    canvas.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
+  }
+
+  void draw(TinyGFX& g) {
+    g.fillScreen(0x0000);
+    g.fillRect(0, 0, 320, 28, 0x1945);
+    g.setFont(&fontBody);
+    g.setTextColor(0xFFFF, 0x1945);
+    g.drawString(wayText, 8, 5);  // way
+    g.setTextColor(0xFFE0, 0x1945);
+    g.drawRightString(timeText, 312, 5);  // time
+    g.drawRoundRect(8, 36, 210, 92, 8, 0x4A69);
+    g.setTextColor(0xFFFF);
+    g.drawString("Temperature", 18, 42);
+    g.drawString("Humidity", 18, 104);
+    g.setFont(&fontBig);
+    g.setTextColor(0xFFFF, 0x0000);
+    g.drawRightString(tempText, 208, 63);  // temp
+    g.setFont(&fontBody);
+    g.setTextColor(0x07FF, 0x0000);
+    g.drawRightString(humidityText, 208, 104);  // humidity
+    g.drawImage(&imageBall, 236, 44);
+    g.setTextColor(0xFFFF);
+    g.drawCenterString(onBallText, 272, 70);  // onBall
+    g.drawRect(7, 135, 306, 98, 0x4A69);
+    if (drawGraph) drawGraph(g);
+  }
+
+ private:
+  char wayText[24] = "whole screen, straight";
+  char timeText[16] = "999.9 ms";
+  char tempText[8] = "-12.5";
+  char humidityText[8] = "100.0%";
+  char onBallText[8] = "-12.5";
+};
+MainScreen mainScreen;
+
+// TinyGFXBuilder 5c1c793a
+// The screen "Alert", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+
+// Goes over mainScreen.
+class AlertScreen {
+ public:
+  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }
+  void seconds(const char* text) {
+    if (keep(secondsText, text, sizeof(secondsText))) redraw(120, 100, 80, 34);
+  }
+
+  // Draws a part again, if this screen is on the display.
+  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
+    if (shown != this) return;
+    canvas.render(lcd, [this](TinyGFX& g) { mainScreen.draw(g); draw(g); }, x, y, w, h);
+  }
+
+  void draw(TinyGFX& g) {
+    g.fillRoundRect(60, 60, 200, 110, 10, 0xA000);
+    g.drawRoundRect(60, 60, 200, 110, 10, 0xFFFF);
+    g.setFont(&fontBody);
+    g.setTextColor(0xFFFF);
+    g.drawCenterString("Closing in", 160, 72);
+    g.setFont(&fontBig);
+    g.setTextColor(0xFFFF, 0xA000);
+    g.drawCenterString(secondsText, 160, 100);  // seconds
+  }
+
+ private:
+  char secondsText[8] = "10";
+};
+AlertScreen alertScreen;
+
+// TinyGFXBuilder 44474e72
+
+// Your own drawing on mainScreen, at graphX, graphY, graphW, graphH.
+void drawGraph(TinyGFX& g) {
+  // g.drawRect(graphX, graphY, graphW, graphH, 0xFFFF);
+}
+
+void setup() {
+  startDisplay();
+  mainScreen.show();
+  // alertScreen.show();
+  backlightOn();  // last: what the panel holds at power-on is never seen
+}
+
+void loop() {
+  // When way has changed:
+  // mainScreen.way("whole screen, straight");  // up to 23 bytes
+}

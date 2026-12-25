@@ -392,13 +392,23 @@ Dialogs, switching with a button, a value on a picture and more: there are 12 su
 ## BuilderScreens
 
 [BuilderScreens.ino](BuilderScreens/BuilderScreens.ino) — an OLED shows the room now, and the highest and lowest so far,
-5 seconds each. Above 28 degrees a warning opens over them. It is the sample "Several screens and a dialog" of
-[TinyGFXBuilder](../docs/BUILDER.md), with `setup()` and what is around it written by hand. The temperature goes up and
-down by itself, so the OLED is all you connect.
+5 seconds each. Above 28 degrees a warning opens over them. The temperature goes up and down by itself, so the OLED is
+all you connect.
 
 | The room now | Highest and lowest | The warning |
 | --- | --- | --- |
 | ![The temperature now, on an OLED](../docs/images/examples/BuilderScreens.png) | ![The highest and the lowest, on an OLED](../docs/images/examples/BuilderScreens-2.png) | ![A warning, on an OLED](../docs/images/examples/BuilderScreens-3.png) |
+
+**Only `BuilderScreens.ino` is written by hand.** The rest is the example "Several screens and a dialog" of
+[TinyGFXBuilder](../docs/BUILDER.md), saved into this folder. To change a screen, change it there and save again; the
+`.ino` stays as it is.
+
+| File | What is in it |
+| --- | --- |
+| `BuilderScreens.ino` | Working out the values, and switching screens |
+| `MainScreen.h`, `RecordsScreen.h`, `AlertScreen.h` | One screen each |
+| `Display.h` | The wiring and the panel |
+| `DisplayData.h` | The fonts |
 
 Each screen is a class. There are two things to call.
 

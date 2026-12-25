@@ -103,7 +103,7 @@ def test_sketch_draws_what_the_page_shows(sample, patch, change, tmp_path):
         assert box is None, f"{s}: the preview differs from TinyGFX at {box}"
 
 
-CLASS_PANEL = """
+CLASS_PANEL = """#pragma once
 #include <stdio.h>
 #include <TinyGFX/TileCanvas.h>
 #include <TinyGFX/MemoryTarget.h>
@@ -155,9 +155,19 @@ def test_classes_show_every_change(sample, panel, change, tmp_path):
         project = change(project)
     path = tmp_path / "project.tinygfx.json"
     path.write_text(json.dumps(project))
-    sketch = bt.node("sketch", path, json.dumps({"code": {"form": "class"}, "panel": panel}))
-    w, h = re.match(r"// \w+, (\d+)x(\d+)", sketch).groups()
-    head, drawing, tables = parts(sketch)
+    files = {f["name"]: f["text"] for f in json.loads(bt.node("files", path, json.dumps({"code": {"form": "class"}, "panel": panel})))}
+    ino = files.pop(next(iter(files)))
+    w, h = re.match(r"// \w+, (\d+)x(\d+)", ino).groups()
+    # The panel in memory in place of the real one. All the rest is as it was written.
+    display = re.sub(r"#include <TinyGFX/(Bus|panels/).*\n|#include \"OwnDisplay.h\"\n", "", files["Display.h"])
+    start = [m.end() for m in re.finditer(r"^#.*\n", display, re.M)][-1]
+    files["Display.h"] = display[:start] + '#include "OwnDisplay.h"\n\n' + display[display.index("// The screen that is on"):]
+    files["OwnDisplay.h"] = CLASS_PANEL
+    for name, text in files.items():
+        (tmp_path / name).write_text(text)
+    # What the user draws may leave any colour behind.
+    own = re.findall(r"^void (draw\w+)\(TinyGFX& g\) {", ino, re.M)
+    assert len(own) == sum(it["type"] == "area" for s in project["screens"] for it in s["items"])
     screens = project["screens"]
     obj = lambda s: s["id"][0].lower() + s["id"][1:] + "Screen"
     values = {s["id"]: {it["id"]: it["sample"] for it in s["items"] if it["type"] == "value"} for s in screens}
@@ -188,8 +198,9 @@ def test_classes_show_every_change(sample, panel, change, tmp_path):
         for of in (lambda v: v[1:], lambda v: v[:1], lambda v: v):  # shorter, and as long as it was
             change_all(s, of)
         shown = None
-    (tmp_path / "a.cpp").write_text(f"#include <stddef.h>\n#define W {w}\n#define H {h}\n" + head + CLASS_PANEL + drawing + tables
-                                    + "int main() {\n  lcd.begin();\n  " + "\n  ".join(calls) + "\n}\n")
+    (tmp_path / "a.cpp").write_text(f"#include <stddef.h>\n#define W {w}\n#define H {h}\n" + "".join(re.findall(r"^#include.*\n", ino, re.M)) + "int drawn = 0;\n"
+                                    + "".join(f"void {name}(TinyGFX& g) {{ ++drawn; g.setTextColor(0x1234, 0x4321); }}\n" for name in own)
+                                    + "int main() {\n  lcd.begin();\n  " + "\n  ".join(calls) + f"\n  return {'drawn == 0' if own else 'drawn'};\n}}\n")
     for cmd in (["g++", "-std=c++11", "-Wall", "-Wextra", "-Werror", f"-I{tb.REPO / 'src'}", "a.cpp", "-o", "a.out"], ["./a.out"]):
         r = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
         assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]

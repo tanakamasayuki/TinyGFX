@@ -30,6 +30,13 @@ try {
     await page.locator('.list button', { hasText: 'temp' }).first().click();
     await settled(page);
     await shot('screens');
+    // The files of a sketch with a class for each screen.
+    await click('tab-start');
+    await click('sample-RoomScreens');
+    await click('tab-code');
+    await click('file-MainScreen.h');
+    await page.locator('.card').last().evaluate((x) => { x.style.width = '1000px'; x.querySelector('pre').style.maxHeight = '330px'; });
+    await page.locator('.card').last().screenshot({ path: join(out, `files.${lang}.png`) });
     await page.close();
   }
   console.log('ok');

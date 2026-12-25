@@ -8,7 +8,7 @@ import { ROOM, ramOf } from './ram.js';
 import { calledIn, fillsOf } from './sketch.js';
 import { L, button, checkField, h, selectField } from './ui.js';
 
-export function makingCard(app, sketch) {
+export function makingCard(app, files) {
   const { project } = app;
   const { panel: p, code } = project;
   const e = PANELS.find((x) => x.id === p.id);
@@ -30,7 +30,7 @@ export function makingCard(app, sketch) {
   const bands = p.bandRows > 0;
   const calls = (lines) => !classes && lines;  // a class is called the same in every way
   // A board of its own pins, or pins given to SPI or I2C, is neither of the two.
-  const small = e && !boardOf(p) && !(['spi', 'i2c'].includes(p.bus.type) && (p.bus.sck ?? p.bus.sda) != null) && ramOf(project, { mono }, e, sketch);
+  const small = e && !boardOf(p) && !(['spi', 'i2c'].includes(p.bus.type) && (p.bus.sck ?? p.bus.sda) != null) && ramOf(project, { mono }, e, files);
   const over = small && Math.max(small.ch32v003, small.uno) > ROOM;
   const choices = e && [...new Set([...(mono ? [8, 16, 32] : [1, 2, 4, 8, 16, 32]), p.bandRows])].filter((n) => n && (!mono || n < e.height)).sort((x, y) => x - y);
   const count = bands && selectField(L('1 回に描く行数', 'Rows at a time'), 'band', p.bandRows,
@@ -66,7 +66,8 @@ export function makingCard(app, sketch) {
         way('class', classes, L('画面ごとのクラス', 'A class for each screen'), () => set({ form: 'class' }), [
           L('値を変える 1 行は、どの描き方でも同じです。同じ値なら何も描きません。', 'One line changes a value, the same for every way of drawing. A value that has not changed is not drawn.'),
           L('値を覚えているので、ほかの画面から戻しても、今の値が出ます。', 'It remembers its values, so coming back from another screen shows them as they are now.'),
-          L('配置を直したら、クラスごと差し替えられます。手で書くより、見本で最大 170 B 大きくなります。', 'After a change to the layout, replace the class as a whole. In the examples it takes up to 170 B more than writing it by hand.')],
+          L('画面ごとに別のファイルになります。配置を直しても、自分で書いた所はそのまま残ります。', 'Each screen is a file of its own. When the layout changes, what you wrote stays as it is.'),
+          L('手で書くより、見本で最大 170 B 大きくなります。', 'In the examples it takes up to 170 B more than writing it by hand.')],
         `mainScreen.show();\nmainScreen.${value}("…");`))],
     h('h3', {}, L('スケッチに入れるもの', 'What goes into the sketch')),
     h('div', { class: 'making' },

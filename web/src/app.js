@@ -1,7 +1,9 @@
 // The page: tabs, files, and what connects them.
 import { FILE_SUFFIX, cloneProject, makeName, neededCodes, newProject, normalize } from './model.js';
 import { compile, compileFonts, compileImages } from './compile.js';
-import { makeSketch } from './sketch.js';
+import { inFolder, makeFiles } from './sketch.js';
+import { canWriteFolder, folderName, forgetFolder, saveFolder } from './folder.js';
+import { zip } from './zip.js';
 import { check } from './check.js';
 import { Store } from './store.js';
 import { fileBytes } from './files.js';
@@ -17,7 +19,7 @@ import { L, ask, button, canOverwrite, checkField, docLink, download, forgetPlac
 
 const { fontTool } = tools;
 const store = new Store(() => refresh());
-const app = { get project() { return store.project; }, ctx: { fonts: new Map(), empty: new Map(), images: new Map() },
+const app = { get project() { return store.project; }, get sketchName() { return sketchName(); }, ctx: { fonts: new Map(), empty: new Map(), images: new Map() },
   edit: (f, key) => store.edit(f, key), render: () => render(), say: (t) => say(t), attempt: (w) => attempt(w), copy: (...a) => copy(...a),
   save: (...a) => write(...a), tryOut: (change) => tryOut(change), previewing: null, converting: false, busy: (text) => busy(text),
   problems: () => problems(), goTo: (w) => goTo(w),
@@ -147,7 +149,7 @@ const ready = async () => { while (work) await work; };
 // ---- files -----------------------------------------------------------------
 
 /** Put another project in place of this one. */
-const open = (project) => { store.replace(project); forgetPlaces(); failed.clear(); building.clear(); showItem(0, -1); resetFonts(); resetPanel(); resetChat(); message = ''; };
+const open = (project) => { store.replace(project); forgetPlaces(); forgetFolder(); saved = looking = null; failed.clear(); building.clear(); showItem(0, -1); resetFonts(); resetPanel(); resetChat(); message = ''; };
 /** Before that: ask, if this one holds work that is in no file. False to stay with it. */
 async function mayLeave() {
   if (!store.dirty) return true;
@@ -179,7 +181,24 @@ async function save(elsewhere) {
   return done;
 }
 const sketchFile = () => `${store.project.name}.ino`;
-const exportSketch = attempt(async (elsewhere) => { if (store.project.panel.undecided) { go('panel'); say(L('先にパネルを選びます', 'Choose the panel first')); return; } await ready(); await write(sketchFile(), makeSketch(store.project, app.ctx), 'text/plain', elsewhere === true); });
+/** What the sketch is saved as: one file, or a folder. */
+const sketchName = () => (inFolder(store.project) ? `${store.project.name}/` : sketchFile());
+let saved = null;  // what became of the files in the folder
+const exportSketch = attempt(async (elsewhere) => {
+  if (store.project.panel.undecided) { go('panel'); say(L('先にパネルを選びます', 'Choose the panel first')); return; }
+  await ready();
+  const { name } = store.project;
+  const files = makeFiles(store.project, app.ctx);
+  if (!inFolder(store.project)) await write(files[0].name, files[0].text, 'text/plain', elsewhere === true);
+  else if (!canWriteFolder()) { download(`${name}.zip`, zip(name, files)); say(L('{0} を保存しました', 'Saved {0}', `${name}.zip`)); }
+  else {
+    const done = await saveFolder(name, files, elsewhere === true);
+    if (!done) return;
+    saved = done;
+    say(done.written.length ? L('{0} に書き込みました: {1}', 'Written to {0}: {1}', folderName(), done.written.join(', ')) : L('{0} は、前と同じです', 'Nothing has changed in {0}', folderName()));
+    if (done.kept.length || done.missing.length) go('code'); else render();
+  }
+});
 
 // ---- the code --------------------------------------------------------------
 
@@ -193,23 +212,41 @@ function codeView() {
     L('Arduino IDE で TinyGFX をインストールします。', 'Install TinyGFX in the Arduino IDE.'),
     L('{0} を保存して開き、書き込みます。まず映るかを確かめます。', 'Save {0}, open it and upload. First see that it shows.', sketchFile()),
     L('あとは自分のものとして書き換えます。変わる文字は、"…" を自分の変数に置き換えます。', 'From there it is yours to change. For text that changes, put your own variable in place of the "…".'),
-    store.project.code.form === 'class' ? L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、その画面のクラスだけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its class over again.')
+    inFolder(store.project) ? L('画面を直したら、もう一度保存します。{0} はそのままで、直した画面のファイルだけが変わります。', 'After a change to a screen, save again. {0} stays as it is, and only the file of that screen changes.', sketchFile())
       : L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、draw…() の関数だけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its draw…() function over again.')],
   h('p', { class: 'dim' }, docLink('GUIDE_BEGINNER', L('何も映らないとき', 'When nothing shows'))));
   if (app.converting) return h('div', { class: 'page' }, help, h('section', { class: 'card' }, h('p', { class: 'dim', style: 'margin:0' }, L('画像を変換しています…', 'Converting the pictures…'))));
-  const sketch = makeSketch(store.project, app.ctx);
+  const files = makeFiles(store.project, app.ctx);
   const warns = problems();
   return h('div', { class: 'page' }, help,
     warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w.text, ' ', button(L('ここを開く', 'Go there'), () => goTo(w), { class: 'small' }))))),
-    makingCard(app, sketch),
-    codeCard(sketchFile(), sketch, folded(sketch), exportSketch, h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.'))));
+    makingCard(app, files), codeCard(files));
 }
 
-/** One file: copy it, save it where it was saved before, or somewhere else. */
-const codeCard = (name, text, shown, saveIt, notes) => h('section', { class: 'card' },
-  h('div', { class: 'row', style: 'margin-bottom:8px' }, h('h2', {}, name), placeOf(name) && h('span', { class: 'dim' }, L('→ {0} に上書き', '→ writes over {0}', placeOf(name))), h('span', { class: 'grow' }),
-    button(L('コピー', 'Copy'), () => copy(text, name)), canOverwrite() && button(L('別の場所に保存', 'Save elsewhere'), () => saveIt(true)), button(L('保存', 'Save'), () => saveIt(), { class: 'primary' })),
-  notes, h('pre', {}, shown));
+let looking = null;  // the file that is shown
+/** The sketch: look at it, copy it, save it where it was saved before, or somewhere else. */
+function codeCard(files) {
+  const many = files.length > 1;
+  const f = files.find((x) => x.name === looking) ?? files[0];
+  const place = many ? folderName() : placeOf(f.name);
+  const zipped = many && !canWriteFolder();
+  const about = many && saved && [
+    saved.missing.length > 0 && L('{0} に、この行を足します: {1}', 'Add to {0}: {1}', saved.ino, saved.missing.map((x) => `#include "${x}"`).join(' ')),
+    saved.kept.length > 0 && L('手を入れたまま残したファイル: {0}。新しいほうは、下でコピーできます。', 'Kept as you changed them: {0}. The new ones can be copied below.', saved.kept.join(', ')),
+    saved.unused.length > 0 && L('もう使わないファイル: {0}。消してもかまいません。', 'No longer used: {0}. They can be deleted.', saved.unused.join(', '))].filter(Boolean);
+  return h('section', { class: 'card' },
+    h('div', { class: 'row', style: 'margin-bottom:8px' }, h('h2', {}, sketchName()), place && h('span', { class: 'dim' }, L('→ {0} に上書き', '→ writes over {0}', place)), h('span', { class: 'grow' }),
+      !many && button(L('コピー', 'Copy'), () => copy(f.text, f.name)), (many ? canWriteFolder() : canOverwrite()) && button(L('別の場所に保存', 'Save elsewhere'), () => exportSketch(true)),
+      button(zipped ? L('ZIP で保存', 'Save as a ZIP') : L('保存', 'Save'), () => exportSketch(), { class: 'primary' })),
+    many && h('p', { class: 'dim' }, L('あなたが書くのは {0} だけです。最初に 1 回作り、あとは触りません。ほかのファイルは、保存するたびに、変わったものだけを書き換えます。', 'You write in {0} only: it is made once and then left alone. Of the other files, those that have changed are written again each time you save.', files[0].name), ' ',
+      zipped ? L('2 回目からは、ZIP の中の {0} 以外を置き換えます。', 'From the second time on, replace all but {0} with what is in the ZIP.', files[0].name)
+        : !place && L('保存先には、スケッチブックか、スケッチのフォルダーを選びます。スケッチブックなら、中に {0} フォルダーを作ります。', 'Save into your sketchbook, where the folder {0} is made, or into the folder of a sketch.', store.project.name)),
+    about?.length > 0 && h('ul', { class: 'warns', style: 'margin-bottom:10px' }, about.map((t) => h('li', {}, t))),
+    h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.')),
+    many && h('div', { class: 'row chips' }, files.map((x) => button(x.name, () => { looking = x.name; render(); }, { class: 'chip', 'data-k': `file-${x.name}`, 'aria-pressed': String(x === f) })), h('span', { class: 'grow' }),
+      button(L('コピー', 'Copy'), () => copy(f.text, f.name)), zipped && button(L('これだけ保存', 'Save this one'), () => download(f.name, f.text))),
+    h('pre', {}, folded(f.text)));
+}
 
 /** Open the place a problem is in. */
 function goTo(w) {
@@ -258,7 +295,7 @@ function renderTop() {
     h('span', { class: 'grow' }),
     button('↶', () => store.undo(), { title: L('元に戻す', 'Undo'), disabled: !store.past.length, 'data-k': 'undo' }), button('↷', () => store.redo(), { title: L('やり直す', 'Redo'), disabled: !store.future.length, 'data-k': 'redo' }),
     button(L('新規', 'New'), startNew, { title: L('新しいプロジェクトを始める', 'Start a new project') }), button(L('開く…', 'Open…'), openFile, { title: L('保存したプロジェクト（{0}）を開く', 'Open a saved project ({0})', FILE_SUFFIX) }),
-    button(L('保存', 'Save'), () => save(), { 'data-k': 'save', title: L('プロジェクトを保存（Ctrl+S。Shift も押すと別の場所に）', 'Save the project (Ctrl+S; with Shift, somewhere else)') }), button(`${p.name}.ino`, () => exportSketch(), { class: 'primary', title: L('スケッチを書き出す', 'Export the sketch') }),
+    button(L('保存', 'Save'), () => save(), { 'data-k': 'save', title: L('プロジェクトを保存（Ctrl+S。Shift も押すと別の場所に）', 'Save the project (Ctrl+S; with Shift, somewhere else)') }), button(sketchName(), () => exportSketch(), { class: 'primary', title: L('スケッチを書き出す', 'Export the sketch') }),
     h('select', { 'aria-label': 'Language', onchange: (e) => { setLang(e.target.value); renderBusy(); say(''); } }, LANGUAGES.map(([v, t]) => h('option', { value: v, selected: v === lang }, t))));
 }
 
