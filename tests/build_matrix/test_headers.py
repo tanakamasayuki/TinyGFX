@@ -28,6 +28,8 @@ SRC = tb.REPO / "src" / "TinyGFX"
 # A header that pulls in an Arduino bus needs that library on the core.
 # The CH32V003 core has no SPI library.
 NEEDS_SPI = {"BusSPI.h", "DriverIT8951.h"}
+# On top of the SPI driver of ESP-IDF.
+NEEDS_ESP32 = {"BusQSPI.h"}
 
 # The target cores. **Not settling for the host alone** is the whole point.
 CORES = [
@@ -51,7 +53,7 @@ def test_every_header_compiles(core, fqbn, tmp_path):
 
     skipped, built = [], []
     for h in HEADERS:
-        if core == "ch32v003" and h in NEEDS_SPI:
+        if (core == "ch32v003" and h in NEEDS_SPI) or (core != "esp32" and h in NEEDS_ESP32):
             skipped.append(h)
             continue
         sketch = tmp_path / h[:-2]
@@ -74,3 +76,15 @@ def test_every_header_compiles(core, fqbn, tmp_path):
 
     print(f"  {core:<9} {len(built)} headers built"
           + (f" (skipped {', '.join(skipped)})" if skipped else ""))
+
+
+def test_qspi_with_a_single_spi(tmp_path):
+    """The chips with one SPI to use have no SPI3 at all, not even its name."""
+    sketch = tmp_path / "BusQSPI"
+    sketch.mkdir()
+    (sketch / "BusQSPI.ino").write_text(
+        "#include <TinyGFX.h>\n#include <TinyGFX/BusQSPI.h>\n#include <TinyGFX/DriverCO5300.h>\n"
+        "uint16_t buffer[240 * 2];\nTinyGFXBusQSPI bus(6, 7, 2, 3, 4, 5);\n"
+        "TinyGFXDriverCO5300 panel(bus, buffer, 240, 240, -1, 2);\nTinyGFX lcd(panel);\n"
+        "void setup() { lcd.begin(); }\nvoid loop() {}\n")
+    assert tb.compile_sketch(sketch, "esp32:esp32:esp32c6")["flash"]

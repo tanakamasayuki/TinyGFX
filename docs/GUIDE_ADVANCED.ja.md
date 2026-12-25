@@ -32,7 +32,7 @@ TinyGFX（描画）  fillRect・drawString など。画素の窓を作って渡�
 | | 渡すもの | 初期化 | TinyGFX が動かすピン |
 | --- | --- | --- | --- |
 | `TinyGFXBusSPI` / `TinyGFXBusI2C` | コアの `SPI` / `Wire` | **スケッチ** | DC と CS だけ |
-| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` | ピン番号 | TinyGFX | 渡したピン全部 |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | ピン番号 | TinyGFX | 渡したピン全部 |
 
 `TinyGFXBusSPI` は、渡された `SPIClass` が本物のハードウェアかどうかを気にしません。
 コアがソフトウェアで実装した `SPI` でも、`SPIClass` を継承した独自の実装でも同じように使えます。
@@ -57,6 +57,7 @@ void setup() {
 
 ### ピンバスの注意
 
+- `TinyGFXBusQSPI`（ESP32、データ線 4 本）はソフトではなく、`SPI` とは別の SPI の回路を使います。C3 や C6 では回路が 1 つなので、`SPI` と一緒には使えません。
 - `TinyGFXBusSoftI2C` は外部プルアップが必要です（I2C の決まりどおり）。
 - ソフトのバスはハードウェアより遅いですが、ボードによっては小さくなります。
   たとえば AVR ではソフト I2C のほうが `Wire` よりフラッシュも RAM も少なく済みます

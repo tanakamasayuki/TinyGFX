@@ -33,7 +33,7 @@ There are two kinds of bus, and **what you pass in** decides who owns it.
 | | You pass | Initialised by | Pins TinyGFX drives |
 | --- | --- | --- | --- |
 | `TinyGFXBusSPI` / `TinyGFXBusI2C` | The core's `SPI` / `Wire` | **Your sketch** | DC and CS only |
-| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` | Pin numbers | TinyGFX | Every pin you passed |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | Pin numbers | TinyGFX | Every pin you passed |
 
 `TinyGFXBusSPI` doesn't care whether the `SPIClass` you give it is real hardware. A `SPI` that the
 core implements in software, or your own class derived from `SPIClass`, works the same way.
@@ -58,6 +58,7 @@ The fourth argument is the SPI clock (default 24MHz). Lower it if long wires gar
 
 ### Notes on pin buses
 
+- `TinyGFXBusQSPI` (ESP32, four data lines) is not software: it uses an SPI controller other than that of `SPI`. A C3 or a C6 has only one, so there it cannot be used together with `SPI`.
 - `TinyGFXBusSoftI2C` needs external pull-ups (as I2C always does).
 - Software buses are slower than hardware, but on some boards they are smaller. On AVR, for
   example, software I2C uses less flash and less RAM than `Wire` (because `Wire` carries send and

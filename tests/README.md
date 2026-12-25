@@ -81,6 +81,7 @@ tests/
   sh1106/             SH1106 wiring: the same picture an SSD1306 gives
   epd/                e-paper (SSD1681, SSD1677, JD79653A) on a model with its two pictures and BUSY: old traces show
   epd_it8951/         e-paper with greys (IT8951) on a model with its picture memory: nothing outside a part moves
+  qspi_co5300/        AMOLED over QSPI (CO5300) on a model that watches the six pins: every window is made of pairs
   textonly/           TinyGFXText, no buffer: the bytes on the bus against the glyph table
   textonly16/         the same for the big text of TinyGFXText16
   textonly_range/     TINYGFX_TEXT_FIRST / LAST: only that range of characters goes in
@@ -97,6 +98,7 @@ tests/
   manual/m5_boards/   **the panels of M5Stack's boards, on real hardware**: the round one, ILI9342E ... (only compiled)
   manual/epd/         **e-paper on real hardware**: CoreInk, AirQ, PaperMono, a module (only compiled)
   manual/it8951/      **e-paper with greys on real hardware**: M5Stack Paper, a module (only compiled)
+  manual/co5300/      **AMOLED over QSPI on real hardware**: M5Stack StopWatch, a module (only compiled)
   manual/builder_*/   **what TinyGFXBuilder gives, to look at on hardware**, one way of drawing after another (only compiled)
 ```
 

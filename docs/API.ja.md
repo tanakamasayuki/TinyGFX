@@ -398,6 +398,62 @@ void loop() {}
 - `begin()` が `false` なら、コントローラが答えていません。MISO と BUSY の配線を見てください
 - SPI のライブラリが無い CH32V003 では使えません
 
+### AMOLED（CO5300、QSPI）
+
+丸や四角の AMOLED に付いているコントローラです（480x480 まで。M5Stack StopWatch など）。データ線が 4 本の QSPI でつなぎます。
+**実機ではまだ確かめていません。**
+
+```cpp
+#include <TinyGFX.h>
+#include <TinyGFX/BusQSPI.h>
+#include <TinyGFX/DriverCO5300.h>
+
+uint16_t buffer[468 * 16];      // 16 行の帯: 14,976 バイト
+TinyGFXBusQSPI bus(/*sck*/ 40, /*d0*/ 41, /*d1*/ 42, /*d2*/ 46, /*d3*/ 45, /*cs*/ 39);
+TinyGFXDriverCO5300 panel(bus, buffer, 468, 468, /*rst*/ -1, /*rows*/ 16);
+TinyGFX lcd(panel);
+
+void draw(TinyGFX& g) {
+  g.fillCircle(234, 234, 80, TFT_RED);
+}
+
+void setup() {
+  panel.setOffset(6, 0);        // ガラスの始まる位置。begin() より前に
+  lcd.begin();
+  panel.render(lcd, draw);
+}
+void loop() {}
+```
+
+**このパネルは、縦も横も 2 画素ずつでしか受け取りません。** 1 画素だけを送れないので、直接は描けません。
+帯か画面全体のバッファに描いて送ります。はみ出す分は `render()` が広げるので、奇数の位置を渡しても構いません。
+
+| | |
+| --- | --- |
+| `bool render(gfx, draw)` | 黒い画面に `draw(gfx)` で描く。帯ごとに描き終えてから送るので、ちらつかない |
+| `bool render(gfx, draw, x, y, w, h)` | その範囲だけを描き直す。外は動かない。`draw` は画面全体を描くときと同じものにする |
+| `bool display()` | 画面全体のバッファのときだけ使える。好きなときに描いておき、前に出してから変わった範囲を送る |
+| `setOffset(x, y)` | コントローラの記憶（480 列）の中で、ガラスが始まる位置。偶数。`begin()` より前に |
+| `setRgbOrder(bool bgr)` | 赤と青が逆なら変える。`begin()` より前に |
+| `setBrightness(uint8_t)` | 明るさ。0 で消え、255 でいちばん明るい。はじめは 128 |
+| `invertDisplay(bool)`・`displayOn(bool)` | 色の反転、表示の入り切り |
+| `setSleep(bool)` | `true`: 消して、電流をほとんど使わない。`false`: 戻す。0.12〜0.24 秒かかる |
+
+コンストラクタ: `TinyGFXDriverCO5300(bus, uint16_t* buffer, w, h, rst = -1, bufferRows = 0)`。`w` と `h` は偶数にします。
+
+バッファは `幅 × 行数 × 2` バイトで、468x468 なら次のとおりです。
+
+| バッファ | 大きさ | 描き方 |
+| --- | --- | --- |
+| 16 行の帯（`bufferRows` に 16） | 14,976 バイト | `render()`。`draw` は 1 画面で 30 回呼ばれる。2 行（1,872 バイト）から使える |
+| 画面全体（`bufferRows` を省く） | 438,048 バイト | 上に加えて `display()`。ESP32 では PSRAM に置く |
+
+- バスは、ESP32 なら `TinyGFXBusQSPI`、ほかは `TinyGFXBusSoftQSPI` です（[バス](#バス)）。後ろのほうは遅く、小さい画面向きです
+- 1 画面分を送るだけで、40 MHz のとき約 22 ミリ秒かかります（計算値）。`draw` の時間はこれに加わります
+- `rst` が `-1` なら、命令でリセットします。RST や電源が I2C のチップにつながるボード（StopWatch）では、`begin()` より前に、そのチップで電源を入れてリセットを解きます
+- このパネルからは何も読み返さないので、つながっていなくても `begin()` は `true` です。`false` は、バッファの大きさや、奇数の寸法が原因です
+- 大きさ: ESP32-S3 では、普通の SPI の ST7789 より約 18.6 KB 増えます。大半は QSPI の処理です。CH32V003 の `TinyGFXBusSoftQSPI` では、`TinyGFXBusSoftSPI` の ST7789 より約 1.5 KB 増えます。帯のほかに、`TinyGFXBusQSPI` が RAM を約 4 KB 使います
+
 ### 共通
 
 | | |
@@ -414,6 +470,8 @@ void loop() {}
 | `TinyGFXBusSoftSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1)` |
 | `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = TINYGFX_I2C_CHUNK)`。`chunk` は 1 回の I2C 送信に詰めるバイト数。既定はコアの `Wire` のバッファ − 1（分からなければ 16） |
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
+| `TinyGFXBusQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs, uint32_t freq = 40000000, host)`。ESP32 専用。データ線が 4 本で DC の無いパネル用 |
+| `TinyGFXBusSoftQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)`。同じものをどのマイコンでも。遅い |
 | `TinyGFXBusCapture` | テスト用。送られたコマンドとデータから画像を組み立て直す |
 
 ピン番号は `int16_t` で、`-1` は「つながっていない」です。
@@ -421,6 +479,9 @@ void loop() {}
 読み出しに使うピンを指定します。ESP32 で `SPI.begin()` にピンを渡しているときは
 `setReadPins(sck, sda, miso)` を使います（`miso` が無ければ -1）。読み出しの間は SPI をいったん止めるので、
 同じピンで始め直すためです。引数 2 つの形では、ボードの既定のピンに戻ります。
+
+`TinyGFXBusQSPI` は、`SPI` とは別の SPI の回路を使います（ESP32 は SPI2、S2・S3・P4 は SPI3）。SD カードなどは、別のピンで `SPI` に
+つなげます。C3 や C6 には使える回路が 1 つしか無いので、`SPI` とは一緒に使えません。
 
 ## コンパイル時の設定
 
@@ -439,6 +500,7 @@ void loop() {}
 | `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B） | 速さのみ |
+| `TINYGFX_QSPI_CHUNK` | 1024 | n: `TinyGFXBusQSPI` が 1 回に送る画素の数（RAM n × 4 B） | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | 電子ペーパーの BUSY を待つ時間の上限（ミリ秒） | 0 B |
 | `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | モノクロの初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |

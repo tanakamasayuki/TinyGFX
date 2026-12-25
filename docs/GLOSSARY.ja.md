@@ -17,12 +17,12 @@ TinyGFX の文書とコードで使う言葉の意味です。コードのクラ
 | 種類 | 渡すもの | 初期化するのは | クラス |
 | --- | --- | --- | --- |
 | **ペリフェラルバス** | コアの `SPIClass&` / `TwoWire&` | スケッチ | `TinyGFXBusSPI` / `TinyGFXBusI2C` |
-| **ピンバス** | ピン番号 | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` |
+| **ピンバス** | ピン番号 | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
 
 - ペリフェラルバスは**スケッチのもの**です。TinyGFX は初期化せず、動かすのは DC と CS のピンだけです。
   同じバスをほかの機器と共有できます。
 - ピンバスは **TinyGFX のもの**です。渡したピンを `pinMode` / `digitalWrite` で動かすので、
-  ほかの用途には使えません。
+  ほかの用途には使えません。`TinyGFXBusQSPI` だけは、ESP32 の SPI の回路で動かします。
 - `TinyGFXBusSoftSPI` の「Soft」は「TinyGFX 自身がピンを動かす」という意味です。
   `TinyGFXBusSPI` に渡す `SPI` がコアの中でソフトウェア実装されていても、
   ペリフェラルバスとして扱います。

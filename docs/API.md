@@ -401,6 +401,62 @@ The buffer is `width / 2 × rows` bytes. At 960x540:
 - `begin()` returns `false` when the controller does not answer: look at MISO and BUSY
 - Not for a CH32V003, whose core has no SPI library
 
+### AMOLED (CO5300, QSPI)
+
+The controller of round and square AMOLED panels up to 480x480, such as the one of M5Stack's StopWatch. It is wired with QSPI, which has four data lines.
+**Not checked on hardware yet.**
+
+```cpp
+#include <TinyGFX.h>
+#include <TinyGFX/BusQSPI.h>
+#include <TinyGFX/DriverCO5300.h>
+
+uint16_t buffer[468 * 16];      // a band of 16 rows: 14,976 bytes
+TinyGFXBusQSPI bus(/*sck*/ 40, /*d0*/ 41, /*d1*/ 42, /*d2*/ 46, /*d3*/ 45, /*cs*/ 39);
+TinyGFXDriverCO5300 panel(bus, buffer, 468, 468, /*rst*/ -1, /*rows*/ 16);
+TinyGFX lcd(panel);
+
+void draw(TinyGFX& g) {
+  g.fillCircle(234, 234, 80, TFT_RED);
+}
+
+void setup() {
+  panel.setOffset(6, 0);        // where the glass begins; before begin()
+  lcd.begin();
+  panel.render(lcd, draw);
+}
+void loop() {}
+```
+
+**This panel takes pixels by pairs, across and down.** A single one cannot be sent, so nothing is drawn straight to it:
+draw into a band or into a buffer for the whole screen. `render()` rounds what it sends out to pairs, so odd positions are fine.
+
+| | |
+| --- | --- |
+| `bool render(gfx, draw)` | Draws with `draw(gfx)` on black. Each band goes out finished, so nothing flickers |
+| `bool render(gfx, draw, x, y, w, h)` | Draws this part again; nothing outside moves. `draw` should be the one for the whole screen |
+| `bool display()` | With a buffer for the whole screen only: draw whenever you like, then send what has changed since the last time |
+| `setOffset(x, y)` | Where the glass begins in the controller's memory, which is 480 wide. Even numbers. Before `begin()` |
+| `setRgbOrder(bool bgr)` | Change it if red and blue are swapped. Before `begin()` |
+| `setBrightness(uint8_t)` | 0 is dark, 255 the brightest. It starts at 128 |
+| `invertDisplay(bool)`, `displayOn(bool)` | Inverted colours; the picture off and on |
+| `setSleep(bool)` | `true`: dark, and hardly any current. `false`: on again, which takes 0.12 to 0.24 s |
+
+Constructor: `TinyGFXDriverCO5300(bus, uint16_t* buffer, w, h, rst = -1, bufferRows = 0)`. `w` and `h` are even.
+
+The buffer is `width × rows × 2` bytes. At 468x468:
+
+| Buffer | Size | How to draw |
+| --- | --- | --- |
+| A band of 16 rows (16 as `bufferRows`) | 14,976 bytes | `render()`; `draw` is called 30 times for a screen. Two rows (1,872 bytes) are enough |
+| The whole screen (no `bufferRows`) | 438,048 bytes | `display()` as well. On an ESP32 it goes in PSRAM |
+
+- The bus is `TinyGFXBusQSPI` on an ESP32 and `TinyGFXBusSoftQSPI` elsewhere ([Buses](#buses)). The second is slow, and for small screens
+- Sending a whole screen alone takes about 22 ms at 40 MHz (calculated). The time of `draw` comes on top
+- With `-1` as `rst` it is reset by a command. On a board where RST or the power hangs on an I2C chip (StopWatch), switch it on and let go of the reset through that chip before `begin()`
+- Nothing is read back from this panel, so `begin()` is `true` even with nothing connected. `false` means a buffer or a size that does not fit, such as an odd one
+- Size: about 18.6 KB more on an ESP32-S3 than an ST7789 on plain SPI, most of it for QSPI. On a CH32V003 with `TinyGFXBusSoftQSPI`, about 1.5 KB more than an ST7789 on `TinyGFXBusSoftSPI`. `TinyGFXBusQSPI` takes about 4 KB of RAM beside the band
+
 ### Common
 
 | | |
@@ -417,6 +473,8 @@ The buffer is `width / 2 × rows` bytes. At 960x540:
 | `TinyGFXBusSoftSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1)` |
 | `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = TINYGFX_I2C_CHUNK)`. `chunk` is the number of bytes packed into one I2C transmission. The default is the core's `Wire` buffer minus 1 (16 when the core does not say) |
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
+| `TinyGFXBusQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs, uint32_t freq = 40000000, host)`. ESP32 only. For panels with four data lines and no DC |
+| `TinyGFXBusSoftQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)`. The same on every microcontroller, slowly |
 | `TinyGFXBusCapture` | For tests. Rebuilds the image from the commands and data sent to it |
 
 Pin numbers are `int16_t`; `-1` means "not connected".
@@ -443,6 +501,7 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack) | Speed only |
+| `TINYGFX_QSPI_CHUNK` | 1024 | n: pixels `TinyGFXBusQSPI` sends at a time (n × 4 B of RAM) | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | How long to wait for BUSY of e-paper, in milliseconds | 0 B |
 | `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Monochrome init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |

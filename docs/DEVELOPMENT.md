@@ -111,6 +111,7 @@ The configuration sketches are in `tests/constructs/`.
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
 | `epd/` | What goes to an e-paper panel, on a model of the controller (SSD1681, SSD1677, JD79653A) with its two pictures and BUSY: no traces of an old picture, nothing sent during a refresh or in sleep |
 | `epd_it8951/` | The words an IT8951 is sent, on a model of it with its picture memory: the greys are right, nothing outside a part moves, nothing is sent while BUSY is low or during a refresh |
+| `qspi_co5300/` | What a CO5300 is sent, on a model of it that watches the six pins: the picture is right at every rotation, in bands and for a part of the screen, and every window is made of pairs |
 | `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
 | `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
 | `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
@@ -303,6 +304,9 @@ It goes round once and stops, to spare the panel. Press reset to see it again.
 | 4 bands | The picture of step 3 once more |
 | 5 sleep | The picture stays for 10 seconds, then changes to `5 awake` |
 
+Step 2 is the one that matters most. If traces remain, the two pictures in the panel do not change places as the driver
+thinks, and the driver has to be mended. Serial (115200) tells how long each refresh took.
+
 `it8951/` is for the IT8951 with its sixteen greys. For an M5Stack Paper use the profile `paper`, with nothing to prepare;
 for others `module`, with your pins and size written under `// a module`. Besides the rotations and the sleep, look at these:
 
@@ -311,8 +315,21 @@ for others `module`, with your pins and size written under `// a module`. Beside
 | 2 greys | Sixteen steps from black to white, no two the same |
 | 4 a part | Only the number in the box changes; **nothing outside the box moves or flashes** |
 
-Step 2 is the one that matters most. If traces remain, the two pictures in the panel do not change places as the driver
-thinks, and the driver has to be mended. Serial (115200) tells how long each refresh took.
+### AMOLED (QSPI) — `tests/manual/co5300/`
+
+The CO5300 driver has not been seen on glass either. For an M5Stack StopWatch take the `//` off `#define BOARD_STOPWATCH` and build with the
+profile `stopwatch`; TinyM5Board does the power and the reset, so have it beside this repository. For a module use `module`,
+with your pins and size written under `// a module`. The screen changes every 5 seconds.
+
+| Screen | What to look at |
+| --- | --- |
+| 0–3 (rotations) | The frame (on round glass the circle) touches the edges, the block is at the top left, the digits read normally, the bars have the colour of the letter on them (R, G, B) |
+| 4 (shades) | Even steps from dark to bright |
+| 5 (a part) | Only the number in the box changes and nothing outside moves. **The slanted lines are not broken where they enter the box** |
+| 6 (motion) | The ball moves without a flicker. The time for a frame is on serial (115200) |
+| 7 (the panel) | Bright, half, dim; inverted; dark for 3 seconds, and back |
+
+If the picture is a pixel or two to the side, mend `setOffset()`; if red and blue are swapped, `setRgbOrder()`.
 
 ### Looking at what TinyGFXBuilder gives — `tests/manual/builder_m5stack/`, `builder_oled/`
 

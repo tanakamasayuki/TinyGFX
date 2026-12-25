@@ -17,12 +17,12 @@ Buses are divided not by "hardware or software" but by **what you pass in**.
 | Kind | What you pass | Who initializes it | Classes |
 | --- | --- | --- | --- |
 | **Peripheral bus** | The core's `SPIClass&` / `TwoWire&` | The sketch | `TinyGFXBusSPI` / `TinyGFXBusI2C` |
-| **Pin bus** | Pin numbers | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` |
+| **Pin bus** | Pin numbers | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
 
 - A peripheral bus **belongs to the sketch**. TinyGFX doesn't initialize it and drives only the
   DC and CS pins. The same bus can be shared with other devices.
 - A pin bus **belongs to TinyGFX**. It drives the pins you give it with `pinMode` / `digitalWrite`,
-  so they can't be used for anything else.
+  so they can't be used for anything else. Only `TinyGFXBusQSPI` drives them with an SPI controller of the ESP32.
 - The "Soft" in `TinyGFXBusSoftSPI` means "TinyGFX drives the pins itself". Even if the `SPI`
   you pass to `TinyGFXBusSPI` is implemented in software inside the core, it counts as a
   peripheral bus.
