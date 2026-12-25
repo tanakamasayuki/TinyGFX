@@ -94,6 +94,7 @@ tests/
   example_pictures/   examples run whole draw the pictures in docs/images/examples/
   docs/               broken links in the documents, sections one language lacks (no Arduino)
   build_matrix/       examples compile for ch32v003 / uno / esp32 / m5stack (never run)
+  zz_*/               sketches with one panel, two of different drivers, two of one driver (built by build_matrix/; the last has to stop with an error)
   manual/m5stack/     **hardware check sketch.** Not run by pytest (only compiled)
   manual/m5_boards/   **the panels of M5Stack's boards, on real hardware**: the round one, ILI9342E ... (only compiled)
   manual/epd/         **e-paper on real hardware**: CoreInk, AirQ, PaperMono, a module (only compiled)

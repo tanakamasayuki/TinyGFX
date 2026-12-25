@@ -1,6 +1,7 @@
 """The sketches TinyGFXBuilder writes build on real boards, whatever the settings, and take the RAM the page says."""
 
 import json
+import re
 
 import pytest
 
@@ -30,3 +31,33 @@ def test_generated_sketch_builds(fqbn, name, tmp_path):
     told = made["ram"].get({V003: "ch32v003", UNO: "uno"}.get(fqbn))
     print(f"  {fqbn:<32} {name:<8} flash={r['flash']:>7} ram={r['ram']} told={told}")
     assert told is None or abs(told - r["ram"]) <= 30, f"the page tells {told} B of RAM: see web/src/ram.js"
+
+
+def guide_example(lang, header):
+    """What the guide says to write into OwnDisplay.h for the panel of this header."""
+    text = (tb.REPO / "docs" / f"BUILDER{lang}.md").read_text()
+    return next(b for b in re.findall(r"^```cpp\n(.*?)^```$", text, re.M | re.S) if header in b and "void startDisplay()" in b)
+
+
+@pytest.mark.parametrize("fqbn,header,code,panel", [
+    ("esp32:esp32:esp32s3", "TinyGFX/DriverCO5300.h", {"form": "class", "files": "each"}, {"width": 468, "height": 468, "mono": False, "send": "render"}),
+    ("esp32:esp32:esp32", "TinyGFX/DriverSSD1681.h", {"form": "plain", "files": "two", "example": "all"}, {"width": 200, "height": 200, "mono": True, "send": "epaper"}),
+])
+def test_panel_of_the_guide_builds(fqbn, header, code, panel, tmp_path):
+    """A panel that the page does not list, set up as the guide shows, with the lines that change a value in use."""
+    own = guide_example("", header)
+    bare = [re.sub(r"//.*|\s", "", x) for x in (own, guide_example(".ja", header))]
+    assert bare[0] == bare[1], "the two guides differ"
+    sketch = tmp_path / "own"
+    sketch.mkdir()
+    made = json.loads(bt.node("files", bt.SAMPLES / "ColorDisplay.tinygfx.json", json.dumps({"code": code, "panel": {"id": "custom", **panel}})))
+    for f in made:
+        text = f["text"]
+        if f["name"] == "OwnDisplay.h":
+            text = "#pragma once\n" + own
+        elif f["own"]:
+            text = re.sub(r"^  // (?=(snprintf|draw\w+|panel|lcd|mainScreen)\b)", "  ", text, flags=re.M)
+            assert "panel." in text or "mainScreen.battery(" in text
+        (sketch / ("own.ino" if f["name"].endswith(".ino") else f["name"])).write_text(text)
+    r = tb.compile_sketch(sketch, fqbn)
+    print(f"  {fqbn:<32} {header} flash={r['flash']:>7} ram={r['ram']}")

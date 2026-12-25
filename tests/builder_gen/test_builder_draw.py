@@ -105,16 +105,25 @@ def test_sketch_draws_what_the_page_shows(sample, patch, change, tmp_path):
 
 CLASS_PANEL = """#pragma once
 #include <stdio.h>
+#include <string.h>
 #include <TinyGFX/TileCanvas.h>
 #include <TinyGFX/MemoryTarget.h>
 static uint16_t shot[W * H], band[W * 7];
+#ifdef WAITS  // nothing is seen before it is sent
+static uint16_t kept[W * H];
+static void show() { memcpy(shot, kept, sizeof(shot)); }
+#else
+static uint16_t* const kept = shot;
+static void show() {}
+#endif
 struct Panel : TinyGFXMemoryTarget {
-  Panel() : TinyGFXMemoryTarget(shot, W, H) {}
-  void display() {}
+  Panel() : TinyGFXMemoryTarget(kept, W, H) {}
+  void display() { show(); }
+  void displayFast() { show(); }
   template <class F> void render(TinyGFX& g, F draw, int16_t x = 0, int16_t y = 0, int16_t w = W, int16_t h = H);
 } panel;
 TinyGFXTileCanvas canvas(panel, band, W * 7);
-template <class F> void Panel::render(TinyGFX& g, F draw, int16_t x, int16_t y, int16_t w, int16_t h) { canvas.render(g, draw, x, y, w, h); }
+template <class F> void Panel::render(TinyGFX& g, F draw, int16_t x, int16_t y, int16_t w, int16_t h) { canvas.render(g, draw, x, y, w, h); show(); }
 TinyGFX lcd(panel);
 static void ppm(const char* name) {
   FILE* f = fopen(name, "wb");
@@ -142,6 +151,8 @@ def on_a_picture(project):
 
 
 OWN = {"id": "custom", "width": 128, "height": 64, "mono": True}
+OWN_COLOR = {"id": "custom", "width": 240, "height": 240, "mono": False}
+OWN_LARGE = {**OWN_COLOR, "width": 320}
 
 
 def in_memory(project, code, panel, folder):
@@ -157,7 +168,8 @@ def in_memory(project, code, panel, folder):
     start = re.match(r"(?:(?://|#).*\n)+", display).end()
     rest = re.compile(r"^// (The data of these|The screen that is on|TinyGFXBuilder )", re.M).search(display, start).start()
     files[where] = display[:start] + '#include "OwnDisplay.h"\n\n' + display[rest:]
-    files["OwnDisplay.h"] = CLASS_PANEL
+    waits = any("panel.display();" in text for text in [ino, *files.values()])
+    files["OwnDisplay.h"] = CLASS_PANEL.replace("#pragma once\n", "#pragma once\n#define WAITS\n") if waits else CLASS_PANEL
     for name, text in files.items():
         (folder / name).write_text(text)
     return ino, *re.match(r"// \w+, (\d+)x(\d+)", ino).groups()
@@ -186,6 +198,7 @@ def as_shown(folder, wanted):
 @pytest.mark.parametrize("sample,panel,change,files", [
     ("ColorDisplay", {}, None, "each"), ("ColorDisplay", {"bandRows": 7}, None, "one"), ("EveryDisplay", {}, on_a_picture, "two"), ("EveryDisplay", {"bandRows": 7}, on_a_picture, "each"),
     ("MonoDisplay", {"bandRows": 0}, None, "one"), ("MonoDisplay", OWN, None, "two"),
+    ("EveryDisplay", {**OWN_LARGE, "send": "epaper"}, on_a_picture, "one"), ("ColorDisplay", {**OWN_COLOR, "send": "render"}, None, "two"),
 ])
 def test_classes_show_every_change(sample, panel, change, files, tmp_path):
     """The other form of the sketch: show(), and values changed on the display and off it."""
@@ -235,6 +248,7 @@ def test_classes_show_every_change(sample, panel, change, files, tmp_path):
 @pytest.mark.parametrize("sample,panel,change,files", [
     ("ColorDisplay", {}, None, "two"), ("ColorDisplay", {"bandRows": 7}, None, "each"), ("EveryDisplay", {}, on_a_picture, "each"), ("EveryDisplay", {"bandRows": 7}, on_a_picture, "two"),
     ("MonoDisplay", {"bandRows": 0}, None, "two"), ("MonoDisplay", OWN, None, "each"),
+    ("EveryDisplay", {**OWN_LARGE, "send": "display"}, on_a_picture, "two"), ("ColorDisplay", {**OWN_COLOR, "send": "render"}, None, "each"),
 ])
 def test_functions_in_files_show_every_change(sample, panel, change, files, tmp_path):
     """A function for each screen, in a file of its own: the examples in loop(), as they are written, change what is shown."""
@@ -278,7 +292,7 @@ def test_functions_in_files_show_every_change(sample, panel, change, files, tmp_
     below = first["id"]
     for x, s in zip(others, screens[1:]):
         now.update({it["id"]: it["sample"] for it in s["items"] if it["type"] == "value"})
-        calls.append(x)
+        calls.append(x + (" panel.display();" if "  panel.display();" in setup else ""))  # that line follows them in setup()
         if s["background"] is not None:
             look(below := s["id"])
         else:  # over what is shown; in bands the call draws the first one with it

@@ -240,10 +240,10 @@ function codeCard(files) {
     h('div', { class: 'row', style: 'margin-bottom:8px' }, h('h2', {}, sketchName()), place && h('span', { class: 'dim' }, L('→ {0} に上書き', '→ writes over {0}', place)), h('span', { class: 'grow' }),
       !many && button(L('コピー', 'Copy'), () => copy(f.text, f.name)), (many ? canWriteFolder() : canOverwrite()) && button(L('別の場所に保存', 'Save elsewhere'), () => exportSketch(true)),
       button(zipped ? L('ZIP で保存', 'Save as a ZIP') : L('保存', 'Save'), () => exportSketch(), { class: 'primary' })),
-    many && h('p', { class: 'dim' }, L('あなたが書くのは {0} だけです。最初に 1 回作り、あとは触りません。ほかのファイルは、保存するたびに、変わったものだけを書き換えます。', 'You write in {0} only: it is made once and then left alone. Of the other files, those that have changed are written again each time you save.', files[0].name), ' ',
-      L('書き方や描き方を変えたときは、{0} の呼び出しも、下の例に合わせて直します。', 'After choosing another form or way of drawing, change the calls in {0} to those shown below.', files[0].name), ' ',
+    many && h('ul', { class: 'has' }, [L('あなたが書くのは {0} だけです。最初に 1 回作り、あとは触りません。ほかのファイルは、保存するたびに、変わったものだけを書き換えます。', 'You write in {0} only: it is made once and then left alone. Of the other files, those that have changed are written again each time you save.', files[0].name),
+      L('書き方や描き方を変えたときは、{0} の呼び出しも、下の例に合わせて直します。', 'After choosing another form or way of drawing, change the calls in {0} to those shown below.', files[0].name),
       zipped ? L('2 回目からは、ZIP の中の {0} 以外を置き換えます。', 'From the second time on, replace all but {0} with what is in the ZIP.', files[0].name)
-        : !place && L('保存先には、スケッチブックか、スケッチのフォルダーを選びます。スケッチブックなら、中に {0} フォルダーを作ります。', 'Save into your sketchbook, where the folder {0} is made, or into the folder of a sketch.', store.project.name)),
+        : !place && L('保存先には、スケッチブックか、スケッチのフォルダーを選びます。スケッチブックなら、中に {0} フォルダーを作ります。', 'Save into your sketchbook, where the folder {0} is made, or into the folder of a sketch.', store.project.name)].filter(Boolean).map((t) => h('li', {}, t))),
     about?.length > 0 && h('ul', { class: 'warns', style: 'margin-bottom:10px' }, about.map((t) => h('li', {}, t))),
     h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.')),
     many && h('div', { class: 'row chips' }, files.map((x) => button(x.name, () => { looking = x.name; render(); }, { class: 'chip', 'data-k': `file-${x.name}`, 'aria-pressed': String(x === f) })), h('span', { class: 'grow' }),

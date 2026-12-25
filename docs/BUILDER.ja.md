@@ -10,7 +10,7 @@
 
 - **パネルとフォントだけ**でも使えます。初期化と文字を 1 行出すスケッチになり、続きは自分で描きます
 - **画面も**作ると、画面ごとに `drawMain()` のような関数が 1 つずつ付きます。[クラスにする](#書き方を選ぶ)ことも、[画面を別のファイルに分ける](#ファイルの分け方を選ぶ)こともできます
-- **`lcd` を自分で用意する**ときは、パネルで「使わない（lcd は自分で用意）」を選びます
+- **一覧に無いパネル（AMOLED、電子ペーパーなど）**や、`lcd` を自分で用意するときは、パネルで「使わない（lcd は自分で用意）」を選びます（[例 13](#例-13-一覧に無いパネルに出すamoled電子ペーパー)）
 
 | 知りたいこと | 読む所 |
 | --- | --- |
@@ -94,6 +94,8 @@ void loop() {
 | カラー: **帯** | `canvas.render(lcd, drawMain);` | 重なったものを何度も描き直す画面。ちらつかない。RAM は 幅 × 行数 × 2 B |
 | OLED: **画面全体** | `drawMain(lcd);` と `panel.display();` | RAM に 1,024 B（128x64）の余裕があるとき |
 | OLED: **帯** | `panel.render(lcd, drawMain);` | CH32V003 など、RAM が 2 KB くらいのとき。128 B から |
+
+パネルを自分で用意するとき（AMOLED、電子ペーパーなど）は、選べるものが変わります（[例 13](#例-13-一覧に無いパネルに出すamoled電子ペーパー)）。
 
 - 帯では、`drawMain` が帯の数だけ呼ばれます。中では描くだけにし、センサーの読み取りや `delay()` は書きません
 - 下に出る「**RAM の目安**」は、CH32V003 と Arduino Uno で、全部の画面を使ったときの量です。実際との差は 20 B くらいまでです。
@@ -600,6 +602,62 @@ void setup() {
 ```
 
 **注意:** SD は、描く関数の中ではなく、描く前に読みます。帯では描く関数が何度も呼ばれるうえ、帯を描いているあいだは SPI を使い続けています。
+
+### 例 13: 一覧に無いパネルに出す（AMOLED、電子ペーパー）
+
+パネルを「使わない（lcd は自分で用意）」にして、幅と高さを入れます。次に「作り方」の「描き方」で、パネルに合うものを選びます。
+画面を出す行も、値を書き直す行も、それに合ったものが出ます。
+
+| 描き方 | 合うパネル | 画面を出す | 値を書き直す |
+| --- | --- | --- | --- |
+| 直接描く | ST7789 など、描くとすぐに出るもの | `drawMain(lcd);` | 上書きするだけ |
+| 画面全体をためる | SSD1306、CO5300 | `panel.display();` | `panel.display();` |
+| 電子ペーパー | SSD1681、SSD1677、JD79653A、IT8951 | `panel.display();`（点滅する） | `panel.displayFast();`（点滅しない） |
+| 帯に分けて描く | SSD1306、IT8951、CO5300 | `panel.render(lcd, drawMain);` | その場所だけの `render()` |
+
+「画面全体をためる」と「電子ペーパー」は、画面全体のバッファを渡したときのものです。
+
+`panel` と `lcd` は自分で書きます。[ファイルを分けて](#ファイルの分け方を選ぶ)いれば `OwnDisplay.h` に、`.ino` だけなら、先頭の
+`// Your own display goes here` の所に書きます（`startDisplay()` の中身は `setup()` に）。
+
+**AMOLED（CO5300、468x468）**: 幅 468、高さ 468、「帯に分けて描く」
+
+```cpp
+#include <TinyGFX/BusQSPI.h>
+#include <TinyGFX/DriverCO5300.h>
+
+uint16_t buffer[468 * 16];                    // 16 行の帯
+TinyGFXBusQSPI bus(40, 41, 42, 46, 45, 39);   // SCK, D0, D1, D2, D3, CS
+TinyGFXDriverCO5300 panel(bus, buffer, 468, 468, /*rst*/ -1, /*rows*/ 16);
+TinyGFX lcd(panel);
+
+void startDisplay() {
+  panel.setOffset(6, 0);
+  lcd.begin();
+}
+```
+
+**電子ペーパー（SSD1681、200x200）**: 幅 200、高さ 200、「モノクロ」、「電子ペーパー」
+
+```cpp
+#include <SPI.h>
+#include <TinyGFX/BusSPI.h>
+#include <TinyGFX/DriverSSD1681.h>
+
+uint8_t buffer[200 / 8 * 200];                // 画面全体: 5,000 バイト
+TinyGFXBusSPI bus(SPI, /*dc*/ 17, /*cs*/ 5, 20000000UL);
+TinyGFXDriverSSD1681 panel(bus, buffer, 200, 200, /*busy*/ 4, /*rst*/ 16);
+TinyGFX lcd(panel);
+
+void startDisplay() {
+  SPI.begin();
+  lcd.begin();
+}
+```
+
+- 紙に黒で書くには、画面の背景を白、文字を黒にします。はじめは逆になっています
+- 電子ペーパーは、`displayFast()` をくり返すと前の絵がうっすら残ります。10〜20 回に 1 回は `panel.display()` にします。クラスなら `mainScreen.show()` です
+- コンストラクタの引数は [API.ja.md](API.ja.md#電子ペーパー) にあります。**これらのパネルは、実機ではまだ確かめていません**
 
 ## 4. フォント
 

@@ -70,6 +70,9 @@ export function newProject() {
     code: normalizeCode(), fonts: [], images: [], files: [], screens: [] };
 }
 
+/** Whether the drawing functions are called once for each band. */
+export const inBands = (p) => (p.id === 'custom' ? p.send === 'render' : p.bandRows > 0);
+
 /** The size as drawn on (rotation applied), and whether it is monochrome. */
 export function surfaceOf(project) {
   const p = project.panel;
@@ -205,7 +208,10 @@ function normalizeCode(c) {
 
 function normalizePanel(p = {}) {
   if (p.id === 'custom') {
-    return { id: 'custom', width: int(p.width, 240, 1, 2048), height: int(p.height, 240, 1, 2048), mono: !!p.mono };
+    const mono = !!p.mono;
+    // How what is drawn gets to a display of the user's own: at once, or by one of these of its panel.
+    return { id: 'custom', width: int(p.width, 240, 1, 2048), height: int(p.height, 240, 1, 2048), mono,
+      send: oneOf(p.send, mono ? ['display', 'epaper', 'render'] : ['direct', 'display', 'epaper', 'render'], mono ? 'display' : 'direct') };
   }
   const e = PANELS.find((x) => x.id === p.id);
   if (!e) throw new Error(`unknown panel: ${String(p.id).slice(0, 60)}`);

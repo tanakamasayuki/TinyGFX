@@ -98,7 +98,7 @@ export function panelView(app) {
     app.edit((q) => {
       const { width, height, mono } = surfaceOf(q);
       const preset = BOARDS.find((x) => `board:${x.id}` === id)?.panel;
-      q.panel = id === 'custom' ? { id, width, height, mono } : normalize({ ...newProject(), panel: preset ?? panelDefaults(id) }).panel;
+      q.panel = normalize({ ...newProject(), panel: id === 'custom' ? { id, width, height, mono } : preset ?? panelDefaults(id) }).panel;
     });
     ui.choosing = false;
     document.getElementById('view').scrollTop = 0;
@@ -112,7 +112,7 @@ export function panelView(app) {
       h('div', { class: 'fields' },
         e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
         !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
-          checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v }))]),
+          checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v, send: undefined }))]),
       !ui.choosing && h('p', { style: 'margin:12px 0 0' }, button(L('ほかのパネルを選ぶ', 'Choose another panel'), () => { ui.choosing = true; app.render(); }, { 'data-k': 'panel-change' }))));
 
   const help = guide('panel', L('使い方', 'How to'), L('使うパネルと、つないだピンを決めます。', 'Say which panel you use, and which pins it is on.'), [

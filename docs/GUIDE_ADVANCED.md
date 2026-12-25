@@ -139,6 +139,20 @@ void loop() {
 
 It costs about +1,050 bytes of flash, plus RAM for the band buffer.
 
+### Which panel, which call
+
+Write one `void draw(TinyGFX& g)`: what is in it is the same for every panel. Only the way to call it differs.
+
+| Panel | Straight to it | All of it, in bands | A part, in bands | A buffer for the whole screen |
+| --- | --- | --- | --- | --- |
+| Color (ST7789 and so on) | `draw(lcd)` | `canvas.render(lcd, draw)` | `canvas.render(lcd, draw, x, y, w, h)` | — |
+| SSD1306 / SH1106 | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
+| CO5300 (AMOLED) | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
+| IT8951 (e-paper) | — | `panel.render(lcd, draw)` / `renderFast` | `panel.render(lcd, draw, x, y, w, h)` / `renderFast` | `draw(lcd); panel.display();` / `displayFast()` |
+| SSD1681 / SSD1677 / JD79653A (e-paper) | — | `panel.render(lcd, draw)` / `renderFast` | — | `draw(lcd); panel.display();` / `displayFast()` |
+
+On e-paper `render()` and `display()` refresh all of it with a flash; `renderFast()` and `displayFast()` do it without.
+
 ## 5. Monochrome OLEDs with less RAM
 
 Monochrome panels normally hold a full-screen buffer (1,024 bytes for 128x64), and `display()`

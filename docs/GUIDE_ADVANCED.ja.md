@@ -136,6 +136,20 @@ void loop() {
 
 フラッシュは約 +1,050 バイト、RAM は帯バッファのぶんだけ増えます。
 
+### どのパネルで、どう呼ぶか
+
+`void draw(TinyGFX& g)` を 1 つ書けば、描く中身はどのパネルでも同じです。違うのは呼び方だけです。
+
+| パネル | 直接描く | 帯で全体 | 帯で一部 | 画面全体のバッファ |
+| --- | --- | --- | --- | --- |
+| カラー（ST7789 など） | `draw(lcd)` | `canvas.render(lcd, draw)` | `canvas.render(lcd, draw, x, y, w, h)` | — |
+| SSD1306 / SH1106 | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
+| CO5300（AMOLED） | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
+| IT8951（電子ペーパー） | — | `panel.render(lcd, draw)` / `renderFast` | `panel.render(lcd, draw, x, y, w, h)` / `renderFast` | `draw(lcd); panel.display();` / `displayFast()` |
+| SSD1681 / SSD1677 / JD79653A（電子ペーパー） | — | `panel.render(lcd, draw)` / `renderFast` | — | `draw(lcd); panel.display();` / `displayFast()` |
+
+電子ペーパーの `render()` と `display()` は点滅して全面を更新し、`renderFast()` と `displayFast()` は点滅しません。
+
 ## 5. モノクロ OLED の RAM を減らす
 
 モノクロのパネルは、通常は画面全体のバッファ（128x64 で 1,024 バイト）を持ち、

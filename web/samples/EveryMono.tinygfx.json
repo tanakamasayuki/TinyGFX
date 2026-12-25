@@ -6,7 +6,8 @@
   "id": "custom",
   "width": 128,
   "height": 64,
-  "mono": true
+  "mono": true,
+  "send": "display"
  },
  "code": {
   "form": "plain",

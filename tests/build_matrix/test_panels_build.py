@@ -78,3 +78,12 @@ def test_every_panel_compiles(core, fqbn, tmp_path):
             pytest.fail(f"{core}: panels/{h} does not build\n  {e}")
 
     print(f"  {core:<9} {len(PANELS)} panels built")
+
+
+@pytest.mark.parametrize("profile", [c for c, _ in CORES])
+def test_two_panels_in_one_sketch(profile):
+    """Two of different drivers go together (zz_mix). Two of one driver (zz_dup) would share the settings of the first, so that stops with a reason."""
+    for name in ("zz_panel", "zz_mix"):
+        assert tb.compile_profile(tb.REPO / "tests" / name, profile)["flash"]
+    with pytest.raises(tb.BuildError, match="one SSD1306 panel per sketch"):
+        tb.compile_profile(tb.REPO / "tests" / "zz_dup", profile)

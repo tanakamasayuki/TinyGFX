@@ -10,7 +10,7 @@ Nothing to install, and eight languages to use it in.
 
 - **The panel and a font alone** are enough. The sketch starts the display and draws one line of text; you go on from there
 - **With screens**, each one becomes a function such as `drawMain()`, or if you prefer [a class](#choosing-the-form); they can also go into [files of their own](#choosing-the-files)
-- **To set up `lcd` yourself**, choose "None (I set up lcd myself)" as the panel
+- **For a panel that is not in the list (AMOLED, e-paper)**, or to set up `lcd` yourself, choose "None (I set up lcd myself)" as the panel ([example 13](#example-13-use-a-panel-that-is-not-in-the-list-amoled-e-paper))
 
 | What you want | Where |
 | --- | --- |
@@ -94,6 +94,8 @@ Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes th
 | Colour: **bands** | `canvas.render(lcd, drawMain);` | Things on top of each other that are drawn again and again. No flicker. RAM: width × rows × 2 B |
 | OLED: **whole screen** | `drawMain(lcd);` and `panel.display();` | When there are 1,024 B of RAM to spare (128x64) |
 | OLED: **bands** | `panel.render(lcd, drawMain);` | About 2 KB of RAM, such as a CH32V003. From 128 B |
+
+With a panel you set up yourself (AMOLED, e-paper and so on) there are other choices ([example 13](#example-13-use-a-panel-that-is-not-in-the-list-amoled-e-paper)).
 
 - With bands, `drawMain` is called once for each band. Only draw in it: no sensors, no `delay()`
 - "**RAM, roughly**" below it is what a CH32V003 and an Arduino Uno need with all the screens in use, to within about 20 B.
@@ -599,6 +601,62 @@ void setup() {
 ```
 
 **Mind:** read the card before drawing, not inside a drawing function. In bands that function is called several times, and the SPI bus stays in use while they are drawn.
+
+### Example 13: use a panel that is not in the list (AMOLED, e-paper)
+
+Choose "None (I set up lcd myself)" as the panel and enter its width and height. Then choose what suits it under "Drawing" in "How it is made".
+Both the line that shows a screen and the lines that change a value come out to match.
+
+| Drawing | Panels | To show a screen | To change a value |
+| --- | --- | --- | --- |
+| Straight to the panel | Those that show things as they are drawn, such as an ST7789 | `drawMain(lcd);` | Written over the old one |
+| The whole screen in RAM | SSD1306, CO5300 | `panel.display();` | `panel.display();` |
+| E-paper | SSD1681, SSD1677, JD79653A, IT8951 | `panel.display();` (flashes) | `panel.displayFast();` (does not) |
+| In bands | SSD1306, IT8951, CO5300 | `panel.render(lcd, drawMain);` | `render()` of that place only |
+
+"The whole screen in RAM" and "E-paper" are for a panel that was given a buffer for the whole screen.
+
+`panel` and `lcd` you write yourself: in `OwnDisplay.h` with the [files divided](#choosing-the-files), or else in the `.ino`, where it says
+`// Your own display goes here` (what is in `startDisplay()` then goes into `setup()`).
+
+**AMOLED (CO5300, 468x468)**: width 468, height 468, "In bands"
+
+```cpp
+#include <TinyGFX/BusQSPI.h>
+#include <TinyGFX/DriverCO5300.h>
+
+uint16_t buffer[468 * 16];                    // a band of 16 rows
+TinyGFXBusQSPI bus(40, 41, 42, 46, 45, 39);   // SCK, D0, D1, D2, D3, CS
+TinyGFXDriverCO5300 panel(bus, buffer, 468, 468, /*rst*/ -1, /*rows*/ 16);
+TinyGFX lcd(panel);
+
+void startDisplay() {
+  panel.setOffset(6, 0);
+  lcd.begin();
+}
+```
+
+**E-paper (SSD1681, 200x200)**: width 200, height 200, "Monochrome", "E-paper"
+
+```cpp
+#include <SPI.h>
+#include <TinyGFX/BusSPI.h>
+#include <TinyGFX/DriverSSD1681.h>
+
+uint8_t buffer[200 / 8 * 200];                // the whole screen: 5,000 bytes
+TinyGFXBusSPI bus(SPI, /*dc*/ 17, /*cs*/ 5, 20000000UL);
+TinyGFXDriverSSD1681 panel(bus, buffer, 200, 200, /*busy*/ 4, /*rst*/ 16);
+TinyGFX lcd(panel);
+
+void startDisplay() {
+  SPI.begin();
+  lcd.begin();
+}
+```
+
+- For black on white paper, make the background of the screen white and the text black. To begin with it is the other way round
+- With `displayFast()` again and again, faint traces of old pictures build up on e-paper. Every 10 to 20 times use `panel.display()`, or `mainScreen.show()` with a class
+- What the constructors take is in [API.md](API.md#e-paper). **None of these panels has been checked on hardware yet**
 
 ## 4. Fonts
 

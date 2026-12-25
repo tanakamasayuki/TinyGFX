@@ -53,7 +53,8 @@ The class name is the file name with `TinyGFXPanel` in front.
 | 0.91 inch 128x32 OLED (SSD1306) | `panels/SSD1306_128x32.h` |
 | 1.3 inch 128x64 OLED (SH1106) | `panels/SH1106_128x64.h` |
 
-The full list is in the [README](../README.md#panels).
+The full list is in the [README](../README.md#panels). E-paper and AMOLED panels over QSPI have
+headers of another kind and are used a little differently ([API.md](API.md#e-paper)).
 
 - **Width and height are given for the panel in portrait orientation** (`80x160` and so on).
   To use it in landscape, rotate it with `lcd.setRotation(1)`.

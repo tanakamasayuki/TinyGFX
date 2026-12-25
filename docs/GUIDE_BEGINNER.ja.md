@@ -53,7 +53,8 @@ include しなかったバスやパネルのコードは、フラッシュに 1 
 | 0.91 インチ 128x32 OLED（SSD1306） | `panels/SSD1306_128x32.h` |
 | 1.3 インチ 128x64 OLED（SH1106） | `panels/SH1106_128x64.h` |
 
-一覧は [README](../README.ja.md#パネル) にあります。
+一覧は [README](../README.ja.md#パネル) にあります。電子ペーパーと QSPI の AMOLED は、ヘッダも使い方も少し違います
+（[API.ja.md](API.ja.md#電子ペーパー)）。
 
 - **幅と高さは、縦長に置いたときの値**で書いてあります（`80x160` など）。
   横長で使うなら `lcd.setRotation(1)` で回します。

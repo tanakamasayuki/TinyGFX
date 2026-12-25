@@ -6,7 +6,7 @@
 // and what is drawn is beside it, in one file or in one for each screen, that can
 // be written again. In either, a screen is a function or a class.
 import { PANELS } from './panels.js';
-import { codesOf, isName, makeName, shownOnly, surfaceOf } from './model.js';
+import { codesOf, inBands, isName, makeName, shownOnly, surfaceOf } from './model.js';
 import { boxOf } from './check.js';
 import { Surface, anchorOf, drawItem, textTop } from './raster.js';
 import { symbolOf } from './compile.js';
@@ -198,22 +198,22 @@ const roomFor = (it) => ((new TextEncoder().encode(it.sample).length >> 3) + 1) 
 /**
  * One class for a screen: show(), and for each value a function of its name.
  * `by` draws in bands; without it, it goes straight to the panel, or into a buffer
- * of the whole screen that `send` then sends.
+ * of the whole screen that `send` then sends, and `again` after a change to a part.
  */
 function screenClass(screen, { cls, object, below }, o) {
-  const { ctx, held, gfx, by, send } = o;
+  const { ctx, held, gfx, by, send, again: resend } = o;
   const over = below ? `${below}.draw(g); ` : '';
   let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${below ? `// Goes over ${below}.\n` : screen.background === null ? '// Goes over what is on the display.\n' : ''}class ${cls} {\n public:\n`;
   s += by ? '  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }\n' : `  void show() { shown = this; draw(lcd);${send} }\n`;
   const values = [...held].filter(([it]) => screen.items.includes(it));
   for (const [it, v] of values) {
     const f = ctx.fonts.get(it.font);
-    const again = v.on !== undefined ? ` && shown == this) ${send ? `{ ${v.draw}(lcd);${send} }` : `${v.draw}(lcd);`}` : `) redraw(${it.x}, ${textTop(f, it)}, ${it.w}, ${f.lineHeight * it.size});`;
+    const again = v.on !== undefined ? ` && shown == this) ${resend ? `{ ${v.draw}(lcd);${resend} }` : `${v.draw}(lcd);`}` : `) redraw(${it.x}, ${textTop(f, it)}, ${it.w}, ${f.lineHeight * it.size});`;
     s += `  void ${v.name}(const char* text) {${it.note ? `  // ${inComment(it.note)}` : ''}\n    if (keep(${v.text}, text, sizeof(${v.text}))${again}\n  }\n`;
   }
   s += `\n  // Draws a part again, if this screen is on the display.\n  void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {\n    if (shown != this) return;\n`;
   s += by ? `    ${by}.render(lcd, [this](${gfx}& g) { ${over}draw(g); }, x, y, w, h);\n`
-    : `    lcd.setClipRect(x, y, w, h);\n${below ? `    ${below}.draw(lcd);\n` : ''}    draw(lcd);\n    lcd.clearClipRect();\n${send ? `   ${send}\n` : ''}`;
+    : `    lcd.setClipRect(x, y, w, h);\n${below ? `    ${below}.draw(lcd);\n` : ''}    draw(lcd);\n    lcd.clearClipRect();\n${resend ? `   ${resend}\n` : ''}`;
   s += `  }\n\n  void draw(${gfx}& g) {\n${drawLines(screen, o, '    ')}  }\n`;
   if (values.length) s += '\n private:\n';
   for (const [it, v] of values) {
@@ -276,7 +276,7 @@ function settings({ panel: p, code, screens }, mono, ctx) {
   if (screens.length) {
     if (!items.some((it) => it.size > 1)) say('FONT_SCALE', 0, 'not used here: setTextSize()');
     // Straight to the panel, a value that changes is written over the old one on a colour.
-    if (!items.some((it) => it.bg != null || (it.type === 'value' && !p.bandRows && !(mono && known && code.form === 'plain' && code.files === 'one')))) say('FONT_BG', 0, 'not used here: a colour behind the text');
+    if (!items.some((it) => it.bg != null || (it.type === 'value' && !inBands(p) && !(mono && known && code.form === 'plain' && code.files === 'one')))) say('FONT_BG', 0, 'not used here: a colour behind the text');
   }
   // With these two, a font that does need it would show wrong letters.
   if (!fonts.some((f) => f.sparse)) say('FONT_SPARSE', 0, 'no font here lists its characters; take this out when you add a font');
@@ -340,7 +340,10 @@ export function makeFiles(whole, ctx) {
     if (split) names.set(`area ${made}`, name('draw', made));
   }
   const gfx = project.code.print ? 'TinyGFXPrint' : 'TinyGFX';
-  const bands = !!e && p.bandRows > 0;
+  const bands = inBands(p);
+  // Drawn into a buffer of the whole screen: what then sends it, and what does after a change to a part.
+  const send = e ? (mono && !bands ? 'panel.display();' : '') : ['display', 'epaper'].includes(p.send) ? 'panel.display();' : '';
+  const resend = p.send === 'epaper' ? 'panel.displayFast();' : send;
   const surface = { width, height, mono };
   const objects = new Map();  // screen -> its class, what it is called, and the one it goes over
   const held = new Map();  // value -> what it is called, what holds its text, and what draws it
@@ -400,9 +403,9 @@ export function makeFiles(whole, ctx) {
   const place = (it) => placeOf(names.get(it), it.x, it.y, it.w, it.h);
 
   const sized = screens.some((x) => x.items.some((it) => it.size > 1));
-  const by = mono ? 'panel' : 'canvas';
+  const by = e && !mono ? 'canvas' : 'panel';
   const drawn = (x) => {
-    const o = { ctx, names, sized, gfx, boxes: boxesIn(x, surface, ctx), held, by: bands ? by : '', send: mono && !bands ? ' panel.display();' : '' };
+    const o = { ctx, names, sized, gfx, boxes: boxesIn(x, surface, ctx), held, by: bands ? by : '', send: send && ` ${send}`, again: resend && ` ${resend}` };
     return classes ? screenClass(x, objects.get(x), o) : screenFunction(x, names.get(`draw ${x.id}`), o);
   };
   const [first] = screens;
@@ -450,13 +453,13 @@ export function makeFiles(whole, ctx) {
     const black = first?.background === null && !bands ? '  lcd.fillScreen(0x0000);\n' : '';
     if (classes) return `${black}${screens.map((x) => `  ${x === first ? '' : '// '}${objects.get(x).object}.show();\n`).join('')}`;
     // In bands the drawing is a function that is called several times over.
-    const send = mono && !bands ? '  panel.display();\n' : '';
+    const sent = send && `  ${send}\n`;
     if (first) {
       const nameOf = (x) => names.get(`draw ${x.id}`);
       // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
       const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
         : `${by}.render(lcd, ${x.background === null && x !== first ? `[](${gfx}& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
-      return `${black}  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
+      return `${black}  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${sent}`;
     }
     const [font] = ctx.fonts;
     // What was typed in for the font, or else the first of all it has.
@@ -464,13 +467,13 @@ export function makeFiles(whole, ctx) {
     const text = font ? String.fromCodePoint(...(typed.length ? typed : font[1].needed).filter((c) => !font[1].absent.includes(c)).slice(0, 8)) : '';
     const body = (g, pad) => (font ? `${pad}${g}.setFont(&${names.get(`font ${font[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
       : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
-    return bands ? `  ${by}.render(lcd, [](${gfx}& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
+    return bands ? `  ${by}.render(lcd, [](${gfx}& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${sent}`;
   }
 
   /** How to show a change: by the first value there is, or by everything that may change. */
   function loop() {
     let s = '';
-    if (first && (classes || ((e || split) && first.background !== null)) && project.code.example !== 'none') {
+    if (first && (classes || first.background !== null) && project.code.example !== 'none') {
       const may = [...first.items.filter((it) => it.type === 'value' && ctx.fonts.has(it.font) && it.sample), ...first.items.filter((it) => it.type === 'area')];
       s = may.slice(0, project.code.example === 'all' ? may.length : 1).map((it) => change(it)).join('\n');
     }
@@ -489,18 +492,19 @@ export function makeFiles(whole, ctx) {
       const where = ['X', 'Y', 'W', 'H'].map((x) => (at ?? v.name) + x).join(', ');
       const draw = names.get(`draw ${first.id}`);
       const lines = [v && `snprintf(${v.text}, sizeof(${v.text}), ${cString(it.sample.replace(/%/g, '%%'))});  // up to ${roomFor(it) - 1} bytes`,
-        ...(v?.on !== undefined ? [`${v.draw}(lcd);`] : e && (mono || bands) ? [`${by}.render(lcd, ${draw}, ${where});`] : [`lcd.setClipRect(${where});`, `${draw}(lcd);`, 'lcd.clearClipRect();']),
-        mono && !bands && (!e || v?.on !== undefined) && 'panel.display();'].filter(Boolean);
+        ...(v?.on !== undefined ? [`${v.draw}(lcd);`] : (e && mono) || bands ? [`${by}.render(lcd, ${draw}, ${where});`] : [`lcd.setClipRect(${where});`, `${draw}(lcd);`, 'lcd.clearClipRect();']),
+        (!e || v?.on !== undefined) && resend].filter(Boolean);
       return `  // When ${it.id} has changed, draw that part again:\n${lines.map((x) => `  // ${x}\n`).join('')}`;
     }
-    if (mono || bands) {
+    if ((e && mono) || bands) {
       return `  // When ${it.id} has changed, draw that part again:\n  // ${by}.render(lcd, ${names.get(`draw ${first.id}`)}, ${
         at ? `${at}X, ${at}Y, ${at}W, ${at}H` : `${it.x}, ${textTop(font, it)}, ${it.w}, ${font.lineHeight * it.size}`});\n`;
     }
-    if (at) return `  // When ${it.id} has changed, clear it and draw it again:\n  // lcd.fillRect(${at}X, ${at}Y, ${at}W, ${at}H, ${hex4(first.background)});\n`;
+    const sent = resend && `  // ${resend}\n`;
+    if (at) return `  // When ${it.id} has changed, clear it and draw it again:\n  // lcd.fillRect(${at}X, ${at}Y, ${at}W, ${at}H, ${hex4(first.background)});\n${sent}`;
     // Straight to the panel: letters on a colour go over the old ones without clearing first.
     return `  // When ${it.id} has changed, write it over the old one, on the colour behind it:\n  // lcd.setFont(&${names.get(`font ${it.font}`)});\n`
       + `${sized ? `  // lcd.setTextSize(${it.size});\n` : ''}  // lcd.setTextColor(${hex4(it.color)}, ${hex4(it.bg ?? first.background)});\n`
-      + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(it.sample)}, ${anchorOf(it)}, ${textTop(font, it)}, ${it.w});  // ${it.w} wide: a shorter one leaves nothing behind\n`;
+      + `  // lcd.draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${cString(it.sample)}, ${anchorOf(it)}, ${textTop(font, it)}, ${it.w});  // ${it.w} wide: a shorter one leaves nothing behind\n${sent}`;
   }
 }

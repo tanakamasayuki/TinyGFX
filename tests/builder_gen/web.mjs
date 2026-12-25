@@ -642,6 +642,28 @@ try {
       await inFolder();
       for (let i = 0; i < 5; ++i) { await page.locator('[data-k=undo]').click(); await settle(); }  // back to what was saved: all five choices
       assert.equal((await sketch()).text, plain);
+      // A panel that is not in the list: how it is sent is chosen instead.
+      await tab('パネル');
+      await page.locator('[data-k=panel-change]').click();
+      await page.locator('[data-k=panel-custom]').click();
+      await tab('コード');
+      const custom = { id: 'custom', width: 240, height: 240, mono: false };
+      const inUseNow = (id) => page.locator(`[data-k=way-${id}]`).getAttribute('aria-pressed');
+      assert.equal(await inUseNow('direct'), 'true');
+      await page.locator('[data-k=way-render]').click();
+      await settle();
+      assert.equal(await inUseNow('render'), 'true');
+      assert.equal((await sketch()).text, filesInNode(n, { panel: { ...custom, send: 'render' } })[0].text);
+      await shot('own-panel');
+      await page.locator('[data-k=way-epaper]').click();
+      await tab('パネル');
+      await page.locator('[data-k=c-mono]').check();
+      await tab('コード');
+      assert.equal(await page.locator('[data-k=way-direct]').count(), 0, 'nothing is drawn straight to one of these');
+      assert.equal(await inUseNow('display'), 'true');
+      assert.equal((await sketch()).text, filesInNode(n, { panel: { ...custom, mono: true } })[0].text);
+      for (let i = 0; i < 4; ++i) { await page.locator('[data-k=undo]').click(); await settle(); }  // the panel, two ways, and the kind
+      assert.equal((await sketch()).text, plain);
     }
     if (n === 'MinimalDisplay') { await tab('コード'); assert.equal(await page.locator('[data-k=ram]').count(), 0, 'an M5Stack is neither of the two'); }
     if (n !== 'MinimalDisplay') { await tab('画面'); await settle(); await shot(n); }

@@ -91,6 +91,7 @@ tests/
   example_pictures/   examples を 1 本まるごと動かした絵が、文書の `docs/images/examples/` と同じ
   docs/               文書のリンク切れと、英語・日本語の見出しのずれ（Arduino は使わない）
   build_matrix/       examples が ch32v003 / uno / esp32 / m5stack でビルドできるか（実行はしない）
+  zz_*/               パネルを 1 つ・別のドライバと 2 つ・同じドライバを 2 つ include したスケッチ（`build_matrix/` がビルドする。最後のものはエラーで止まる）
   manual/m5stack/     **実機検証スケッチ。** pytest では走らない（ビルドだけ検査する）
   manual/m5_boards/   **M5Stack のボードのパネルを実機で確かめるスケッチ。** 丸型・ILI9342E など（ビルドだけ検査する）
   manual/epd/         **電子ペーパーを実機で確かめるスケッチ。** CoreInk・AirQ・PaperMono・モジュール（ビルドだけ検査する）

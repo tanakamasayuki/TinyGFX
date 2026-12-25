@@ -77,6 +77,14 @@ void loop() {}
 | **SH1106** | モノクロ（1bpp） | `128x64` |
 <!-- END PANEL TABLE -->
 
+次のパネルのドライバもあります。ピンや大きさは自分で書きます。**実機ではまだ確かめていません。**
+
+| ドライバ | 種類 | 例 |
+| --- | --- | --- |
+| [SSD1681 / JD79653A / SSD1677](docs/API.ja.md#電子ペーパー) | 白黒の電子ペーパー | 1.54 インチ 200x200（M5Stack CoreInk など）、4.26 インチ 800x480 |
+| [IT8951](docs/API.ja.md#電子ペーパー16-階調it8951) | 16 階調の電子ペーパー | 960x540（M5Stack Paper） |
+| [CO5300](docs/API.ja.md#amoledco5300qspi) | AMOLED（RGB565） | 468x468（M5Stack StopWatch） |
+
 ### バス
 
 | バス | ヘッダ | 使う場面 |
@@ -85,6 +93,8 @@ void loop() {}
 | ソフト SPI | `TinyGFX/BusSoftSPI.h` | 好きなピン 4 本で。コアに SPI ライブラリが無いとき |
 | I2C | `TinyGFX/BusI2C.h` | モノクロ OLED。コアの `Wire` を渡す |
 | ソフト I2C | `TinyGFX/BusSoftI2C.h` | 好きなピン 2 本で |
+| QSPI | `TinyGFX/BusQSPI.h` | データ線が 4 本の AMOLED。ESP32 専用 |
+| ソフト QSPI | `TinyGFX/BusSoftQSPI.h` | 同じものを、どのマイコンでも |
 
 ### ボード
 

@@ -77,6 +77,14 @@ writes one sketch that runs as it is. It is useful for the panel and fonts alone
 | **SH1106** | Monochrome (1bpp) | `128x64` |
 <!-- END PANEL TABLE -->
 
+There are drivers for these panels, too. You write the pins and the size yourself. **None of them has been checked on hardware yet.**
+
+| Driver | Kind | For example |
+| --- | --- | --- |
+| [SSD1681 / JD79653A / SSD1677](docs/API.md#e-paper) | Black and white e-paper | 1.54 inch 200x200 (M5Stack CoreInk and others), 4.26 inch 800x480 |
+| [IT8951](docs/API.md#e-paper-sixteen-greys-it8951) | E-paper with sixteen greys | 960x540 (M5Stack Paper) |
+| [CO5300](docs/API.md#amoled-co5300-qspi) | AMOLED (RGB565) | 468x468 (M5Stack StopWatch) |
+
 ### Buses
 
 | Bus | Header | When to use |
@@ -85,6 +93,8 @@ writes one sketch that runs as it is. It is useful for the panel and fonts alone
 | Software SPI | `TinyGFX/BusSoftSPI.h` | Any 4 pins you like. For cores without an SPI library |
 | I2C | `TinyGFX/BusI2C.h` | Monochrome OLEDs. Pass the core's `Wire` |
 | Software I2C | `TinyGFX/BusSoftI2C.h` | Any 2 pins you like |
+| QSPI | `TinyGFX/BusQSPI.h` | AMOLED panels with four data lines. ESP32 only |
+| Software QSPI | `TinyGFX/BusSoftQSPI.h` | The same on every microcontroller |
 
 ### Boards
 

@@ -358,6 +358,18 @@ async function unit() {
   const color = model.normalize(sample('ColorDisplay'));
   const free = { ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } };
   assert(!/TinyGFXBus|panels\/|^TinyGFX lcd/m.test(await sketchOf(free)), 'fonts and screens stand alone');
+  // A panel of the user's own: how it is sent is a choice, and what does not fit it falls back.
+  const ownPanel = async (send, o = {}) => sketchOf(model.normalize({ ...color, panel: { id: 'custom', width: 240, height: 240, mono: false, send, ...o.panel }, code: { ...color.code, ...o.code } }));
+  assert.equal(await ownPanel('direct'), await sketchOf(free));
+  assert.equal(await ownPanel('sideways'), await sketchOf(free));
+  assert.equal(await ownPanel('direct', { panel: { mono: true } }), await ownPanel('display', { panel: { mono: true } }));
+  assert(!/panel\.(display|render)|canvas/.test(await ownPanel('direct')));
+  assert((await ownPanel('display')).includes('  drawMain(lcd);\n  panel.display();\n}') && (await ownPanel('display')).includes(';  // 52 wide: a shorter one leaves nothing behind\n  // panel.display();\n'));
+  assert((await ownPanel('epaper')).includes('  drawMain(lcd);\n  panel.display();\n}') && (await ownPanel('epaper')).includes('leaves nothing behind\n  // panel.displayFast();\n'));
+  assert((await ownPanel('render')).includes('  panel.render(lcd, drawMain);\n}') && (await ownPanel('render')).includes('  // panel.render(lcd, drawMain, 180, 6, 52, '));
+  const ink = await ownPanel('epaper', { code: { form: 'class' } });
+  assert(ink.includes('draw(lcd); panel.display(); }\n') && ink.includes('{ drawTemp(lcd); panel.displayFast(); }\n') && ink.includes('    lcd.clearClipRect();\n    panel.displayFast();\n'));
+  assert((await ownPanel('render', { code: { form: 'class' } })).includes('    panel.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);\n'));
 
   // The order things are sent in: the glass before begin(), commands after.
   const tuned = model.normalize({ ...model.newProject(), panel: { ...model.panelDefaults('ST7789_240x240'), invert: false,
