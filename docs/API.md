@@ -319,6 +319,29 @@ Constructor: `TinyGFXPanel<Name>(TinyGFXBus& bus, uint8_t* buffer, int16_t buffe
 With `bufferPages` set to 0 the buffer covers the whole screen (`kBufferBytes` bytes); with 1 or
 more it is a band of that many pages (`width × bufferPages` bytes).
 
+### E-paper (SSD1681, `TinyGFX/DriverSSD1681.h`)
+
+The black and white 1.54 inch 200x200 (GDEH0154D67 / GDEY0154D67 / GDEW0154D67: Waveshare's 1.54inch e-Paper V2,
+some M5Stack CoreInk / AirQ). **Not checked on hardware yet.**
+
+| | |
+| --- | --- |
+| `bool display()` | Sends the buffer and refreshes the whole screen with a flash (about 2.5 s). Returns once the refresh has started |
+| `bool displayFast()` | No flash: only the pixels that change are driven (under a second). Faint traces of old pictures build up, so make every 10th to 20th a `display()`. The first one after `begin()` is a full refresh by itself |
+| `bool render(gfx, draw)` / `bool renderFast(gfx, draw)` | Draws with `draw(gfx)` on white paper and refreshes as `display()` / `displayFast()` do. With a buffer smaller than the screen, `draw` is called once per band and the refresh comes once at the end |
+| `bool busy()` / `bool waitIdle()` | Still refreshing? / Wait for the end. `display()` and the others wait by themselves, so these are rarely needed |
+| `clearBuffer()` | Makes the buffer white |
+| `bool setSleep(bool)` | `true`: deep sleep. **The picture stays.** `false`: wakes it up (RST has to be connected); the next refresh is a full one |
+
+Constructor: `TinyGFXDriverSSD1681(bus, uint8_t* buffer, w, h, busy, rst = -1, bufferRows = 0)`.
+The buffer is `(width + 7) / 8 × rows` bytes, 5,000 for the whole screen. For a smaller one, pass the rows it holds as
+`bufferRows` and draw with `render()` (8 rows: 200 bytes).
+
+- A color becomes white or black by how bright it is. `TFT_BLACK` text on `TFT_WHITE` looks like ink on paper. Text is
+  white by default, so do not forget `lcd.setTextColor(TFT_BLACK)`. Red and blue come out black, yellow and cyan white
+- `TinyGFXBusSPI` may run at 20 MHz at most: pass `20000000` as its fourth argument
+- `false` means that BUSY never let go: a wrong pin, or the panel is asleep
+
 ### Common
 
 | | |
@@ -361,6 +384,7 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack) | Speed only |
+| `TINYGFX_EPD_TIMEOUT` | 10000 | How long to wait for BUSY of e-paper, in milliseconds | 0 B |
 | `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Monochrome init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |
 

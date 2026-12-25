@@ -317,6 +317,28 @@ RAM の RGB565 バッファをパネルとして見せます。
 `bufferPages` を 0 にすると画面全体（`kBufferBytes` バイト）、1 以上ならそのページ数の帯
 （`幅 × bufferPages` バイト）。
 
+### 電子ペーパー（SSD1681、`TinyGFX/DriverSSD1681.h`）
+
+1.54 インチ 200x200 の白黒（GDEH0154D67 / GDEY0154D67 / GDEW0154D67。Waveshare の 1.54inch e-Paper V2、M5Stack CoreInk / AirQ の一部）。
+**実機ではまだ確かめていません。**
+
+| | |
+| --- | --- |
+| `bool display()` | バッファを送り、全面を点滅させて更新する（約 2.5 秒）。更新が始まったら戻る |
+| `bool displayFast()` | 点滅なしで、変わった画素だけを動かす（1 秒未満）。前の絵がうっすら残っていくので、10〜20 回に 1 回は `display()` にする。`begin()` の後の最初の 1 回は、自動で全面更新になる |
+| `bool render(gfx, draw)` / `bool renderFast(gfx, draw)` | 白い紙に `draw(gfx)` で描いて、`display()` / `displayFast()` と同じ更新をする。画面より小さいバッファなら、帯の数だけ `draw` を呼び、更新は最後に 1 回 |
+| `bool busy()` / `bool waitIdle()` | 更新中か / 終わるまで待つ。`display()` などは自分で待つので、ふつうは要らない |
+| `clearBuffer()` | バッファを白にする |
+| `bool setSleep(bool)` | `true`: ディープスリープ。**絵は残る**。`false`: 起こす（RST の配線が要る）。その次は全面更新になる |
+
+コンストラクタ: `TinyGFXDriverSSD1681(bus, uint8_t* buffer, w, h, busy, rst = -1, bufferRows = 0)`。
+バッファは `(幅 + 7) / 8 × 行数` バイトで、画面全体なら 5,000 バイト。小さくするときは、入る行数を `bufferRows` に渡し、`render()` で描きます
+（8 行なら 200 バイト）。
+
+- 色は明るさで白と黒に分けます。`TFT_BLACK` の字を `TFT_WHITE` に描くのが、紙にインクの見た目です。文字の色の既定は白なので、`lcd.setTextColor(TFT_BLACK)` を忘れずに。赤と青は黒、黄と水色は白になります
+- `TinyGFXBusSPI` の速さは 20 MHz までです。4 つ目の引数に `20000000` を渡します
+- 戻り値が `false` なら、BUSY が戻ってきません。配線が違うか、パネルが眠っています
+
 ### 共通
 
 | | |
@@ -358,6 +380,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
 | `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B） | 速さのみ |
+| `TINYGFX_EPD_TIMEOUT` | 10000 | 電子ペーパーの BUSY を待つ時間の上限（ミリ秒） | 0 B |
 | `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | モノクロの初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
 

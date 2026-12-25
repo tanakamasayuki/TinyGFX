@@ -109,6 +109,7 @@ The configuration sketches are in `tests/constructs/`.
 | `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
+| `epd/` | What goes to an e-paper panel, on a model of the controller with its two pictures and BUSY: no traces of an old picture, nothing sent during a refresh or in sleep |
 | `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
 | `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
 | `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
@@ -275,6 +276,30 @@ The screen changes every 5 seconds.
 | 5 (read-back) | `ok` in all four rotations. `cannot be read` means a panel whose line for reading is not connected |
 
 The power chips are set in the order M5GFX does it. A chip it does not know is sent nothing.
+
+### E-paper — `tests/manual/epd/`
+
+The 200x200 SSD1681 has not been seen on glass either. A CoreInk or an AirQ comes with one of two panels, and nothing
+outside tells which. The sketch asks when it starts; if it is the one TinyGFX cannot drive (GDEW0154M09), it says so and stops.
+
+| Board | Profile | Before building |
+| --- | --- | --- |
+| CoreInk | `coreink` | nothing |
+| AirQ | `airq` | uncomment `#define BOARD_AIRQ` at the top |
+| a 1.54 inch module | `module` | write your pins under `// a module` in the sketch |
+
+It goes round once and stops, to spare the panel. Press reset to see it again.
+
+| Step | What to look at |
+| --- | --- |
+| 1 rotations | The frame touches all four edges, the block is at the top left, the digits read normally |
+| 2 fast, 8 times | **The ring moves and leaves nothing behind**, without a flash |
+| 3 full, then fast | Only the slanted line and the ring on the right |
+| 4 bands | The picture of step 3 once more |
+| 5 sleep | The picture stays for 10 seconds, then changes to `5 awake` |
+
+Step 2 is the one that matters most. If traces remain, the panel does not swap its two pictures by itself and the driver
+has to be mended. Serial (115200) tells how long each refresh took.
 
 ### Looking at what TinyGFXBuilder gives — `tests/manual/builder_m5stack/`, `builder_oled/`
 
