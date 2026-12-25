@@ -129,6 +129,6 @@ Arduino IDE の「.ZIP 形式のライブラリをインストール」で入れ
 
 ## ライセンス
 
-MIT。[LICENSE](LICENSE) を見てください。GC9A01・JD9853・ILI9342E のドライバの初期化の値は
+MIT。[LICENSE](LICENSE) を見てください。GC9A01・JD9853・ILI9342E・JD79653A のドライバの初期化の値は
 [LovyanGFX](https://github.com/lovyan03/LovyanGFX) のもので、BSD ライセンスです: [LICENSE-LovyanGFX.txt](LICENSE-LovyanGFX.txt)。
 例 3 つに入っている `tgfx_clock.h` の数字は /efont/ のもので、こちらも BSD 形式です: [LICENSE-efont.txt](LICENSE-efont.txt)。

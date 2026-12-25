@@ -96,7 +96,7 @@ def test_ownregs(dut):
         assert (r[f"{name}_isE"], r[f"{name}_reads"], r[f"{name}_open"]) == (is_e, reads, 0), name
 
 
-@pytest.mark.parametrize("driver", WANT)
+@pytest.mark.parametrize("driver", [*WANT, "JD79653A"])
 def test_the_licence_goes_with_the_table(driver):
     """The values are under LovyanGFX's licence, which has to name the file."""
     text = (tb.REPO / "LICENSE-LovyanGFX.txt").read_text()

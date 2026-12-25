@@ -27,9 +27,12 @@
 // Its waveforms are fixed as well: they do not follow the temperature.
 //
 // NOT SEEN ON REAL GLASS YET. The commands are from the JD79653A datasheet (rev
-// 0.01); the settings and waveforms are those of GxEPD2, which M5GFX 0.3.2 has
-// too. What is new here is how the picture shown is kept track of, see refresh():
-// if every second displayFast() goes wrong, that is why.
+// 0.01). The settings and their order, five of them not in the datasheet, are
+// those of LovyanGFX, by way of M5GFX 0.3.2
+// (src/lgfx/v1/panel/Panel_GDEW0154M09.hpp); its licence is in
+// LICENSE-LovyanGFX.txt. So is that eleven frames turn a pixel over, out of which
+// the waveforms are made here. New is how the picture shown is kept track of, see
+// refresh(): if every second displayFast() goes wrong, that is why.
 #pragma once
 #include <stdint.h>
 
@@ -51,23 +54,23 @@ class TinyGFXDriverJD79653A : public TinyGFXDriverEpdOf<TinyGFXDriverJD79653A> {
     if (!waitIdle()) return false;
     // Command, number of arguments, arguments.
     const uint8_t setup[] = {
-        0x00, 2, 0xFF, 0x0E,                      // black and white, waveforms from here
-        0x01, 4, 0x03, 0x06, 0x2A, 0x2A,          // gates 16 V, sources 12 V
-        0x4D, 1, 0x55,                            // these five are not in the datasheet;
-        0xAA, 1, 0x0F,                            // everyone sends them
+        0x00, 2, 0xDF, 0x0E,                      // black and white, by its own settings
+        0x4D, 1, 0x55,                            // these five are not in the datasheet
+        0xAA, 1, 0x0F,
         0xE9, 1, 0x02,
         0xB6, 1, 0x11,
         0xF3, 1, 0x0A,
-        0x06, 3, 0xC7, 0x0C, 0x0C,                // soft start of the booster
         0x61, 3, (uint8_t)(_stride << 3), 0x00, (uint8_t)_natH,
         0x60, 1, 0x00,
-        0x82, 1, 0x12,                            // VCOM -1.0 V
         0xE3, 1, 0x00,
         0x04, 0,                                  // power on
     };
     sendTable(setup, sizeof(setup));
     settle();
-    return waitIdle();
+    if (!waitIdle()) return false;
+    const uint8_t ours[] = {0x00, 2, 0xFF, 0x0E};  // from now on by the waveforms below
+    sendTable(ours, sizeof(ours));
+    return true;
   }
 
   bool sleep() {
@@ -111,26 +114,18 @@ class TinyGFXDriverJD79653A : public TinyGFXDriverEpdOf<TinyGFXDriverJD79653A> {
     const uint8_t polarity = _swapped ? 0xC7 : 0xD7;
     _bus->beginTransaction();
     if (full) {
-      // Every pixel to one side and back. Both memories are the same, so only
-      // "white stays white" and "black stays black" come into it.
-      static const uint8_t kFlash[3][9] TINYGFX_FONT_PROGMEM = {
-          {0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x01},   // VCOM
-          {0x45, 0x45, 0x43, 0x44, 0x87, 0x83, 0x87, 0x06, 0x01},   // white
-          {0x85, 0x85, 0x85, 0x83, 0x45, 0x45, 0x04, 0x48, 0x01},   // black
-      };
-      waveform(0x20, kFlash[0], 9);
-      waveform(0x21, kFlash[1], 9);
-      waveform(0x24, kFlash[2], 9);
+      // Every pixel to the other side and back, twice. Both memories are the same,
+      // so only "white stays white" and "black stays black" come into it.
+      waveform(0x20, REST, REST, 2);
+      waveform(0x21, BLACK, WHITE, 2);
+      waveform(0x24, WHITE, BLACK, 2);
     } else {
-      // Eleven frames in one direction, for the pixels that change.
-      static const uint8_t kRest[4] TINYGFX_FONT_PROGMEM = {0x04, 0x04, 0x03, 0x01};
-      static const uint8_t kToWhite[4] TINYGFX_FONT_PROGMEM = {0x84, 0x84, 0x83, 0x01};
-      static const uint8_t kToBlack[4] TINYGFX_FONT_PROGMEM = {0x44, 0x44, 0x43, 0x01};
-      waveform(0x20, kRest, 4);
-      waveform(0x21, kRest, 4);
-      waveform(0x22, kToWhite, 4);
-      waveform(0x23, kToBlack, 4);
-      waveform(0x24, kRest, 4);
+      // Once in one direction, for the pixels that change.
+      waveform(0x20, REST, NONE, 1);
+      waveform(0x21, REST, NONE, 1);
+      waveform(0x22, WHITE, NONE, 1);
+      waveform(0x23, BLACK, NONE, 1);
+      waveform(0x24, REST, NONE, 1);
     }
     cmdData(0x50, &polarity, 1);
     cmdData(0x12, nullptr, 0);
@@ -139,17 +134,22 @@ class TinyGFXDriverJD79653A : public TinyGFXDriverEpdOf<TinyGFXDriverJD79653A> {
     settle();
   }
 
+  /// A phase of a waveform: a voltage in the top two bits (01 towards black, 10
+  /// towards white) and a number of frames. Eleven take a pixel from one side to
+  /// the other.
+  enum Phase : uint8_t { NONE = 0, REST = 11, BLACK = 0x40 | 11, WHITE = 0x80 | 11 };
+
   /// 20h VCOM, 21h white to white, 22h black to white, 23h white to black, 24h
-  /// black to black. A waveform is groups of four phases, each a voltage in the
-  /// top two bits (01 towards black, 10 towards white) and a number of frames.
-  /// All of it is sent, the unused groups as zeros.
-  void waveform(uint8_t reg, const uint8_t* phases, uint8_t n) {
+  /// black to black: one phase and then the other, `times` over, and a frame of 0 V
+  /// so that no charge is left on the pixels. There is room for seven or five
+  /// groups more, and all of it is sent, as zeros.
+  void waveform(uint8_t reg, Phase first, Phase second, uint8_t times) {
+    // How often; two phases and two more; how often each two.
+    uint8_t group[7] = {1, first, second, 1, 0, times, 1};
     _bus->writeCommand(reg);
-    for (uint8_t group = reg == 0x21 ? 6 : 8; group > 0; --group) {
-      uint8_t row[7] = {0, 0, 0, 0, 0, 0, 0};
-      if (n) row[0] = row[5] = row[6] = 1;  // once each
-      for (uint8_t k = 1; k <= 4 && n; ++k, --n) row[k] = tinygfx_rd8(phases++);
-      _bus->writeData(row, 7);
+    for (uint8_t left = reg == 0x21 ? 6 : 8; left > 0; --left) {
+      _bus->writeData(group, 7);
+      for (uint8_t i = 0; i < 7; ++i) group[i] = 0;
     }
   }
 

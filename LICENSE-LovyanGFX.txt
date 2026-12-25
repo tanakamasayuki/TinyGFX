@@ -4,6 +4,7 @@ M5GFX, and stay under the license below:
   src/TinyGFX/DriverGC9A01.h
   src/TinyGFX/DriverJD9853.h
   src/TinyGFX/DriverILI9342E.h
+  src/TinyGFX/DriverJD79653A.h
 
 The rest of TinyGFX is under the MIT License (LICENSE).
 

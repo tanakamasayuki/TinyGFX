@@ -129,6 +129,6 @@ on GitHub and install it with "Add .ZIP Library" in the Arduino IDE.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The initialization values of the GC9A01, JD9853 and ILI9342E drivers come from
+MIT. See [LICENSE](LICENSE). The initialization values of the GC9A01, JD9853, ILI9342E and JD79653A drivers come from
 [LovyanGFX](https://github.com/lovyan03/LovyanGFX) and are under its BSD license: [LICENSE-LovyanGFX.txt](LICENSE-LovyanGFX.txt).
 The digits in `tgfx_clock.h` of three examples are from /efont/, BSD-style too: [LICENSE-efont.txt](LICENSE-efont.txt).
