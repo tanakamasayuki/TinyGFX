@@ -105,12 +105,15 @@ The configuration sketches are in `tests/constructs/`.
 | `clip/` | Inside the clip, the picture is the same as without clipping; outside is untouched |
 | `tile/` | Changing the band height gives a picture identical, pixel for pixel, to drawing directly |
 | `text/`, `fontchain/`, `utf8/` | Text drawing, chaining, U+FFFD, UTF-8 decoding |
+| `textonly/`, `textonly16/`, `textonly_range/` | The bytes `TinyGFXText` / `TinyGFXText16` put on the bus, turned back into a picture and held against the glyph table; only the range of characters in use goes in |
 | `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
 | `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
 | `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
 | `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
+| `example_pictures/` | Each example, run whole, draws what the documentation shows in `docs/images/examples/`, to the pixel |
+| `docs/` | Links, headings and pictures in the documentation all lead somewhere; the English and the Japanese of a document have the same sections |
 | `window/`, `ili9341/`, `ili9342/`, `ownregs/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
 
 ## 4. Adding a panel
@@ -196,6 +199,21 @@ The page loads `lgfx-font-tool` and `gfx-image-tool` from a CDN. Their versions 
 `web/index.html` and in `tests/builder_gen/package.json`; change the two together (a test catches a mismatch).
 To run the page locally, use `python3 -m http.server -d web` and open <http://localhost:8000/>.
 
+### Pictures in the documentation
+
+After a change to what an example or the page looks like, make its pictures again, and look at them before committing.
+
+```sh
+cd tests
+TINYGFX_UPDATE_PICTURES=1 uv run pytest example_pictures                       # docs/images/examples/
+TINYGFX_UPDATE_PICTURES=1 uv run pytest builder_gen/test_builder_pictures.py   # docs/images/builder/
+```
+
+A test fails when an example has changed and its picture has not. The pictures of the page show the typefaces of the
+machine they were taken on, so they are not compared.
+
+### The rules for an AI
+
 The rules given to an AI are written in `web/AI_SCREENS.md` and nowhere else: the page reads it and puts all of it into the first request of a chat. Change it
 when an item or a field is added (a test looks for missing names, and takes in the example).
 
@@ -232,6 +250,31 @@ stays black you can tell whether the sketch is running.
 | White frame on black | Inversion |
 
 Confirm the corrected values using the methods in [PANEL_TUNING.md](PANEL_TUNING.md), then add them to the catalogue.
+
+### The panels of M5Stack's boards — `tests/manual/m5_boards/`
+
+GC9A01, JD9853 and ILI9342E have not been seen on glass yet. With one of these boards they can be, without any wiring.
+
+| Board | Profile | Panel |
+| --- | --- | --- |
+| Dial | `dial` | GC9A01 (round) |
+| ChainCaptain | `chaincaptain`, and uncomment `#define BOARD_CHAINCAPTAIN` at the top | JD9853 |
+| Core2 / Tough / CoreS3 | `core2` / `tough` / `cores3` | ILI9342C or ILI9342E: found out at the start, and told on the screen and over serial |
+
+```sh
+cd tests/manual/m5_boards
+arduino-cli compile --profile dial . && arduino-cli upload --profile dial -p <port> .
+```
+
+The screen changes every 5 seconds.
+
+| Screen | What to look at |
+| --- | --- |
+| 0–3 (rotations) | The frame touches all four edges (a circle on the Dial). The block is at the top left. The digit reads normally. The bars have the colour written on them (R, G, B) |
+| 4 (shades) | Grey, red, green and blue get brighter in even steps, and the last grey is white |
+| 5 (read-back) | `ok` in all four rotations. `cannot be read` means a panel whose line for reading is not connected |
+
+The power chips are set in the order M5GFX does it. A chip it does not know is sent nothing.
 
 ### Looking at what TinyGFXBuilder gives — `tests/manual/builder_m5stack/`, `builder_oled/`
 

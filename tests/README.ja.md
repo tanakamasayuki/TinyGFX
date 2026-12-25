@@ -9,6 +9,7 @@ TinyGFX のテスト一式。方針と、何を守っているかは [../docs/DE
   シンボル表を見るだけなので `dut` を使わない。実機も要らない
 - **Tier 1 は `lang-ship:host` 上でホスト実行**し、描いた結果を
   画素で検証する。SDL2 も LovyanGFX も要らない
+- **Tier 2（`build_matrix/`）は** examples を複数のコアでビルドするだけ
 
 ## 動かす
 
@@ -52,7 +53,7 @@ tests/
   window/             ST7789 の回転 MADCTL・幅高さ・原点オフセットの導出
   ili9342/            ILI9342C の MADCTL・色順（BGR）・ミラー
   ili9341/            ILI9341 と、DCS 系 3 パネルが流す init 列そのもの
-  ownregs/            専用のレジスタを送るコントローラ（GC9A01・JD9853・ILI9342E）
+  ownregs/            専用のレジスタを送るコントローラ（GC9A01・JD9853・ILI9342E）と、ILI9342 の C / E の見分け
   primitive/          全プリミティブと縮退ケース
   clip/               クリップ内はクリップ無しと同じ、外は無傷（不変条件）
   fill/               転送画素数の過不足
@@ -76,8 +77,19 @@ tests/
   monospi/            SPI + SSD1306 / SH1106。トランザクションと CS の作法
   softi2c/            ビットバン I2C の波形を復号してバイト列に戻す
   sh1106/             SH1106 の配線。SSD1306 と同じ絵になること
+  textonly/           バッファ無しの `TinyGFXText`。バスに流れたバイトを画に戻して字形表と比べる
+  textonly16/         同じく大きい字の `TinyGFXText16`
+  textonly_range/     `TINYGFX_TEXT_FIRST` / `LAST` で、その範囲の字だけが入ること
+  builder_tool.py     TinyGFXBuilder の書き出しとプレビューを、Node で呼ぶ小道具
+  builder_color/      TinyGFXBuilder のカラーの見本を動かした絵が、ページのプレビューと同じ
+  builder_mono/       同じく SSD1306 の見本
+  builder_gen/        設定を変えて書き出したスケッチと、ページの操作（Chrome）。文書に載せるページの絵も撮る
+  builder_size/       書き出したスケッチが実際のボードでビルドでき、RAM がページの表示どおり
+  example_pictures/   examples を 1 本まるごと動かした絵が、文書の `docs/images/examples/` と同じ
+  docs/               文書のリンク切れと、英語・日本語の見出しのずれ（Arduino は使わない）
   build_matrix/       examples が ch32v003 / uno / esp32 / m5stack でビルドできるか（実行はしない）
   manual/m5stack/     **実機検証スケッチ。** pytest では走らない（ビルドだけ検査する）
+  manual/m5_boards/   **M5Stack のボードのパネルを実機で確かめるスケッチ。** 丸型・ILI9342E など（ビルドだけ検査する）
   manual/builder_*/   **TinyGFXBuilder の出力を実機で見るスケッチ。** 描き方を順に切り替える（ビルドだけ検査する）
 ```
 

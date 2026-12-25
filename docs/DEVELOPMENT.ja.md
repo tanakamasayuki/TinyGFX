@@ -102,12 +102,15 @@ uv run pytest linkprune -v   # 1 つだけ
 | `clip/` | クリップの内側はクリップ無しと同じ絵、外側は無傷 |
 | `tile/` | 帯の行数を変えても、直接描いた絵と 1 画素も違わない |
 | `text/`・`fontchain/`・`utf8/` | 文字の描画、連鎖、U+FFFD、UTF-8 の読み取り |
+| `textonly/`・`textonly16/`・`textonly_range/` | `TinyGFXText` / `TinyGFXText16` がバスに流したバイトを画に戻し、字形の表と比べる。使う範囲の字だけが入る |
 | `clifont/`・`u8g2/` | 実際のフォントツールが出したフォントを描ける |
 | `image_fmt/`・`image_oracle/` | どの符号化でも同じ絵。変換ツールの出力がツール自身の画素と一致 |
 | `hostbus/`・`monospi/`・`softi2c/`・`i2c/` | 本物のバスが流したバイトを拾って画に戻す。トランザクションの作法 |
 | `builder_color/`・`builder_mono/` | TinyGFXBuilder の見本のスケッチを、PC 上のコアで `setup()` から動かした絵。ページのプレビューと 1 画素も違わない、値を短くしても前の字が残らない |
 | `builder_size/` | 設定をいろいろ変えて書き出したスケッチが、各マイコンでそのままビルドできる |
 | `builder_gen/` | 見本のスケッチが最新。設定をいろいろ変えて書き出したスケッチが、直接でも帯でもプレビューと同じ絵を描く。ページを Chrome で最初から最後まで操作する（Node か Chrome が無ければ飛ばす） |
+| `example_pictures/` | サンプルを 1 本まるごと動かした絵が、文書に載せている `docs/images/examples/` と 1 画素も違わない |
+| `docs/` | 文書の中のリンク・見出し・絵が切れていない。英語と日本語の文書で、見出しの並びが同じ |
 | `window/`・`ili9341/`・`ili9342/`・`ownregs/`・`panels/` | 回転の MADCTL、原点オフセット、初期化の列、カタログの値 |
 
 ## 4. パネルを追加する
@@ -192,6 +195,20 @@ node builder.mjs samples --check     # 最新か確かめるだけ
 `tests/builder_gen/package.json` の両方で固定しているので、上げるときは両方を変えます（テストが食い違いを検出します）。
 手元で動かすには `python3 -m http.server -d web` として <http://localhost:8000/> を開きます。
 
+### 文書の絵
+
+サンプルやページの見た目を変えたら、文書の絵を作り直して、目で確かめてからコミットします。
+
+```sh
+cd tests
+TINYGFX_UPDATE_PICTURES=1 uv run pytest example_pictures                       # docs/images/examples/
+TINYGFX_UPDATE_PICTURES=1 uv run pytest builder_gen/test_builder_pictures.py   # docs/images/builder/
+```
+
+サンプルの絵は、変えたのに作り直していないとテストが落ちます。ページの絵は、撮ったマシンの書体で映るので比べません。
+
+### AI に渡すルール
+
 AI に渡すルールは `web/AI_SCREENS.md` だけに書きます。ページが読んで、チャットごとに最初の依頼文へ全文を入れます。部品や項目を増やしたら、ここも直します
 （名前の抜けと、例がそのまま取り込めるかはテストが見ます）。
 
@@ -228,6 +245,31 @@ MADCTL とオフセットの表が実物と合っているか、の 3 つです�
 | 黒地に白枠 | 反転 |
 
 直した値は [PANEL_TUNING.ja.md](PANEL_TUNING.ja.md) の方法で確かめてから、カタログに入れます。
+
+### M5Stack のボードのパネル — `tests/manual/m5_boards/`
+
+GC9A01・JD9853・ILI9342E は、まだ実物で確かめていません。次のボードがあれば、配線なしで確かめられます。
+
+| ボード | プロファイル | パネル |
+| --- | --- | --- |
+| Dial | `dial` | GC9A01（丸型） |
+| ChainCaptain | `chaincaptain`。先頭の `#define BOARD_CHAINCAPTAIN` も有効にする | JD9853 |
+| Core2 / Tough / CoreS3 | `core2` / `tough` / `cores3` | ILI9342C か ILI9342E。どちらかは起動時に調べて、画面とシリアルに出す |
+
+```sh
+cd tests/manual/m5_boards
+arduino-cli compile --profile dial . && arduino-cli upload --profile dial -p <ポート> .
+```
+
+5 秒ごとに画面が替わります。
+
+| 画面 | 見るところ |
+| --- | --- |
+| 0〜3（回転） | 枠が 4 辺とも端に付いている（Dial は円）。四角いブロックが左上。数字が正しく読める。色の帯が、書いてある字（R・G・B）のとおり |
+| 4（明暗） | 灰・赤・緑・青が暗い側からなめらかに明るくなり、右端の灰は白い |
+| 5（読み戻し） | 4 つの回転がどれも `ok`。`cannot be read` は、読み出しの線がつながっていないパネル |
+
+電源の IC の設定は M5GFX と同じ順番で送ります。知らない IC だったときは何も送りません。
 
 ### TinyGFXBuilder の出力を目で見る — `tests/manual/builder_m5stack/`・`builder_oled/`
 
