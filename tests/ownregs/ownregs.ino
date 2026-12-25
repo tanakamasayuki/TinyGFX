@@ -5,11 +5,16 @@
 // glass and nothing at all anywhere else. So everything init() puts on the bus
 // is written out here, and test_ownregs.py holds it against the table in the
 // driver's header.
+//
+// DriverILI9342Auto is run against a controller that keeps what is written to
+// the registers of an ILI9342E, one that does not, and a bus that cannot read.
 #include <TinyGFX.h>
 #include <TinyGFX/BusCapture.h>
 #include <TinyGFX/panels/GC9A01_240x240.h>
 #include <TinyGFX/panels/ILI9342E_320x240.h>
 #include <TinyGFX/panels/JD9853_240x240.h>
+// After the panel headers: it brings in DriverILI9342E.h, which they have to come before.
+#include <TinyGFX/DriverILI9342Auto.h>
 #include <tgfx_test.h>
 
 /// Keeps every byte sent: a command as 0x100 + the byte, data as the byte.
@@ -24,7 +29,18 @@ class RecordingBus : public TinyGFXBusCapture {
     for (size_t i = 0; i < len; ++i) put(data[i]);
     TinyGFXBusCapture::writeData(data, len);
   }
+  void readSequence(const uint8_t* script, uint8_t scriptLen, uint8_t dummy, uint8_t* buf,
+                    size_t len) override {
+    if (!canRead) return;
+    ++reads;
+    // D9h 11h, then the register whose first parameter is asked for.
+    const bool asked = scriptLen == 5 && script[0] == 0xD9 && script[1] == 1 && script[2] == 0x11 && script[4] == 0;
+    for (size_t i = 0; i < len; ++i) buf[i] = asked && dummy == 0 && isE ? kept[script[3]] : 0;
+  }
   void start() { n = 0; }
+
+  bool canRead = false, isE = false;
+  int reads = 0;
   void report(const char* name) const {
     char key[24];
     snprintf(key, sizeof(key), "%s_n", name);
@@ -38,10 +54,14 @@ class RecordingBus : public TinyGFXBusCapture {
  private:
   static const int MAX = 400;
   void put(uint16_t v) {
+    if (v & 0x100) reg = (uint8_t)v;
+    else kept[reg] = (uint8_t)v;
     if (n < MAX) sent[n] = v;
     ++n;
   }
   uint16_t sent[MAX];
+  uint8_t kept[256] = {0};
+  uint8_t reg = 0;
   int n = 0;
 };
 
@@ -79,6 +99,16 @@ void setup() {
   {
     TinyGFXPanelILI9342E_320x240 panel(bus);
     probe("ILI9342E", panel);
+  }
+  for (int k = 0; k < 3; ++k) {  // an E, a C, and a bus without setReadPins()
+    static const char* const kName[3] = {"autoE", "autoC", "autoMute"};
+    bus.canRead = k != 2;
+    bus.isE = k == 0;
+    bus.reads = 0;
+    TinyGFXDriverILI9342Auto panel(bus);
+    probe(kName[k], panel);
+    tgfxReport2(kName[k], "isE", (long)panel.isE());
+    tgfxReport2(kName[k], "reads", (long)bus.reads);
   }
   tgfxTestDone();
 }

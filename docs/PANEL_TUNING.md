@@ -48,6 +48,8 @@ Ordered from easiest to judge by eye.
 | Stripes on every other line, or top and bottom halves swapped (monochrome) | COM pin configuration | Try the header with `_SeqCom` (§3) |
 | Picture squashed into the top half (monochrome) | Height | Wrong panel dimensions picked. Check `128x32` vs `128x64` |
 | 0.96" 80x160 off by a few pixels | Different variant | Switch `ST7735_80x160` → `ST7735_80x160_Offset24` |
+| A later M5Stack Core2 / Tough / CoreS3 does not give a proper picture | Different controller | Switch `ILI9342_320x240` → `ILI9342E_320x240`, or have the sketch find out (§6). Not checked on hardware yet |
+| What is drawn in the corners of a round panel does not show (GC9A01) | Nothing to fix | There is no glass in the corners. Draw within 120 pixels of the centre |
 | Dim or flickering (monochrome) | Precharge, VCOMH | §4. Hard to judge by eye, so do this last |
 
 ### When to call what
@@ -112,6 +114,33 @@ If you tell us the values that worked, we'll add them to the catalogue.
 
 ## 6. Identifying the connected controller
 
+### ILI9342C or ILI9342E (M5Stack Core2 / Tough / CoreS3)
+
+The same product has come with either, and nothing on the outside tells which. `DriverILI9342Auto.h` asks the controller
+when it starts, and sends what suits it, so that one sketch works on both (not checked on hardware yet).
+
+```cpp
+#include <TinyGFX/BusSPI.h>
+#include <TinyGFX/DriverILI9342Auto.h>
+
+TinyGFXBusSPI bus(SPI, /*dc*/ 15, /*cs*/ 5);   // a Core2
+TinyGFXDriverILI9342Auto panel(bus);
+TinyGFX lcd(panel);
+
+void setup() {
+  SPI.begin();
+  bus.setReadPins(/*sck*/ 18, /*sda*/ 23);     // to ask with; before lcd.begin()
+  lcd.begin();
+  // panel.isE() tells which one it was
+}
+```
+
+Without `setReadPins()` it cannot read, and takes the panel for an ILI9342C. On an ESP32 it is about 0.4 KB larger
+than the driver for the ILI9342C alone. The power of the panel and its backlight are switched by a power chip that
+differs from board to board.
+
+### Reading the ID
+
 On a color panel with MISO (SDO) connected, you can read the controller ID.
 
 ```cpp
@@ -122,5 +151,5 @@ panel.readId(id);   // e.g. 00 93 41 for the ILI9341 family
 All `00` or all `FF` means the data line isn't connected. Monochrome I2C OLEDs are write-only,
 so they can't be read.
 
-TinyGFX doesn't use this value to detect the panel automatically. It's only for finding out
+Apart from the ILI9342, TinyGFX doesn't use this value to detect the panel automatically. It's only for finding out
 what you've connected when you aren't sure.

@@ -86,6 +86,15 @@ def test_ownregs(dut):
                 win.insert(0, (RASET, [0xFF] * 4))
             assert sent(r, f"{d}_win{rot}") == win, f"{d}: window in rotation {rot}"
 
+    # Which of the two an ILI9342 is: an E is asked, and sent the table; anything else gets what a C gets.
+    inv, madctl, *_ = WANT["ILI9342E"]
+    ask = [(0xD9, [0x00]), (0xDD, [0x01]), (0xCB, [0x1C]), (0xD9, [0x00])]
+    for name, regs, is_e, reads in (("autoE", table("ILI9342E"), 1, 2), ("autoC", [], 0, 1), ("autoMute", [], 0, 0)):
+        want = ([(SWRESET, [])] + ask + regs
+                + [(SLPOUT, []), (COLMOD, [0x55]), (inv, []), (NORON, []), (MADCTL, [madctl]), (DISPON, [])])
+        assert sent(r, f"{name}_init") == want, f"{name}: init() sent something else"
+        assert (r[f"{name}_isE"], r[f"{name}_reads"], r[f"{name}_open"]) == (is_e, reads, 0), name
+
 
 @pytest.mark.parametrize("driver", WANT)
 def test_the_licence_goes_with_the_table(driver):

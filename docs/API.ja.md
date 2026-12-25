@@ -294,6 +294,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 | `setSleep(bool)` / `displayOn(bool)` | 送る | |
 | `readId(uint8_t out[3])` / `readId4(uint8_t out[4])` | 読む | MISO が要る |
 | `readPixels(x, y, w, h, uint16_t* out)` | 読む | 1 画素あたり約 150µs。確認用 |
+| `isE()` | 触らない | `TinyGFXDriverILI9342Auto` だけ。`begin()` で調べた結果。ILI9342E なら `true`（[PANEL_TUNING.ja.md](PANEL_TUNING.ja.md#6-つながっているコントローラを調べる)） |
 
 コンストラクタ: `TinyGFXPanel<名前>(TinyGFXBus& bus, int16_t rst = -1)`。
 ドライバを直接使うなら `TinyGFXDriverST7789(bus, w, h, rst)` など。

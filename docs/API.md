@@ -296,6 +296,7 @@ Presents an RGB565 buffer in RAM as a panel.
 | `setSleep(bool)` / `displayOn(bool)` | Sends | |
 | `readId(uint8_t out[3])` / `readId4(uint8_t out[4])` | Reads | Needs MISO |
 | `readPixels(x, y, w, h, uint16_t* out)` | Reads | About 150µs per pixel. For checking |
+| `isE()` | Not touched | `TinyGFXDriverILI9342Auto` only: what `begin()` found out, `true` for an ILI9342E ([PANEL_TUNING.md](PANEL_TUNING.md#6-identifying-the-connected-controller)) |
 
 Constructor: `TinyGFXPanel<Name>(TinyGFXBus& bus, int16_t rst = -1)`.
 To use a driver directly: `TinyGFXDriverST7789(bus, w, h, rst)` and so on.

@@ -3,7 +3,8 @@
 // Not a new revision of the ILI9342C as far as its registers go: power and
 // gamma are elsewhere, and what a C is sent must not be sent to an E. Once
 // they are set it draws the same: a landscape 320x240 memory, BGR order,
-// inversion on. Nothing on the outside of a product tells which one it has.
+// inversion on. Nothing on the outside of a product tells which one it has;
+// DriverILI9342Auto.h asks the controller.
 //
 // NOT SEEN ON REAL GLASS YET. The register values are those of LovyanGFX, by way
 // of M5GFX 0.3.2 (src/lgfx/v1/panel/Panel_ILI9342.hpp); its licence is in
@@ -25,6 +26,14 @@ class TinyGFXDriverILI9342E : public TinyGFXDriverDcs {
       : TinyGFXDriverDcs(bus, w, h, rst, /*bgr*/ true, /*invert*/ true) {}
 
   bool init() override {
+    startInit();
+    sendOwnRegisters();
+    finishInit();
+    return true;
+  }
+
+ protected:
+  void sendOwnRegisters() {
     // Command, number of arguments, arguments.
     static const uint8_t kInit[] TINYGFX_FONT_PROGMEM = {
       0xDD, 1, 0x01,
@@ -40,9 +49,6 @@ class TinyGFXDriverILI9342E : public TinyGFXDriverDcs {
       0xE5, 15, 0x02, 0x03, 0x07, 0x06, 0x12, 0x07, 0x36, 0x5F, 0x48, 0x06, 0x10, 0x0C, 0x16, 0x14,
         0x09,
     };
-    startInit();
     sendTable(kInit, sizeof(kInit));
-    finishInit();
-    return true;
   }
 };
