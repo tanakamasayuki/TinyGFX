@@ -24,9 +24,12 @@ export function boxOf(it, ctx) {
   }
 }
 
+/** Whether a box reaches into the corners that a round panel does not have. */
+const inCorner = (b, W, H) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].some(([x, y]) => Math.hypot(x - W / 2, y - H / 2) > Math.min(W, H) / 2 + 1);
+
 export function check(project, ctx) {
   const out = [];
-  const { width: W, height: H } = surfaceOf(project);
+  const { width: W, height: H, round } = surfaceOf(project);
   const p = project.panel;
 
   if (p.id !== 'custom' && !p.undecided) {
@@ -59,6 +62,7 @@ export function check(project, ctx) {
       if (it.type === 'image' && !it.image) out.push({ code: 'noImage', ...at });
       const b = boxOf(it, ctx);
       if (b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > H) out.push({ code: 'offScreen', ...at });
+      else if (round && (it.type === 'text' || it.type === 'value') && inCorner(b, W, H)) out.push({ code: 'corner', ...at });
       if (it.type === 'value') {
         const f = ctx.fonts.get(it.font);
         const w = f ? textWidth(f, it.sample, it.size) : 0;

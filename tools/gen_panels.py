@@ -58,10 +58,11 @@ ALTERNATIVE = 0x12  # COM lines interleaved (the datasheet reset)
 # --- the catalogue ---------------------------------------------------------
 #
 # `inch` is the size it is sold as, for TinyGFXBuilder to show; leave it out
-# where it is not known.
+# where it is not known. `round` tells it that the corners are not there.
 #
 # `note` is what a reader needs to recognise their own module, and what to try
-# when the picture is wrong. It is not a changelog.
+# when the picture is wrong. It is not a changelog. TinyGFXBuilder has words of
+# its own for those who choose a panel: PANEL_NOTES in web/src/lang.js.
 
 PAGED = [
     dict(driver="SSD1306", w=128, h=64, inch="0.96",
@@ -153,7 +154,7 @@ DCS = [
               "ILI9342 from a controller with other registers: try this one\n"
               "when the ILI9342 does not give a proper picture.\n"
               "Not checked on hardware yet."),
-    dict(driver="GC9A01", w=240, h=240, inch="1.28", gram=(240, 240), offset=(0, 0),
+    dict(driver="GC9A01", w=240, h=240, inch="1.28", round=True, gram=(240, 240), offset=(0, 0),
          note="The round 1.28 inch module, M5Stack Dial included. The memory\n"
               "is square; the corners are simply not there to be seen.\n"
               "Not checked on hardware yet."),
@@ -349,7 +350,7 @@ def patch_builder(check=False):
     """The list of panels TinyGFXBuilder offers. Returns the files that differ."""
     rows = [dict(id=name(e), driver=drv, width=e["w"], height=e["h"], mono=paged,
                  **({"inch": e["inch"]} if "inch" in e else {}),
-                 note=" ".join(e["note"].replace("**", "").split()))
+                 **({"round": True} if e.get("round") else {}))
             for drv in ORDER
             for entries, paged in ((DCS, False), (PAGED, True))
             for e in entries if e["driver"] == drv]

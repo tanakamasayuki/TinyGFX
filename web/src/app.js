@@ -7,7 +7,7 @@ import { Store } from './store.js';
 import { fileBytes } from './files.js';
 import { startView } from './start.js';
 import { panelView, resetPanel } from './panel.js';
-import { fontsView, resetFonts, typefaces } from './fonts.js';
+import { fontsView, resetFonts, showFont, typefaces } from './fonts.js';
 import { addFiles, addImages, imagesView } from './images.js';
 import { buildFont, canBuild, tools } from './sources.js';
 import { makingCard } from './making.js';
@@ -20,6 +20,7 @@ const store = new Store(() => refresh());
 const app = { get project() { return store.project; }, ctx: { fonts: new Map(), empty: new Map(), images: new Map() },
   edit: (f, key) => store.edit(f, key), render: () => render(), say: (t) => say(t), attempt: (w) => attempt(w), copy: (...a) => copy(...a),
   save: (...a) => write(...a), tryOut: (change) => tryOut(change), previewing: null, converting: false, busy: (text) => busy(text),
+  problems: () => problems(), goTo: (w) => goTo(w),
   tell: (text) => { message = text; renderStatus(); }, go: (t) => go(t), next: (t) => next(t), openSample: (name) => openSample(name), };
 const LAST_TAB = 'tinygfx-builder.tab';
 let tab = 'start';
@@ -197,9 +198,9 @@ function codeView() {
   h('p', { class: 'dim' }, docLink('GUIDE_BEGINNER', L('何も映らないとき', 'When nothing shows'))));
   if (app.converting) return h('div', { class: 'page' }, help, h('section', { class: 'card' }, h('p', { class: 'dim', style: 'margin:0' }, L('画像を変換しています…', 'Converting the pictures…'))));
   const sketch = makeSketch(store.project, app.ctx);
-  const warns = warnings();
+  const warns = problems();
   return h('div', { class: 'page' }, help,
-    warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w)))),
+    warns.length > 0 && h('section', { class: 'card' }, h('h2', {}, L('確かめてください', 'Worth checking')), h('ul', { class: 'warns' }, warns.map((w) => h('li', {}, w.text, ' ', button(L('ここを開く', 'Go there'), () => goTo(w), { class: 'small' }))))),
     makingCard(app, sketch),
     codeCard(sketchFile(), sketch, folded(sketch), exportSketch, h('p', { class: 'dim' }, L('TinyGFX の描画関数を並べただけのひな形です。長い数値の表は、ここでは省いて表示しています。', 'A start made of plain TinyGFX calls. Long tables of numbers are folded here.'))));
 }
@@ -210,9 +211,18 @@ const codeCard = (name, text, shown, saveIt, notes) => h('section', { class: 'ca
     button(L('コピー', 'Copy'), () => copy(text, name)), canOverwrite() && button(L('別の場所に保存', 'Save elsewhere'), () => saveIt(true)), button(L('保存', 'Save'), () => saveIt(), { class: 'primary' })),
   notes, h('pre', {}, shown));
 
-function warnings(project = store.project, ctx = app.ctx) {
+/** Open the place a problem is in. */
+function goTo(w) {
+  if (w.screen) showItem(store.project.screens.findIndex((s) => s.id === w.screen), w.index);
+  else if (w.font) showFont(store.project.fonts.findIndex((f) => f.id === w.font));
+  go(w.screen ? 'screens' : w.font ? 'fonts' : 'panel');
+}
+
+const warnings = (project, ctx) => problems(project, ctx).map((w) => w.text);
+/** What check() found, each with its wording. */
+function problems(project = store.project, ctx = app.ctx) {
   const at = (w) => `${w.screen} / ${w.name}`;
-  return check(project, ctx).map((w) => ({
+  return check(project, ctx).map((w) => ({ ...w, text: ({
     pin: () => L('ピン {0} を 2 か所で使っています（{1} と {2}）', 'Pin {0} is used twice ({1} and {2})', w.pin, w.a, w.b),
     fontUnused: () => L('フォント {0} には文字がありません。使う文字を選ぶまで、スケッチには出ません', 'Font {0} has no characters; it stays out of the sketch until you choose some', w.font),
     glyphs: () => L('フォント {0} に無い文字があります（{1} 文字）: {2}', 'Font {0} lacks {1} character(s): {2}', w.font, w.count, w.chars),
@@ -221,9 +231,10 @@ function warnings(project = store.project, ctx = app.ctx) {
     noFont: () => L('{0}: フォントがありません', '{0}: no font', at(w)),
     noImage: () => L('{0}: 画像がありません', '{0}: no picture', at(w)),
     offScreen: () => L('{0}: 画面からはみ出しています', '{0}: reaches off the screen', at(w)),
+    corner: () => L('{0}: 丸いパネルの、見えない隅にかかっています', '{0}: reaches into a corner that the round panel does not show', at(w)),
     digits: () => L('{0}: 数字を出しますが、「使う文字」に {1} がありません。その数字は表示されません', '{0}: shows a number, but "Characters it may show" lacks {1}; those will not appear', at(w), w.chars),
     overflow: () => L('{0}: 例の値が枠より長いです（{1} / {2} px）', '{0}: the example is wider than its box ({1} / {2} px)', at(w), w.need, w.have),
-  }[w.code]()));
+  }[w.code]()) }));
 }
 
 // ---- the frame around the tabs ---------------------------------------------
@@ -253,11 +264,11 @@ function renderTop() {
 
 function renderStatus() {
   const sum = (m) => [...m.values()].reduce((a, x) => a + x.bytes, 0);
-  const n = warnings().length;
+  const found = problems();
   document.getElementById('status').replaceChildren(
     L('フォント {0} B・画像 {1} B', 'Fonts {0} B · Images {1} B', sum(app.ctx.fonts).toLocaleString(), sum(app.ctx.images).toLocaleString()),
     store.project.files.length ? `・${L('ファイル {0} B', 'Files {0} B', store.project.files.reduce((a, f) => a + fileBytes(f), 0).toLocaleString())}` : '',
-    n ? h('span', { class: 'warn' }, `　⚠ ${L('{0} 件（「コード」に表示）', '{0} (see Code)', n)}`) : '', message ? `　${message}` : '');
+    found.length ? h('button', { type: 'button', class: 'warn', 'data-k': 'problems', title: L('「コード」に一覧があります', 'They are listed under "Code"'), onclick: () => (found.length === 1 ? goTo(found[0]) : go('code')) }, `⚠ ${L('確かめたい所 {0} 件', '{0} to check', found.length)}`) : '', message ? `　${message}` : '');
 }
 
 let pending = false;

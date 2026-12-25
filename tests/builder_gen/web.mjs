@@ -1,60 +1,16 @@
 // The page itself, in a real browser: node web.mjs <chrome> <out dir>
 //
-// The libraries come from node_modules instead of the CDN, and everything else
-// outside the page is refused - so this also shows that a saved project needs
-// no network. SLOW=6 makes the browser that many times slower, as on a busy CI machine.
+// Nothing outside the page can be reached (page.mjs), so this also shows that a
+// saved project needs no network. SLOW=6 makes the browser that many times slower, as on a busy CI machine.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { join } from 'node:path';
+import { open, refused, settled, url } from './page.mjs';
 
 const [chrome, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const SITE = fileURLToPath(new URL('../../web/', import.meta.url));
-const MODULES = fileURLToPath(new URL('node_modules/', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/markdown' };
-const server = createServer((req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/\/$/, '/index.html');
-  try {
-    const body = readFileSync(join(SITE, path));
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
-  } catch { res.writeHead(404).end(); }
-}).listen(0, '127.0.0.1');
-await new Promise((r) => server.once('listening', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
-
-const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
-const context = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1360, height: 860 }, acceptDownloads: true });
-// Google Fonts, played by two packages: Roboto has Latin only, and every other
-// family is DotGothic16. The page asks only for styles the font tool lists.
-const refused = [];
-const woff = (family, subset, weight) => readFileSync(join(MODULES, `@fontsource/${family}/files/${family}-${subset}-${weight}-normal.woff2`));
-const googleFont = (url) => {
-  if (url.hostname === 'fonts.gstatic.com') return { body: woff(...url.pathname.slice(1).split('/')), contentType: 'font/woff2' };
-  if (url.searchParams.has('text')) return { body: '', contentType: 'text/css' };  // the catalogue's cards
-  const [, name, italic, weight] = /^(.+):ital,wght@([01]),(\d+)$/.exec(url.searchParams.get('family'));
-  const roboto = name === 'Roboto';
-  const single = ['DotGothic16', 'VT323', 'Silkscreen'].includes(name);
-  if ((italic === '1' && !roboto) || (single && weight !== '400')) { refused.push(`${name} ${italic} ${weight}`); return { status: 400, body: '' }; }
-  const face = (subset, range) => `@font-face { src: url(https://fonts.gstatic.com/${roboto ? 'roboto' : 'dotgothic16'}/${subset}/${roboto && weight !== '400' ? 500 : 400}) format('woff2'); unicode-range: ${range}; }`;
-  return { body: face('latin', 'U+0-FF') + (roboto ? '' : face('japanese', 'U+3000-9FFF, U+2103')), contentType: 'text/css' };
-};
-await context.route((u) => u.hostname !== '127.0.0.1', (route) => {
-  const from = new URL(route.request().url());
-  if (/^fonts\./.test(from.hostname)) {
-    const answer = googleFont(from);  // a refusal comes without CORS headers, as from Google
-    return route.fulfill({ ...answer, headers: answer.status ? {} : { 'access-control-allow-origin': '*' } });
-  }
-  const m = /^https:\/\/cdn\.jsdelivr\.net\/npm\/([a-z-]+)@[\d.]+\/(.+)$/.exec(route.request().url());
-  if (!m) return route.abort();
-  try {
-    return route.fulfill({ body: readFileSync(join(MODULES, m[1], m[2])), contentType: TYPES[extname(m[2])] ?? 'application/octet-stream',
-      headers: { 'access-control-allow-origin': '*' } });
-  } catch { return route.fulfill({ status: 404, body: '' }); }
-});
+const { context, close } = await open(chrome, { acceptDownloads: true });
 await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 const page = await context.newPage();
 if (process.env.SLOW) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
@@ -64,12 +20,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
 const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
-// Until the page shows what was done, however slow the machine is.
-const settle = async () => {
-  await page.waitForTimeout(100);
-  await page.waitForFunction(() => import('./src/app.js').then((m) => m.settled()));
-  await page.waitForTimeout(50);
-};
+const settle = () => settled(page);
 const downloaded = async (click) => {
   const [d] = await Promise.all([page.waitForEvent('download'), click()]);
   return { name: d.suggestedFilename(), path: await d.path(), text: readFileSync(await d.path(), 'utf8') };
@@ -310,6 +261,7 @@ try {
   assert.equal(await page.locator('[data-k=item-x]').inputValue(), '130');
   const stage = await page.locator('.holder').boundingBox();
   const zoom = stage.width / 320;
+  assert(zoom >= 2, `there is room for more than ×${zoom}`);
   const p = (x, y) => [stage.x + x * zoom, stage.y + y * zoom];
   await page.mouse.move(...p(138, 124));
   await page.mouse.down();
@@ -355,7 +307,13 @@ try {
   await page.keyboard.press('Tab');
   await settle();
   assert.equal(await page.evaluate(() => document.activeElement.dataset.k), 'item-chars', 'the focus was lost');
-  await page.getByText('件（「コード」に表示）').waitFor();  // Roboto has no kana
+  // Roboto has no kana: told at the bottom, with a way to where it is.
+  await page.locator('[data-k=problems]').click();
+  await settle();
+  assert.equal(await page.getByRole('tab', { selected: true }).innerText(), 'フォント');
+  await tab('画面');
+  await settle();
+  assert.equal(await page.locator('[data-k=item-sample]').inputValue(), 'あ12');
   await page.locator('[data-k=item-id]').fill('class');
   await page.keyboard.press('Enter');
   await settle();
@@ -369,6 +327,22 @@ try {
   await settle();
   assert.equal(Number(await page.locator('[data-k=item-x]').inputValue()), x);
   await shot('screen');
+  // What is wrong with an item is told next to it, and leads back to it from the list.
+  assert.equal(await page.locator('.editor aside').first().getByText('⚠').count(), 0);
+  await page.locator('[data-k=item-x]').fill('300');
+  await page.keyboard.press('Tab');
+  await settle();
+  await page.locator('.editor aside').last().getByText('画面からはみ出しています').waitFor();
+  assert.equal(await page.locator('.editor aside').first().getByText('⚠').count(), 1);
+  await page.locator('[data-k=problems]').click();  // two by now: the list
+  await settle();
+  await shot('problems');
+  await page.locator('.warns li').filter({ hasText: 'はみ出して' }).getByRole('button').click();
+  await settle();
+  assert.equal(await page.locator('[data-k=item-x]').inputValue(), '300');
+  await page.locator('[data-k=item-x]').fill(String(x));
+  await page.keyboard.press('Tab');
+  await settle();
 
   // Something being typed stays, whatever is drawn again meanwhile; so does what is selected.
   await page.locator('[data-k=item-x]').focus();
@@ -587,6 +561,11 @@ try {
     }
     if (n === 'MinimalDisplay') { await tab('コード'); assert.equal(await page.locator('[data-k=ram]').count(), 0, 'an M5Stack is neither of the two'); }
     if (n !== 'MinimalDisplay') { await tab('画面'); await settle(); await shot(n); }
+    // Items without a name are told apart by their size and color.
+    if (n === 'ColorDisplay') {
+      const items = await page.locator('.list').last().locator('button').evaluateAll((l) => l.map((x) => `${x.textContent}|${x.querySelector('i')?.style.background ?? ''}`));
+      assert(items[0].startsWith('矩形 240×28|rgb(') && items.some((x) => x.startsWith('値の文字 temp|rgb(')) && items.includes('予約 graph|'), JSON.stringify(items));
+    }
   }
   await tab('コード');
   await settle();
@@ -599,6 +578,11 @@ try {
   // In every language, on a desk and on a phone, everything is within the width.
   for (const [width, height] of [[1360, 860], [390, 800]]) {
     await page.setViewportSize({ width, height });
+    if (width < 1000) {  // opened on a phone, not a window made narrow
+      await page.reload();
+      await page.getByLabel('Language').waitFor();
+      await settle();
+    }
     for (const l of ['ja', 'en', 'zh-Hans', 'zh-Hant', 'ko', 'es', 'fr', 'de']) {
       await page.getByLabel('Language').selectOption(l);
       for (const t of ['start', 'panel', 'fonts', 'images', 'screens', 'ai', 'code']) {
@@ -613,6 +597,15 @@ try {
       }
     }
     assert.equal(await page.evaluate(() => document.documentElement.lang), 'de');
+    // The instructions are open on a desk. On a phone they are folded, and stay open once opened.
+    const guide = page.locator('[data-k=guide-code]');
+    const isOpen = () => guide.evaluate((e) => e.open);
+    if (width > 1000) { assert(await isOpen()); continue; }
+    assert(!await isOpen());
+    await guide.locator('summary').click();
+    await page.locator('[data-k=tab-code]').click();
+    await settle();
+    assert(await isOpen());
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(refused, [], 'a style was asked for that does not exist');
@@ -623,6 +616,5 @@ try {
     fields: Object.fromEntries([...document.querySelectorAll('aside [data-k]')].map((x) => [x.dataset.k, x.type === 'checkbox' ? x.checked : x.value])), status: document.getElementById('status').textContent })).catch(() => 'the page is gone'));
   throw new Error(`${e.stack}\npage errors: ${errors.join('\n')}`);
 } finally {
-  await browser.close();
-  server.close();
+  await close();
 }

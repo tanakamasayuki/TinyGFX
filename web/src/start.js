@@ -2,7 +2,8 @@
 import { FILE_SUFFIX, normalize } from './model.js';
 import { compile } from './compile.js';
 import { pictureOf } from './editor.js';
-import { panelName } from './panel.js';
+import { drawing, panelName } from './panel.js';
+import { PANELS } from './panels.js';
 import { Surface } from './raster.js';
 import { tools } from './sources.js';
 import { L, button, docLink, h, paint } from './ui.js';
@@ -42,6 +43,16 @@ function sampleCard(app, [name, title, text]) {
     button(L('この見本を開く', 'Open this example'), () => app.openSample(name), { 'data-k': `sample-${name}` }));
 }
 
+/** The first example on its panel: what comes out of all this. */
+function shown() {
+  const place = h('div', { class: 'bench' });
+  load('ColorDisplay').then(({ project, ctx }) => {
+    const e = PANELS.find((x) => x.id === project.panel.id);
+    place.append(drawing(e, 130, { canvas: paint(h('canvas'), pictureOf(project, project.screens[0], ctx)) }));
+  }, () => place.remove());
+  return place;
+}
+
 export function startView(app) {
   const { project: p } = app;
   const { undecided } = p.panel;
@@ -50,9 +61,9 @@ export function startView(app) {
     h('div', { class: 'grow' }, h('strong', {}, title, o.optional && h('small', { class: 'dim' }, ` ${L('（無くてもよい）', '(optional)')}`)), h('div', { class: 'dim' }, text), state && h('div', { class: 'state' }, state)),
     button(o.label ?? L('開く', 'Open'), () => app.go(tab), { 'data-k': `go-${tab}`, class: o.main ? 'primary' : '' }));
   return h('div', { class: 'page' },
-    h('section', { class: 'card hero' }, h('h2', {}, L('小さな液晶や OLED の画面を、ブラウザで作る', 'Make screens for small LCDs and OLEDs in the browser')),
+    h('section', { class: 'card hero' }, h('div', {}, h('h2', {}, L('小さな液晶や OLED の画面を、ブラウザで作る', 'Make screens for small LCDs and OLEDs in the browser')),
       h('p', {}, L('パネルの配線、フォント、画面の配置を決めると、そのまま動くスケッチが 1 つできます。中身は TinyGFX の描画関数だけなので、あとは自由に書き換えられます。', 'Set the wiring, the fonts and the layout of the screens, and get one sketch that runs as it is. It holds plain TinyGFX calls, so you can change it as you like.')),
-      h('p', { class: 'dim', style: 'margin:0' }, L('インストールも登録も要りません。作ったものは、どこにも送信されません。', 'Nothing to install, no account. What you make is not sent anywhere.'), ' ', docLink('BUILDER', L('くわしい説明', 'The full guide')))),
+      h('p', { class: 'dim', style: 'margin:0' }, L('インストールも登録も要りません。作ったものは、どこにも送信されません。', 'Nothing to install, no account. What you make is not sent anywhere.'), ' ', docLink('BUILDER', L('くわしい説明', 'The full guide')))), shown()),
     h('section', { class: 'card' }, h('h2', {}, L('進め方', 'The way through')),
       h('ol', { class: 'steps' },
         step('1', 'panel', L('パネル', 'Panel'), L('持っているパネルかボードを選び、つないだピンを入れます。', 'Choose your panel or board, and enter the pins it is on.'), panelName(p.panel), { main: undecided }),

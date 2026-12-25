@@ -1,12 +1,14 @@
 // The "Screens" tab: a list, the panel at a whole-number zoom, and the settings
 // of what is selected. Everything ends up as fixed coordinates.
-import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken, surfaceOf } from './model.js';
+import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken, surfaceOf, toHex } from './model.js';
 import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
 import { ALL, NEW, aiPrompt, readReply } from './ai.js';
 import { L, button, checkField, colorField, fold, guide, h, numField, paint, selectField, textField } from './ui.js';
 
-const ui = { screen: 0, item: -1, zoom: 0, clip: null, wish: '', sent: false, follow: false, target: ALL, reply: '', trial: null, trying: null };
+const ui = { screen: 0, item: -1, zoom: 0, room: null, clip: null, wish: '', sent: false, follow: false, target: ALL, reply: '', trial: null, trying: null };
+
+let measure = null;  // watches how much room there is for the panel
 
 /** How the editor behaves: the browser's, not the project's. */
 const PREFS = 'tinygfx-builder.editor';
@@ -20,7 +22,9 @@ try {
 const typeName = (t) => ({ rect: L('矩形', 'Rectangle'), circle: L('円', 'Circle'), line: L('線', 'Line'), text: L('文字', 'Text'),
   value: L('値の文字', 'Value'), image: L('画像', 'Image'), area: L('予約', 'Reserved') }[t]);
 const alignOptions = () => [['left', L('左', 'Left')], ['center', L('中央', 'Centre')], ['right', L('右', 'Right')]];
-const itemLabel = (it) => `${typeName(it.type)}${it.id ? ` ${it.id}` : it.type === 'text' ? ` ${it.text}` : it.type === 'image' ? ` ${it.image ?? '—'}` : ''}`;
+/** What tells an item from the others in the list: its name, its text or its size. */
+const detail = (it) => it.id ?? { text: it.text, image: it.image ?? '—', rect: `${it.w}×${it.h}`, circle: `r ${it.r}`, line: `${it.x},${it.y} – ${it.x2},${it.y2}` }[it.type] ?? '';
+const itemLabel = (it) => `${typeName(it.type)} ${detail(it)}`;
 
 const move = (it, dx, dy) => {
   const o = { ...it, x: it.x + dx, y: it.y + dy };
@@ -199,12 +203,12 @@ const sized = (it, dx, dy) => {
 export function editorView(app) {
   const { project, ctx } = app;
   const askAi = button(L('AI に頼む', 'Ask an AI'), () => { ui.target = project.screens[ui.screen]?.id ?? ALL; app.go('ai'); }, { 'data-k': 'ai', class: 'ai' });
-  const { width: W, height: H, mono } = surfaceOf(project);
+  const { width: W, height: H, mono, round } = surfaceOf(project);
   const help = guide('screens', L('使い方', 'How to'), L('文字や図形を、パネルと同じ画素で並べます。', 'Arrange text and shapes, pixel for pixel as on the panel.'), [
     L('上の「＋」のボタンで部品を足し、ドラッグで動かします。角の印で大きさが変わります。', 'Add items with the "＋" buttons and drag them into place. The mark at the corner changes the size.'),
     L('動いている間に変わる文字（温度、時刻など）は「値の文字」にします。スケッチでは、その 1 行の "…" を自分の変数に置き換えます。', 'For text that changes while running (a temperature, the time) use "Value". In the sketch, put your own variable in place of the "…" in its line.'),
     L('グラフのように自分で描く所は「予約」で空けておきます。', 'Where the sketch draws by itself, a graph say, keep the place free with "Reserved".'),
-    L('色や文字、細かい位置は、部品を選ぶと直せます。はみ出しなどの問題は「コード」に出ます。', 'Select an item to change its colour, its text or its exact place. Problems, such as text that does not fit, are listed under "Code".')]);
+    L('色や文字、細かい位置は、部品を選ぶと直せます。はみ出しなどの問題がある部品には ⚠ が付きます。', 'Select an item to change its colour, its text or its exact place. A ⚠ marks an item with a problem, such as text that does not fit.')]);
   if (!project.screens.length) {
     return h('div', { class: 'page' }, help, h('section', { class: 'card' },
       h('h2', {}, L('画面はまだありません', 'No screens yet')),
@@ -248,11 +252,12 @@ export function editorView(app) {
   });
 
   // ---- the panel ----
-  const zoom = ui.zoom || Math.max(1, Math.min(6, Math.floor(Math.min(620 / W, 520 / H))));
+  const fits = ([w, h2]) => Math.min(8, Math.max(1, Math.floor(Math.min(w / W, h2 / H))));
+  const zoom = ui.zoom || fits(ui.room ?? [620, 480]);
   const picture = h('canvas', { style: `width:${W * zoom}px;height:${H * zoom}px` });
   const marks = h('canvas', { width: W * zoom, height: H * zoom });
   const holder = h('div', { class: 'holder', tabindex: '0', 'data-k': 'stage', 'aria-label': L('画面のプレビュー', 'Screen preview'), style: `width:${W * zoom}px;height:${H * zoom}px` }, picture, marks);
-  const where = h('span', { class: 'dim mono' });
+  const where = h('span', { class: 'where mono' });
 
   const draw = (draft = null, lines = null) => {
     const items = draft ? screen.items.map((it, i) => (i === ui.item ? draft : it)) : screen.items;
@@ -279,6 +284,13 @@ export function editorView(app) {
       frame(b, it.type === 'area' ? '#ff8c32' : '#32b4ff', [4, 3]);
       if (it.type === 'area') { c.fillStyle = '#ff8c32'; c.font = '12px system-ui'; c.fillText(it.id, b.x * zoom + 4, b.y * zoom + 14); }
     });
+    if (round) {  // the corners there is no glass for
+      c.fillStyle = '#80868bc8';
+      c.beginPath();
+      c.rect(0, 0, marks.width, marks.height);
+      c.arc(marks.width / 2, marks.height / 2, Math.min(marks.width, marks.height) / 2, 0, 2 * Math.PI, true);
+      c.fill();
+    }
     const it = items[ui.item];
     if (it) {
       const b = boxOf(it, ctx);
@@ -382,6 +394,8 @@ export function editorView(app) {
 
   // ---- left: the screens and what is on this one ----
   const shift = (d) => app.edit((p) => { const [s] = p.screens.splice(ui.screen, 1); ui.screen += d; p.screens.splice(ui.screen, 0, s); });
+  const wrong = app.problems().filter((w) => w.screen === screen.id);
+  const about = (list, open) => list.length > 0 && h('ul', { class: 'warns' }, list.map((w) => h('li', {}, w.text.replace(/^[^:]+ \/ /, ''), open && [' ', button(L('ここを開く', 'Go there'), () => pick(w.index), { class: 'small' })])));
   const editScreen = (patch) => app.edit((p) => { Object.assign(p.screens[ui.screen], patch); });
   const left = h('aside', { class: 'card' },
     h('h3', {}, L('画面', 'Screens')),
@@ -391,8 +405,9 @@ export function editorView(app) {
       button('＋', () => app.edit((p) => { p.screens.push({ id: makeName('Screen', 'Screen', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = p.screens.length - 1; ui.item = -1; }), { title: L('画面を追加', 'Add a screen') }),
       button(L('複製', 'Duplicate'), () => app.edit((p) => { const s = structuredClone(p.screens[ui.screen]); s.id = makeName(s.id, 'Screen', screenNamesTaken(p)); p.screens.push(s); ui.screen = p.screens.length - 1; })),
       button(L('削除', 'Delete'), () => app.edit((p) => { p.screens.splice(ui.screen, 1); ui.item = -1; })),
-      button('↑', () => shift(-1), { title: L('前へ', 'Earlier'), disabled: ui.screen === 0, 'data-k': 'screen-up' }), button('↓', () => shift(1), { title: L('後ろへ', 'Later'), disabled: ui.screen === project.screens.length - 1, 'data-k': 'screen-down' }),),
-    h('div', { style: 'margin-top:8px' }, askAi),
+      ),
+    h('div', { class: 'row', style: 'margin-top:6px' },
+      button('↑', () => shift(-1), { title: L('前へ', 'Earlier'), disabled: ui.screen === 0, 'data-k': 'screen-up' }), button('↓', () => shift(1), { title: L('後ろへ', 'Later'), disabled: ui.screen === project.screens.length - 1, 'data-k': 'screen-down' }), h('span', { class: 'grow' }), askAi),
     h('div', { class: 'fields', style: 'margin:10px 0' },
       textField(L('名前', 'Name'), 'screen-name', screen.id, (v) => app.edit((p) => { const s = p.screens[ui.screen]; s.id = makeName(v, 'Screen', screenNamesTaken(p, s)); }), { class: 'wide' }),
       h('div', { class: 'wide' }, checkField(L('背景を塗る', 'Fill the background'), 'screen-fill', screen.background !== null, (v) => editScreen({ background: v ? 0 : null }))),
@@ -401,7 +416,7 @@ export function editorView(app) {
       textField(L('メモ（コードと AI にも伝わる）', 'Note (also in the code, and for the AI)'), 'screen-note', screen.note, (v) => editScreen({ note: v || undefined }), { class: 'wide' })),
     h('h3', {}, L('部品（下が手前）', 'Items (last is on top)')),
     h('ul', { class: 'list' }, screen.items.map((it, i) => h('li', {},
-      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, itemLabel(it), it.hidden && h('small', {}, ` (${L('隠す', 'hidden')})`))))));
+      h('button', { type: 'button', 'aria-current': i === ui.item ? 'true' : undefined, onclick: () => pick(i) }, wrong.some((w) => w.index === i) && h('span', { title: L('確かめたい所があります', 'Something to check') }, '⚠ '), !mono && 'color' in it && h('i', { class: 'swatch', style: `background:${toHex(it.color)}` }), itemLabel(it), it.hidden && h('small', {}, ` (${L('隠す', 'hidden')})`))))));
 
   // ---- the middle ----
   const setPref = (patch) => {
@@ -410,25 +425,35 @@ export function editorView(app) {
     app.render();
   };
   const add = (type) => app.edit((p) => { const s = p.screens[ui.screen]; s.items.push(newItem(type, p, s)); ui.item = s.items.length - 1; });
+  // As large as fits, and again when the window or the help above changes.
+  const room = h('div', { class: 'scroll' }, holder);
+  measure?.disconnect();
+  measure = new ResizeObserver(() => {
+    const pad = 2 * parseFloat(getComputedStyle(room).paddingLeft);
+    const now = [room.clientWidth - pad, room.clientHeight - pad];
+    if (!room.isConnected || now[0] <= 0) return;
+    ui.room = now;
+    if (!ui.zoom && fits(now) !== zoom && !drag) app.render();
+  });
+  measure.observe(room);
   const stage = h('div', { class: 'stage' },
     h('div', { class: 'row' }, ITEM_TYPES.map((t) => button(`＋ ${typeName(t)}`, () => add(t), {
       disabled: ((t === 'text' || t === 'value') && !project.fonts.length) || (t === 'image' && !project.images.length),
       title: t === 'image' ? L('先に「画像」で画像を追加します', 'Add a picture under "Images" first')
         : t === 'text' || t === 'value' ? L('先に「フォント」でフォントを追加します', 'Add a font under "Fonts" first')
           : t === 'area' ? L('スケッチが直接描く場所。座標だけが出力されます', 'A place the sketch draws in; only its coordinates are written') : undefined }))),
-    h('div', { class: 'scroll' }, holder),
+    h('div', { class: 'view' }, room, where),
     h('div', { class: 'row', style: 'margin:8px 0 0' },
       button('−', () => { ui.zoom = Math.max(1, zoom - 1); app.render(); }, { 'aria-label': L('縮小', 'Zoom out') }), h('span', {}, `×${zoom}`),
       button('＋', () => { ui.zoom = Math.min(12, zoom + 1); app.render(); }, { 'aria-label': L('拡大', 'Zoom in') }),
-      button(L('全体', 'Fit'), () => { const r = holder.parentElement; ui.zoom = Math.min(12, Math.max(1, Math.floor(Math.min((r.clientWidth - 20) / W, (r.clientHeight - 20) / H)))); app.render(); }, { title: L('収まる最大の大きさ（Ctrl + ホイールでも変えられます）', 'The largest that fits (Ctrl + wheel also zooms)') }),
+      button(L('全体', 'Fit'), () => { ui.zoom = 0; app.render(); }, { title: L('収まる最大の大きさ（Ctrl + ホイールでも変えられます）', 'The largest that fits (Ctrl + wheel also zooms)'), 'aria-pressed': String(!ui.zoom) }),
       button('PNG', () => { const s = pictureOf(project, screen, ctx); paint(h('canvas'), s).toBlob((b) => app.save(`${screen.id}.png`, b, 'image/png')); }, { title: L('この画面を画像で保存', 'Save this screen as a picture') }),
       h('span', { class: 'tools' }, checkField(L('グリッドを表示', 'Show grid'), 'grid', prefs.grid, (v) => setPref({ grid: v })),
         h('select', { 'data-k': 'step', 'aria-label': L('グリッドの間隔', 'Grid step'), onchange: (e) => setPref({ step: Number(e.target.value) }) },
           [2, 4, 8, 16, 32].map((n) => h('option', { value: String(n), selected: n === prefs.step }, `${n}px`)))),
       h('span', { class: 'tools', title: L('Alt を押しながらドラッグすると、どちらにも吸着しません', 'Hold Alt while dragging to snap to neither') }, L('スナップ', 'Snap to'),
         checkField(L('グリッド', 'grid'), 'snap-grid', prefs.snapGrid, (v) => setPref({ snapGrid: v })),
-        checkField(L('部品と画面の端・中央', 'items and screen'), 'snap-items', prefs.snapItems, (v) => setPref({ snapItems: v }))),
-      h('span', { class: 'grow' }), where));
+        checkField(L('部品と画面の端・中央', 'items and screen'), 'snap-items', prefs.snapItems, (v) => setPref({ snapItems: v })))));
 
   // ---- right: the settings of the selected item ----
   const num = (label, k, o) => numField(label, `item-${k}`, selected[k], (v) => editItem({ [k]: v }), o);
@@ -437,8 +462,8 @@ export function editorView(app) {
     editItem(move(selected, fx === null ? 0 : Math.trunc((W - b.w) * fx) - b.x, fy === null ? 0 : Math.trunc((H - b.h) * fy) - b.y));
   };
   const right = h('aside', { class: 'card' }, !selected
-    ? h('p', { class: 'dim' }, L('部品を選ぶと、ここで設定できます。', 'Select an item to change it here.'))
-    : [h('h3', {}, typeName(selected.type)),
+    ? [h('p', { class: 'dim' }, L('部品を選ぶと、ここで設定できます。', 'Select an item to change it here.')), about(wrong, true)]
+    : [h('h3', {}, typeName(selected.type)), about(wrong.filter((w) => w.index === ui.item)),
       h('div', { class: 'fields' },
         selected.id && textField(L('名前（コードでの名前）', 'Name (in the code)'), 'item-id', selected.id,
           (v) => app.edit((p) => { const s = p.screens[ui.screen]; const it = s.items[ui.item]; it.id = makeName(v, it.type, itemNamesTaken(s, it)); }), { class: 'wide' }),

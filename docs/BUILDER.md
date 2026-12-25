@@ -28,6 +28,8 @@ Nothing to install, and eight languages to use it in.
 2. Under **Fonts**, choose a card: by purpose, or by typeface
 3. Under **Code**, save `MyDisplay.ino`, open it in the Arduino IDE and upload it
 
+![The Panel tab: the pin numbers on the left, a table of what to connect on the right](images/builder/panel.en.png)
+
 When the characters you chose appear, the wiring and the font are right. No screen is needed for that.
 `MyDisplay` is the project name, set at the top of the page. It is the name of the file.
 
@@ -523,7 +525,7 @@ Afterwards you can change all of it: typeface, size, weight, italic, ink and cha
 | A clock, `12:34` | Choose "Clock" by purpose, or `0123456789:` |
 | "Connecting" drawn by your sketch | Add those letters to the characters under Fonts |
 
-- `12.5` as the example of a value does not bring in `3` or `9`. You are warned under Code when some are missing
+- `12.5` as the example of a value does not bring in `3` or `9`. A ⚠ tells you when some are missing
 - The number of glyphs and the size in bytes are always shown. Whole sets of kanji are large: about 140 KB at 20px for the 2,136 everyday ones.
   Fine on an ESP32, too much for a CH32V003 or an Uno
 - For small Japanese text, a pixel-style face such as DotGothic16 at 16px reads best. Use that one at multiples of 16
@@ -598,6 +600,8 @@ Say **what moves**, such as "this value changes all the time" or "I draw this pa
 
 Add a screen under **Screens** and place items on it. Drag to move them; the fields on the right take exact numbers.
 
+![The Screens tab: the screens and their items on the left, the panel in the middle, the settings of the chosen item on the right](images/builder/screens.en.png)
+
 | Item | In the sketch |
 | --- | --- |
 | Rectangle, circle, line, text, image | One line that draws it |
@@ -611,6 +615,14 @@ Add a screen under **Screens** and place items on it. Drag to move them; the fie
 - The `y` of a text or value can be its top, its middle or its bottom ("y is the"). That edge stays put when you change the font size later
 - "Hide" leaves an item out of the sketch without deleting it. The "Note" of a screen or an item becomes a comment
 
+**When there is a ⚠**, something needs a look: text that leaves the screen or its box, characters the font does not have, two
+signals on one pin. The item has a ⚠ in the list, and the reason stands in the fields on the right once you select it. The
+bottom of the page always tells how many there are, such as "⚠ 2 to check": press it for the list, and "Go there" to get to
+the place (straight away when there is only one). You can save the sketch all the same.
+
+On a **round panel** (GC9A01), the four corners that cannot be seen are grey. Text that reaches into them gets a ⚠.
+
+The panel is shown as large as fits. "−" and "＋" change that, and "Fit" goes back to it.
 Below the screen, **showing the grid** and **snapping** (to the grid / to items and the screen) are switched separately.
 
 | Action | Keys |
@@ -645,7 +657,7 @@ One project is for one panel. For another panel, copy the file, choose the panel
 
 | Symptom | Where to look |
 | --- | --- |
-| Some characters do not appear | The font does not have them. See the warnings under Code, and add them ([4. Fonts](#4-fonts)). If a decimal point or the like was too thin to show, raise the ink |
+| Some characters do not appear | The font does not have them. Open "⚠ … to check" at the bottom, and add them ([4. Fonts](#4-fonts)). If a decimal point or the like was too thin to show, raise the ink |
 | A value is drawn on top of the old one | `setTextColor` was given one colour only. Give it the one behind as well ([example 1](#example-1-change-a-temperature)) |
 | The end of the old value stays | The new one is shorter. Fill the rest ([example 2](#example-2-clear-what-a-shorter-value-leaves)) |
 | It flickers | The whole screen is drawn again and again. Write only the value (example 1), or use bands ([example 5](#example-5-change-a-value-on-a-picture)) |

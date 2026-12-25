@@ -22,13 +22,13 @@ export function panelName(p) {
 }
 
 /** The module as it looks, `k` pixels to the inch, so that sizes can be compared at a glance. */
-function drawing(e, k, { rotation = 0, board = false, canvas = null, most = 999 } = {}) {
+export function drawing(e, k, { rotation = 0, board = false, canvas = null, most = 999 } = {}) {
   const [w, h2] = rotation & 1 ? [e.height, e.width] : [e.width, e.height];
-  const long = Math.hypot(w, h2);
+  const long = e.round ? w : Math.hypot(w, h2);
   const scale = Math.min(k * (parseFloat(e.inch) || long / 150) / long, most / Math.max(w, h2));
-  const glass = h('span', { class: `glass ${e.mono ? 'mono' : 'color'}`, style: `width:${Math.round(w * scale)}px;height:${Math.round(h2 * scale)}px` });
+  const glass = h('span', { class: `glass ${e.mono ? 'mono' : 'color'}${e.round ? ' round' : ''}`, style: `width:${Math.round(w * scale)}px;height:${Math.round(h2 * scale)}px` });
   if (canvas) { canvas.style.cssText = 'width:100%;height:100%'; glass.append(canvas); }
-  return h('span', { class: `module ${board ? 'board' : e.mono ? 'blue' : 'green'} turn${rotation}`, 'aria-hidden': 'true' }, glass);
+  return h('span', { class: `module ${board ? 'board' : e.mono ? 'blue' : 'green'}${e.round ? ' round' : ''} turn${rotation}`, 'aria-hidden': 'true' }, glass);
 }
 
 function gallery(app, p, choose) {
@@ -42,15 +42,15 @@ function gallery(app, p, choose) {
     const text = `${name} ${e.id} ${e.width}x${e.height} ${e.inch ?? ''} ${inches(e)} ${facts} ${note} ${board ? 'esp32' : ''} ${e.mono ? 'oled' : 'tft lcd'}`.toLowerCase();
     if (!kinds.includes(ui.kind) || !words.every((x) => text.includes(x))) return null;
     return h('button', { type: 'button', class: 'panel', 'data-k': `panel-${id}`, 'aria-pressed': String(board ? now === board : !p.undecided && !now && p.id === e.id), onclick: () => choose(id) },
-      h('span', { class: 'bench' }, drawing(e, 62, { board: !!board, most: 122 })),
+      h('span', { class: 'bench' }, drawing(e, 52, { board: !!board, most: 104 })),
       h('strong', {}, board ? name : `${e.driver} ${e.width}×${e.height}`, !board && variantOf(e) && h('small', {}, variantOf(e))), h('span', {}, inches(e) || '—'), h('span', { class: 'dim' }, facts), h('span', { class: 'dim' }, note));
   };
-  const group = (title, lead, cards) => {
+  const group = (title, lead, cards, cls = '') => {
     const shown = cards.filter(Boolean);
-    return shown.length > 0 && [h('h3', { style: 'margin-top:14px' }, title), h('p', { class: 'dim' }, lead), h('div', { class: 'panels' }, shown)];
+    return shown.length > 0 && [h('h3', { style: 'margin-top:14px' }, title), h('p', { class: 'dim' }, lead), h('div', { class: `panels ${cls}` }, shown)];
   };
   const groups = [
-    group(L('ボード', 'Boards'), L('パネルが付いているボードです。配線の設定は要りません。', 'Boards with a panel on them. There is no wiring to set.'), BOARDS.map((b) => card(`board:${b.id}`, entryOf(b.panel.id), b))),
+    group(L('ボード', 'Boards'), L('パネルが付いているボードです。配線の設定は要りません。', 'Boards with a panel on them. There is no wiring to set.'), BOARDS.map((b) => card(`board:${b.id}`, entryOf(b.panel.id), b)), 'boards'),
     group(L('カラー液晶', 'Colour LCDs'), L('絵の大きさは、実物の大きさの比になっています。', 'The drawings are to scale with each other.'), PANELS.filter((e) => !e.mono).map((e) => card(e.id, e))),
     group(L('モノクロ OLED', 'Monochrome OLEDs'), L('4 ピンのものは I2C、7 ピンのものは SPI です。', 'One with 4 pins is I2C, one with 7 is SPI.'), PANELS.filter((e) => e.mono).map((e) => card(e.id, e)))].filter(Boolean);
   const chip = (id, text) => button(text, () => { ui.kind = id; app.render(); }, { class: 'chip', 'aria-pressed': String(ui.kind === id), 'data-k': `kind-${id}` });

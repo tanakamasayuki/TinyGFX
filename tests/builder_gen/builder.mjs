@@ -383,6 +383,13 @@ async function unit() {
   const codes = check(p, await compile(p, deps)).map((w) => w.code);
   for (const c of ['pin', 'overflow', 'glyphs', 'offScreen']) assert(codes.includes(c), `${c} not reported: ${codes}`);
   assert.deepEqual(check(color, await compile(color, deps)), []);
+  // A round panel has no corners: text there is told, and the AI knows of it. Shapes may run through them.
+  const round = structuredClone(color);
+  round.panel = { ...model.panelDefaults('GC9A01_240x240') };
+  assert(model.surfaceOf(round).round && !model.surfaceOf(color).round);
+  const corners = check(round, await compile(round, deps));
+  assert(corners.length > 0 && corners.every((w) => w.code === 'corner' && ['text', 'value'].includes(round.screens[0].items[w.index].type)), JSON.stringify(corners));
+  assert(ai.aiPrompt(round, await compile(round, deps), '', [], null).includes('The panel is round') && !ai.aiPrompt(color, await compile(color, deps), '', [], null).includes('is round'));
   // A number whose font has not all the digits: told, and passed on to an AI. The others on that font may bring them in.
   const short = structuredClone(color);
   for (const it of short.screens[0].items) if (it.type === 'value') Object.assign(it, { font: 'big', chars: '', sample: '21.5' });
@@ -607,7 +614,7 @@ async function unit() {
   }
   assert.deepEqual(Object.keys(TEXTS).filter((k) => !said.has(k)), [], 'translated, but not used');
   assert.deepEqual(Object.keys(PANEL_NOTES).sort(), PANELS.map((x) => x.id).sort());
-  for (const n of Object.values(PANEL_NOTES)) assert.equal(n.length, 1 + COLUMNS.length);
+  for (const n of Object.values(PANEL_NOTES)) assert.equal(n.length, 2 + COLUMNS.length);
 
   // The page and these tests load the same libraries.
   const page = readFileSync(new URL('web/index.html', ROOT), 'utf8');

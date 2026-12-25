@@ -73,11 +73,11 @@ export function newProject() {
 /** The size as drawn on (rotation applied), and whether it is monochrome. */
 export function surfaceOf(project) {
   const p = project.panel;
-  if (p.id === 'custom') return { width: p.width, height: p.height, mono: !!p.mono };
+  if (p.id === 'custom') return { width: p.width, height: p.height, mono: !!p.mono, round: false };
   const e = PANELS.find((x) => x.id === p.id);
   return p.rotation & 1
-    ? { width: e.height, height: e.width, mono: e.mono }
-    : { width: e.width, height: e.height, mono: e.mono };
+    ? { width: e.height, height: e.width, mono: e.mono, round: !!e.round }
+    : { width: e.width, height: e.height, mono: e.mono, round: !!e.round };
 }
 
 // ---- colours -------------------------------------------------------------

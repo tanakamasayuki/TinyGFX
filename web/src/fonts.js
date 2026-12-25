@@ -287,3 +287,5 @@ export function fontsView(app) {
     h('div', { class: 'stack' }, adding ? addView(app) : settingsView(app, fonts[ui.font], ui.font))), app.next('images'));
 }
 export const resetFonts = () => { ui.font = 0; ui.adding = false; ui.samples.clear(); };
+/** Show this font when the tab is opened. */
+export const showFont = (i) => { ui.font = i; ui.adding = false; };

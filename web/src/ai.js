@@ -6,7 +6,7 @@ import { check } from './check.js';
 import { textWidth } from './raster.js';
 
 const problem = (w) => `- ${w.screen} / ${w.name}: ${{
-  noFont: 'has no font', noImage: 'has no image', offScreen: 'reaches off the screen',
+  noFont: 'has no font', noImage: 'has no image', offScreen: 'reaches off the screen', corner: 'reaches into a corner the round panel does not show',
   overflow: `the sample is ${w.need} px wide, its box only ${w.have} px`, digits: `shows a number, but its chars lack ${w.chars}` }[w.code]}`;
 
 /** What a request is about: every screen, or a new one; otherwise the id of one. No id looks like these. */
@@ -27,7 +27,7 @@ export function aiPrompt(project, ctx, wish, catalogue, rules, target = ALL) {
     : target === NEW ? `Add a new screen, with an id that is not taken (${others.join(', ')}). Leave those that exist as they are, and out of the reply; they show the style to keep to.`
       : one ? `Change only the screen "${one.id}", and reply with that screen alone.${others.length ? ` The project also has ${others.join(', ')}; leave them out.` : ''}`
         : 'This is about all the screens below. Reply with those you change.';
-  const { width, height, mono } = surfaceOf(project);
+  const { width, height, mono, round } = surfaceOf(project);
   const fonts = project.fonts.map((f) => {
     const c = ctx.fonts.get(f.id);
     const wide = (ch) => (c?.glyph(ch.codePointAt(0)) ? textWidth(c, ch, 1) : undefined);
@@ -37,7 +37,7 @@ export function aiPrompt(project, ctx, wish, catalogue, rules, target = ALL) {
   const problems = check(project, ctx).filter((w) => w.screen && (!one || w.screen === one.id)).map(problem);
   const list = (all) => (all.length ? all.map((x) => JSON.stringify(x)).join('\n') : '(none)');
   const scripts = [...new Set(catalogue.map((f) => f.script))];
-  return `Lay out screens for a small display on a microcontroller: ${width}x${height} pixels, ${mono ? 'monochrome (use only #ffffff = lit and #000000 = off)' : 'colour'}. Reply with one JSON code block, as the rules say.
+  return `Lay out screens for a small display on a microcontroller: ${width}x${height} pixels, ${mono ? 'monochrome (use only #ffffff = lit and #000000 = off)' : 'colour'}. Reply with one JSON code block, as the rules say.${round ? ' The panel is round: only the circle that fits in the screen can be seen, so keep text and values inside it.' : ''}
 
 # Request
 ${task}

@@ -25,7 +25,7 @@ export function L(ja, en, ...values) {
   const text = lang === 'ja' ? ja : lang === 'en' ? en : TEXTS[en]?.[COLUMNS.indexOf(lang)] ?? en;
   return values.length ? text.replace(/\{(\d)\}/g, (_, i) => values[i]) : text;
 }
-export const panelNote = (e) => (lang === 'en' ? e.note : PANEL_NOTES[e.id]?.[1 + COLUMNS.indexOf(lang)] ?? e.note);
+export const panelNote = (e) => PANEL_NOTES[e.id][{ ja: 0, en: 1 }[lang] ?? 2 + COLUMNS.indexOf(lang)];
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -98,16 +98,20 @@ const READ = 'tinygfx-builder.read';
 let read = new Set();
 try { read = new Set(JSON.parse(localStorage.getItem(READ)) ?? []); } catch { /* nothing read yet */ }
 
+const phone = matchMedia('(max-width: 600px)');
+const unfolded = new Set();  // on a phone, where the instructions would fill the screen
+
 /** A part that can be folded away. It is open until it has been closed once, and then stays as it was left. */
 export const fold = (id, summary, body, o = {}) => h('details', { 'data-k': `fold-${id}`, open: !read.has(id), ontoggle: (e) => {
+  if (e.target.open) unfolded.add(id); else unfolded.delete(id);
   if (e.target.open !== read.has(id)) return;
   if (e.target.open) read.delete(id); else read.add(id);
   try { localStorage.setItem(READ, JSON.stringify([...read])); } catch { /* private mode */ }
 }, ...o }, h('summary', {}, summary), body);
 
-/** What a tab is for, and how to go about it. */
+/** What a tab is for, and how to go about it. Folded on a phone, until it is opened. */
 export const guide = (id, title, lead, steps, ...more) => fold(id, [h('strong', {}, title), h('span', { class: 'dim' }, lead)],
-  [h('ol', {}, steps.map((s) => h('li', {}, s))), more], { class: 'guide', 'data-k': `guide-${id}` });
+  [h('ol', {}, steps.map((s) => h('li', {}, s))), more], { class: 'guide', 'data-k': `guide-${id}`, ...(phone.matches && { open: unfolded.has(id) }) });
 
 const REPO = 'https://github.com/tanakamasayuki/TinyGFX/blob/main/docs/';
 /** A page of the documentation: in Japanese, or in English for everyone else. */
