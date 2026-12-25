@@ -284,7 +284,7 @@ Presents an RGB565 buffer in RAM as a panel.
 
 ## Panels
 
-### Color (ST7789 / ST7735 / ST7796 / ILI9341 / ILI9342)
+### Color (ST7789 / ST7735 / ST7796 / ILI9341 / ILI9342 / ILI9342E / GC9A01 / JD9853)
 
 | | Bus | |
 | --- | --- | --- |
@@ -338,7 +338,10 @@ more it is a band of that many pages (`width × bufferPages` bytes).
 
 Pin numbers are `int16_t`; `-1` means "not connected".
 `TinyGFXBusSPI::setReadPins(sck, sda)` sets the pins used for reading on boards that read and
-write over a single data line (such as M5Stack).
+write over a single data line (such as M5Stack). On an ESP32 where you gave `SPI.begin()` its own
+pins, use `setReadPins(sck, sda, miso)` (`miso` is -1 when there is none): a read stops SPI for a
+moment, and this starts it again on the same pins. With two arguments it goes back to the board's
+default pins.
 
 ## Compile-time settings
 

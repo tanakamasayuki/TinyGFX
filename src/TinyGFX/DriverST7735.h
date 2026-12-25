@@ -11,10 +11,8 @@
 // those are tuning, not the datasheet's reset values, and the same reasoning
 // that put the SSD1306 on its reset values applies (docs/DESIGN.md).
 //
-// If a module turns out to need them, DriverDcs would want a hook to send a
-// sequence between SLPOUT and COLMOD. That was prototyped and measured at
-// **0 bytes for drivers that do not use it**, so it can be added when there is
-// evidence rather than on suspicion.
+// If a module turns out to need them, DriverDcs can send a table between the two
+// halves of init(), as DriverGC9A01.h does. It is not done here on suspicion.
 //
 // Include a panel from TinyGFX/panels/ rather than this header directly.
 #pragma once

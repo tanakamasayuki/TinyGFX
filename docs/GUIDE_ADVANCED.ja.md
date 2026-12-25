@@ -501,8 +501,33 @@ void setup() {
 ```
 
 ドライバのクラスは `TinyGFXDriverST7789` / `TinyGFXDriverST7735` / `TinyGFXDriverST7796` /
-`TinyGFXDriverILI9341` / `TinyGFXDriverILI9342` / `TinyGFXDriverSSD1306` / `TinyGFXDriverSH1106`
+`TinyGFXDriverILI9341` / `TinyGFXDriverILI9342` / `TinyGFXDriverILI9342E` / `TinyGFXDriverGC9A01` /
+`TinyGFXDriverJD9853` / `TinyGFXDriverSSD1306` / `TinyGFXDriverSH1106`
 です。回転 1〜3 のオフセットは、メモリの大きさとオフセットから自動で計算されます。
+
+先に専用のレジスタを送る必要があるカラーのコントローラは、`TinyGFXDriverDcs` から小さなクラスを
+作ります。`init()` は前半と後半に分かれていて、表はその間に送ります。
+
+```cpp
+class MyPanel : public TinyGFXDriverDcs {
+ public:
+  MyPanel(TinyGFXBus& bus, int16_t rst)
+      : TinyGFXDriverDcs(bus, 240, 240, rst, /*bgr*/ true, /*invert*/ true) {}
+  bool init() override {
+    static const uint8_t kInit[] TINYGFX_FONT_PROGMEM = {
+      0xB2, 1, 0x38,          // コマンド、引数の数、引数
+      0xC0, 2, 0x22, 0xA2,
+    };
+    startInit();                        // リセット
+    sendTable(kInit, sizeof(kInit));
+    finishInit();                       // スリープ解除、16 ビット色、回転 0、表示オン
+    return true;
+  }
+};
+```
+
+前半と後半が送るもの（`0x01`・`0x11`・`0x13`・`0x20` / `0x21`・`0x29`・`0x36`・`0x3A`）は表に入れません。
+全体の例は `DriverGC9A01.h` にあります。
 
 うまく出た値は、パネルのカタログに 1 行足せば次から include 1 行で使えます
 （[DEVELOPMENT.ja.md](DEVELOPMENT.ja.md#4-パネルを追加する)）。
@@ -544,6 +569,15 @@ panel.readPixels(0, 0, 4, 1, px);       // 左上の 4 画素
 
 M5Stack のように 1 本のデータ線で送受信するボードでは、`TinyGFXBusSPI` に
 読み出し用のピンを教えます: `bus.setReadPins(/*sck*/ 18, /*sda*/ 23);`
+
+ESP32 で `SPI.begin()` にピンを渡しているときは、MISO も渡します（無ければ -1）。読み出しの間は SPI を
+いったん止めるので、渡さないとボードの既定のピンで始め直してしまい、最初に読んだ後の描画がパネルに
+届かなくなります。
+
+```cpp
+SPI.begin(/*sck*/ 6, /*miso*/ -1, /*mosi*/ 5, /*ss*/ -1);
+bus.setReadPins(/*sck*/ 6, /*sda*/ 5, /*miso*/ -1);
+```
 
 モノクロの I2C OLED は書き込み専用なので読めません。
 

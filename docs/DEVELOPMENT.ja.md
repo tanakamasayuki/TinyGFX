@@ -108,7 +108,7 @@ uv run pytest linkprune -v   # 1 つだけ
 | `builder_color/`・`builder_mono/` | TinyGFXBuilder の見本のスケッチを、PC 上のコアで `setup()` から動かした絵。ページのプレビューと 1 画素も違わない、値を短くしても前の字が残らない |
 | `builder_size/` | 設定をいろいろ変えて書き出したスケッチが、各マイコンでそのままビルドできる |
 | `builder_gen/` | 見本のスケッチが最新。設定をいろいろ変えて書き出したスケッチが、直接でも帯でもプレビューと同じ絵を描く。ページを Chrome で最初から最後まで操作する（Node か Chrome が無ければ飛ばす） |
-| `window/`・`ili9341/`・`ili9342/`・`panels/` | 回転の MADCTL、原点オフセット、初期化の列、カタログの値 |
+| `window/`・`ili9341/`・`ili9342/`・`ownregs/`・`panels/` | 回転の MADCTL、原点オフセット、初期化の列、カタログの値 |
 
 ## 4. パネルを追加する
 
@@ -272,6 +272,7 @@ uv run --env-file .env pytest hw
 | M5Stack BASIC（ESP32、ILI9342C、ハードウェア SPI） | 表示・回転・文字・読み戻しを確認 |
 | WeAct CH32X035（SH1106 128x64、I2C） | 表示を確認 |
 | ppvision CH32X035（ST7735 80x160、ハードウェア SPI） | 表示・色・向きを確認（回転 1） |
+| GC9A01・JD9853・ILI9342E | 未確認。送る内容がドライバの表と同じことだけをホストのテストで見ている。値は LovyanGFX のもの |
 | それ以外 | ホストのテストとビルドのみ |
 
 確かめたら、この表と README の表を更新してください。

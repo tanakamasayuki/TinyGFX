@@ -31,6 +31,7 @@
 #include <stdint.h>
 
 #include "Color.h"
+#include "Progmem.h"
 #include "Target.h"
 
 class TinyGFXDriverDcs : public TinyGFXTarget {
@@ -137,6 +138,22 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
   }
   ~TinyGFXDriverDcs() = default;
 
+  // init() in two halves, for a controller that has to be sent registers of its
+  // own before it wakes up. It overrides init() and sends them in between:
+  //
+  //   bool init() override {
+  //     startInit();
+  //     sendTable(kInit, sizeof(kInit));
+  //     finishInit();
+  //     return true;
+  //   }
+  //
+  // Not a virtual hook: that would be a slot in the vtable of every driver.
+  void startInit();
+  void finishInit();
+  /// Commands from flash, each as: command, number of arguments, arguments.
+  void sendTable(const uint8_t* p, uint16_t len);
+
   void cmd(uint8_t c) {
     _bus->beginTransaction();
     _bus->writeCommand(c);
@@ -169,6 +186,25 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
 };
 
 inline bool TinyGFXDriverDcs::init() {
+  startInit();
+  finishInit();
+  return true;
+}
+
+inline void TinyGFXDriverDcs::sendTable(const uint8_t* p, uint16_t len) {
+  const uint8_t* const end = p + len;
+  _bus->beginTransaction();
+  while (p < end) {
+    _bus->writeCommand(tinygfx_rd8(p++));
+    for (uint8_t n = tinygfx_rd8(p++); n > 0; --n) {
+      const uint8_t b = tinygfx_rd8(p++);
+      _bus->writeData(&b, 1);
+    }
+  }
+  _bus->endTransaction();
+}
+
+inline void TinyGFXDriverDcs::startInit() {
   _bus->init();
   if (_rst >= 0) {
 #if defined(ARDUINO)
@@ -187,6 +223,9 @@ inline bool TinyGFXDriverDcs::init() {
 #if defined(ARDUINO)
   delay(150);
 #endif
+}
+
+inline void TinyGFXDriverDcs::finishInit() {
   _bus->beginTransaction();
   cmdData(0x11, nullptr, 0);  // SLPOUT
   _bus->endTransaction();
@@ -203,7 +242,6 @@ inline bool TinyGFXDriverDcs::init() {
   _bus->beginTransaction();
   cmdData(0x29, nullptr, 0);  // DISPON
   _bus->endTransaction();
-  return true;
 }
 
 /// Work out where the picture sits in GRAM for the rotation now in force.

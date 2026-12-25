@@ -111,7 +111,7 @@ The configuration sketches are in `tests/constructs/`.
 | `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
 | `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
 | `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
-| `window/`, `ili9341/`, `ili9342/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
+| `window/`, `ili9341/`, `ili9342/`, `ownregs/`, `panels/` | MADCTL for rotation, origin offsets, init sequences, catalogue values |
 
 ## 4. Adding a panel
 
@@ -276,6 +276,7 @@ Skipped unless you pass `.env`.
 | M5Stack BASIC (ESP32, ILI9342C, hardware SPI) | Display, rotation, text and readback confirmed |
 | WeAct CH32X035 (SH1106 128x64, I2C) | Display confirmed |
 | ppvision CH32X035 (ST7735 80x160, hardware SPI) | Display, colours and orientation confirmed (rotation 1) |
+| GC9A01, JD9853, ILI9342E | Not seen yet. Host tests hold what is sent against the table in the driver; the values are LovyanGFX's |
 | Everything else | Host tests and builds only |
 
 When you verify a setup, update this table and the one in the README.

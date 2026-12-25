@@ -52,6 +52,7 @@ tests/
   window/             ST7789 の回転 MADCTL・幅高さ・原点オフセットの導出
   ili9342/            ILI9342C の MADCTL・色順（BGR）・ミラー
   ili9341/            ILI9341 と、DCS 系 3 パネルが流す init 列そのもの
+  ownregs/            専用のレジスタを送るコントローラ（GC9A01・JD9853・ILI9342E）
   primitive/          全プリミティブと縮退ケース
   clip/               クリップ内はクリップ無しと同じ、外は無傷（不変条件）
   fill/               転送画素数の過不足

@@ -509,8 +509,33 @@ void setup() {
 ```
 
 The driver classes are `TinyGFXDriverST7789` / `TinyGFXDriverST7735` / `TinyGFXDriverST7796` /
-`TinyGFXDriverILI9341` / `TinyGFXDriverILI9342` / `TinyGFXDriverSSD1306` / `TinyGFXDriverSH1106`.
+`TinyGFXDriverILI9341` / `TinyGFXDriverILI9342` / `TinyGFXDriverILI9342E` / `TinyGFXDriverGC9A01` /
+`TinyGFXDriverJD9853` / `TinyGFXDriverSSD1306` / `TinyGFXDriverSH1106`.
 Offsets for rotations 1–3 are calculated automatically from the memory size and offset.
+
+A colour controller that has to be sent registers of its own first needs a small class over
+`TinyGFXDriverDcs`. `init()` is in two halves, and the table goes between them:
+
+```cpp
+class MyPanel : public TinyGFXDriverDcs {
+ public:
+  MyPanel(TinyGFXBus& bus, int16_t rst)
+      : TinyGFXDriverDcs(bus, 240, 240, rst, /*bgr*/ true, /*invert*/ true) {}
+  bool init() override {
+    static const uint8_t kInit[] TINYGFX_FONT_PROGMEM = {
+      0xB2, 1, 0x38,          // command, number of arguments, arguments
+      0xC0, 2, 0x22, 0xA2,
+    };
+    startInit();                        // reset
+    sendTable(kInit, sizeof(kInit));
+    finishInit();                       // wake up, 16-bit colour, rotation 0, display on
+    return true;
+  }
+};
+```
+
+Leave out of the table what the two halves send: `0x01`, `0x11`, `0x13`, `0x20` / `0x21`, `0x29`,
+`0x36` and `0x3A`. `DriverGC9A01.h` is a complete example.
 
 Once you have values that work, add one line to the panel catalogue and from then on a single
 include is enough ([DEVELOPMENT.md](DEVELOPMENT.md#4-adding-a-panel)).
@@ -552,6 +577,15 @@ panel.readPixels(0, 0, 4, 1, px);       // the top-left 4 pixels
 
 On boards like the M5Stack that send and receive on a single data line, tell `TinyGFXBusSPI` which
 pins to read with: `bus.setReadPins(/*sck*/ 18, /*sda*/ 23);`
+
+On an ESP32 whose `SPI.begin()` was given pins, pass MISO as well (-1 when there is none). Reading
+stops SPI for a moment, and without it SPI starts again on the board's default pins, so nothing drawn
+after the first read reaches the panel:
+
+```cpp
+SPI.begin(/*sck*/ 6, /*miso*/ -1, /*mosi*/ 5, /*ss*/ -1);
+bus.setReadPins(/*sck*/ 6, /*sda*/ 5, /*miso*/ -1);
+```
 
 Monochrome I2C OLEDs are write-only and can't be read.
 

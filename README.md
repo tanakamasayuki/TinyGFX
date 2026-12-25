@@ -66,6 +66,9 @@ writes one sketch that runs as it is. It is useful for the panel and fonts alone
 | **ST7796** | Colour (RGB565) | `320x480` |
 | **ILI9341** | Colour (RGB565) | `240x320` |
 | **ILI9342C** | Colour (RGB565) | `320x240` |
+| **ILI9342E** | Colour (RGB565) | `320x240` |
+| **GC9A01** | Colour (RGB565) | `240x240` |
+| **JD9853** | Colour (RGB565) | `240x240` |
 | **SSD1306** | Monochrome (1bpp) | `128x64` / `128x64 (SeqCom)` / `128x32` / `96x16` / `96x40` / `72x40` / `64x48` / `64x32` / `48x64` |
 | **SH1106** | Monochrome (1bpp) | `128x64` |
 <!-- END PANEL TABLE -->
@@ -122,4 +125,5 @@ on GitHub and install it with "Add .ZIP Library" in the Arduino IDE.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The initialization values of the GC9A01, JD9853 and ILI9342E drivers come from
+[LovyanGFX](https://github.com/lovyan03/LovyanGFX) and are under its BSD license: [LICENSE-LovyanGFX.txt](LICENSE-LovyanGFX.txt).

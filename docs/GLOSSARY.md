@@ -55,7 +55,7 @@ A panel is a target, but so is a RAM buffer (`TinyGFXMemoryTarget`). Tiled drawi
 
 | Protocol | What it is | Drivers |
 | --- | --- | --- |
-| **DCS** | Set a window, then send pixels. MIPI DCS `0x2A` (column), `0x2B` (row), `0x2C` (write). Colors are RGB565 | ST7789 / ST7735 / ST7796 / ILI9341 / ILI9342 |
+| **DCS** | Set a window, then send pixels. MIPI DCS `0x2A` (column), `0x2B` (row), `0x2C` (write). Colors are RGB565 | ST7789 / ST7735 / ST7796 / ILI9341 / ILI9342 / ILI9342E / GC9A01 / JD9853 |
 | **Page** | One byte is 8 vertical pixels. Keeps a frame buffer and sends it with `display()` | SSD1306 / SH1106 |
 
 Most new controllers fit one of the two, so adding one barely grows the library code.

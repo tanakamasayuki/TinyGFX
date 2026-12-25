@@ -66,6 +66,9 @@ void loop() {}
 | **ST7796** | カラー（RGB565） | `320x480` |
 | **ILI9341** | カラー（RGB565） | `240x320` |
 | **ILI9342C** | カラー（RGB565） | `320x240` |
+| **ILI9342E** | カラー（RGB565） | `320x240` |
+| **GC9A01** | カラー（RGB565） | `240x240` |
+| **JD9853** | カラー（RGB565） | `240x240` |
 | **SSD1306** | モノクロ（1bpp） | `128x64` / `128x64 (SeqCom)` / `128x32` / `96x16` / `96x40` / `72x40` / `64x48` / `64x32` / `48x64` |
 | **SH1106** | モノクロ（1bpp） | `128x64` |
 <!-- END PANEL TABLE -->
@@ -122,4 +125,5 @@ Arduino IDE の「.ZIP 形式のライブラリをインストール」で入れ
 
 ## ライセンス
 
-MIT。[LICENSE](LICENSE) を見てください。
+MIT。[LICENSE](LICENSE) を見てください。GC9A01・JD9853・ILI9342E のドライバの初期化の値は
+[LovyanGFX](https://github.com/lovyan03/LovyanGFX) のもので、BSD ライセンスです: [LICENSE-LovyanGFX.txt](LICENSE-LovyanGFX.txt)。

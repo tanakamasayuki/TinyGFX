@@ -112,6 +112,46 @@ def test_bringup_sketch_builds_both_branches():
                   f"ram={build['ram']}")
 
 
+OWN_REGS = """#include <SPI.h>
+#include <TinyGFX.h>
+#include <TinyGFX/BusSPI.h>
+#include <TinyGFX/panels/{panel}.h>
+TinyGFXBusSPI bus(SPI, /*dc*/ 8, /*cs*/ 7);
+TINYGFX_PANEL panel(bus, /*rst*/ 9);
+TinyGFX lcd(panel);
+uint16_t px;
+void setup() {{
+  SPI.begin({pins});
+  bus.setReadPins(/*sck*/ 5, /*sda*/ 6, /*miso*/ -1);
+  lcd.begin();
+  lcd.fillScreen(TFT_RED);
+  panel.readPixels(0, 0, 1, 1, &px);
+}}
+void loop() {{}}
+"""
+
+
+@pytest.mark.parametrize("panel,fqbn,pins", [
+    ("GC9A01_240x240", tb.CH32V003, ""),
+    ("JD9853_240x240", "arduino:avr:uno", ""),
+    ("ILI9342E_320x240", "esp32:esp32:m5stack_core", "5, -1, 6, -1"),
+])
+def test_own_registers_build(panel, fqbn, pins, tmp_path):
+    """The panels sent registers of their own, which no example uses.
+
+    Each on another board, and with the three-argument `setReadPins()`, whose
+    other half exists on an ESP32 only.
+    """
+    if not tb.can_build(fqbn):
+        pytest.skip(f"the platform of {fqbn} is not pinned in tinygfx_build.PLATFORMS")
+    sketch = tmp_path / "ownregs"
+    sketch.mkdir()
+    (sketch / "ownregs.ino").write_text(OWN_REGS.format(panel=panel, pins=pins))
+    build = tb.compile_sketch(sketch, fqbn)
+    assert build["flash"] is not None
+    print(f"  {panel:<18} {fqbn.split(':')[-1]:<12} flash={build['flash']:>7} ram={build['ram']}")
+
+
 # The text drop macros (src/TinyGFX/FontCell.h and src/TinyGFX/Gfx.h).
 # All default to on. The off path is never built unless a sketch asks for it,
 # so without compiling it here it rots quietly.

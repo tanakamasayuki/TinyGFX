@@ -80,6 +80,17 @@ class TinyGFXBusSPI : public TinyGFXBus {
     _rdSck = sck;
     _rdSda = sda;
   }
+  /// The same where SPI.begin() was given its pins (ESP32), so that it is
+  /// begun on them again after a read: without `miso` it would go back to the
+  /// pins of the board. -1 when there is none.
+  void setReadPins(int16_t sck, int16_t sda, int16_t miso) {
+    setReadPins(sck, sda);
+#if defined(ARDUINO_ARCH_ESP32)
+    _rdMiso = miso;
+#else
+    (void)miso;
+#endif
+  }
 
   /// Hand the bit-banged line back to the SPI peripheral.
   ///
@@ -94,6 +105,12 @@ class TinyGFXBusSPI : public TinyGFXBus {
     digitalWrite(_rdSck, LOW);
     pinMode(_rdSda, OUTPUT);
     _spi->end();
+#if defined(ARDUINO_ARCH_ESP32)
+    if (_rdMiso != kBoardPins) {
+      _spi->begin((int8_t)_rdSck, (int8_t)_rdMiso, (int8_t)_rdSda, -1);
+      return;
+    }
+#endif
     _spi->begin();
   }
 
@@ -235,6 +252,10 @@ class TinyGFXBusSPI : public TinyGFXBus {
   uint32_t _freq;
   int16_t _rdSck = -1;
   int16_t _rdSda = -1;
+#if defined(ARDUINO_ARCH_ESP32)
+  static const int16_t kBoardPins = -2;
+  int16_t _rdMiso = kBoardPins;
+#endif
   bool _rdActive = false;
   int16_t _dc;
   int16_t _cs;

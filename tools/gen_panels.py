@@ -146,6 +146,20 @@ DCS = [
          note="M5Stack Core and BASIC. Landscape memory from the start, so\n"
               "nothing is offset. Older BASIC units come up inverted;\n"
               "invertDisplay(false) after begin() is the fix."),
+    # These three do not come up on their power-on defaults: their drivers send
+    # registers of their own (LICENSE-LovyanGFX.txt).
+    dict(driver="ILI9342E", w=320, h=240, inch="2.0", gram=(320, 240), offset=(0, 0),
+         note="Later M5Stack Core2, Tough and CoreS3. The same picture as an\n"
+              "ILI9342 from a controller with other registers: try this one\n"
+              "when the ILI9342 does not give a proper picture.\n"
+              "Not checked on hardware yet."),
+    dict(driver="GC9A01", w=240, h=240, inch="1.28", gram=(240, 240), offset=(0, 0),
+         note="The round 1.28 inch module, M5Stack Dial included. The memory\n"
+              "is square; the corners are simply not there to be seen.\n"
+              "Not checked on hardware yet."),
+    dict(driver="JD9853", w=240, h=240, gram=(240, 320), offset=(0, 0),
+         note="M5Stack ChainCaptain, where the picture is upright in\n"
+              "rotation 2. Not checked on hardware yet."),
 ]
 
 GUARD = '''#pragma once
@@ -274,12 +288,14 @@ BEGIN, END = "<!-- BEGIN PANEL TABLE -->", "<!-- END PANEL TABLE -->"
 # One line per driver, ordered the way someone shopping would read it.
 FAMILY_JA = {
     "ST7789": "ST7789", "ST7735": "ST7735", "ST7796": "ST7796",
-    "ILI9341": "ILI9341", "ILI9342": "ILI9342C",
+    "ILI9341": "ILI9341", "ILI9342": "ILI9342C", "ILI9342E": "ILI9342E",
+    "GC9A01": "GC9A01", "JD9853": "JD9853",
     "SSD1306": "SSD1306", "SH1106": "SH1106",
 }
 KIND_JA = {True: "モノクロ（1bpp）", False: "カラー（RGB565）"}
 KIND_EN = {True: "Monochrome (1bpp)", False: "Colour (RGB565)"}
-ORDER = ["ST7789", "ST7735", "ST7796", "ILI9341", "ILI9342", "SSD1306", "SH1106"]
+ORDER = ["ST7789", "ST7735", "ST7796", "ILI9341", "ILI9342", "ILI9342E", "GC9A01", "JD9853",
+         "SSD1306", "SH1106"]
 
 
 def size_label(e):

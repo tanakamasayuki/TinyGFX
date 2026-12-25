@@ -46,6 +46,7 @@ tests/
   window/             ST7789 rotation MADCTL, width/height, origin offset
   ili9342/            ILI9342C MADCTL, colour order (BGR), mirroring
   ili9341/            ILI9341, and the init sequence all three DCS panels send
+  ownregs/            the controllers sent registers of their own: GC9A01, JD9853, ILI9342E
   primitive/          every primitive plus degenerate cases
   clip/               inside the clip equals no clip, outside is untouched (invariant)
   fill/               exact number of pixels pushed
