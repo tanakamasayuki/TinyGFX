@@ -111,8 +111,10 @@ static uint16_t shot[W * H], band[W * 7];
 struct Panel : TinyGFXMemoryTarget {
   Panel() : TinyGFXMemoryTarget(shot, W, H) {}
   void display() {}
+  template <class F> void render(TinyGFX& g, F draw, int16_t x = 0, int16_t y = 0, int16_t w = W, int16_t h = H);
 } panel;
 TinyGFXTileCanvas canvas(panel, band, W * 7);
+template <class F> void Panel::render(TinyGFX& g, F draw, int16_t x, int16_t y, int16_t w, int16_t h) { canvas.render(g, draw, x, y, w, h); }
 TinyGFX lcd(panel);
 static void ppm(const char* name) {
   FILE* f = fopen(name, "wb");
@@ -142,32 +144,60 @@ def on_a_picture(project):
 OWN = {"id": "custom", "width": 128, "height": 64, "mono": True}
 
 
-@pytest.mark.parametrize("sample,panel,change", [
-    ("ColorDisplay", {}, None), ("ColorDisplay", {"bandRows": 7}, None), ("EveryDisplay", {}, on_a_picture), ("EveryDisplay", {"bandRows": 7}, on_a_picture),
-    ("MonoDisplay", {"bandRows": 0}, None), ("MonoDisplay", OWN, None),
+def in_memory(project, code, panel, folder):
+    """Writes the files of the sketch, with a panel in memory in place of the real one; all the rest is as it was written. The .ino, and its size."""
+    path = folder / "project.tinygfx.json"
+    path.write_text(json.dumps(project))
+    files = {f["name"]: f["text"] for f in json.loads(bt.node("files", path, json.dumps({"code": code, "panel": panel})))}
+    ino = files.pop(next(iter(files)))
+    if not files:  # all in the .ino
+        files["Screens.h"] = ino[:ino.index("void setup() {")] + ino[ino.index("// ---- data"):]
+    where = "Display.h" if "Display.h" in files else "Screens.h"
+    display = re.sub(r"#include <TinyGFX/(Bus|panels/).*\n|#include \"OwnDisplay.h\"\n", "", files[where])
+    start = re.match(r"(?:(?://|#).*\n)+", display).end()
+    rest = re.compile(r"^// (The data of these|The screen that is on|TinyGFXBuilder )", re.M).search(display, start).start()
+    files[where] = display[:start] + '#include "OwnDisplay.h"\n\n' + display[rest:]
+    files["OwnDisplay.h"] = CLASS_PANEL
+    for name, text in files.items():
+        (folder / name).write_text(text)
+    return ino, *re.match(r"// \w+, (\d+)x(\d+)", ino).groups()
+
+
+def run(folder, w, h, own, calls):
+    """Builds and runs it; `own` are the user's functions."""
+    (folder / "a.cpp").write_text(f"#include <stddef.h>\n#define W {w}\n#define H {h}\n#include \"Screens.h\"\nint drawn = 0;\n"
+                                  + "".join(f"void {name}(TinyGFX& g) {{ ++drawn; g.setTextColor(0x1234, 0x4321); }}\n" for name in own)
+                                  + "int main() {\n  lcd.begin();\n  " + "\n  ".join(calls) + f"\n  return {'drawn == 0' if own else 'drawn'};\n}}\n")
+    for cmd in (["g++", "-std=c++11", "-Wall", "-Wextra", "-Werror", f"-I{tb.REPO / 'src'}", "a.cpp", "-o", "a.out"], ["./a.out"]):
+        r = subprocess.run(cmd, cwd=folder, capture_output=True, text=True)
+        assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]
+
+
+def as_shown(folder, wanted):
+    """The pictures 1.ppm, 2.ppm, ... are what the page shows for these: [(screen, values), ...]"""
+    assert len(wanted) > 1
+    for i, ((screen, v), shown) in enumerate(zip(wanted, bt.previews(folder / "project.tinygfx.json", wanted, folder)), 1):
+        real = Image.open(folder / f"{i}.ppm").convert("RGB")
+        assert len(real.getcolors(1 << 16)) > 1, "nothing was drawn"
+        box = ImageChops.difference(real, shown).getbbox()
+        assert box is None, f"{i}. {screen} {v}: differs from the preview at {box}"
+
+
+@pytest.mark.parametrize("sample,panel,change,files", [
+    ("ColorDisplay", {}, None, "each"), ("ColorDisplay", {"bandRows": 7}, None, "one"), ("EveryDisplay", {}, on_a_picture, "two"), ("EveryDisplay", {"bandRows": 7}, on_a_picture, "each"),
+    ("MonoDisplay", {"bandRows": 0}, None, "one"), ("MonoDisplay", OWN, None, "two"),
 ])
-def test_classes_show_every_change(sample, panel, change, tmp_path):
+def test_classes_show_every_change(sample, panel, change, files, tmp_path):
     """The other form of the sketch: show(), and values changed on the display and off it."""
     if shutil.which("g++") is None:
         pytest.skip("no g++")
     project = json.loads((bt.SAMPLES / f"{sample}.tinygfx.json").read_text())
     if change:
         project = change(project)
-    path = tmp_path / "project.tinygfx.json"
-    path.write_text(json.dumps(project))
-    files = {f["name"]: f["text"] for f in json.loads(bt.node("files", path, json.dumps({"code": {"form": "class"}, "panel": panel})))}
-    ino = files.pop(next(iter(files)))
-    w, h = re.match(r"// \w+, (\d+)x(\d+)", ino).groups()
-    # The panel in memory in place of the real one. All the rest is as it was written.
-    display = re.sub(r"#include <TinyGFX/(Bus|panels/).*\n|#include \"OwnDisplay.h\"\n", "", files["Display.h"])
-    start = [m.end() for m in re.finditer(r"^#.*\n", display, re.M)][-1]
-    files["Display.h"] = display[:start] + '#include "OwnDisplay.h"\n\n' + display[display.index("// The screen that is on"):]
-    files["OwnDisplay.h"] = CLASS_PANEL
-    for name, text in files.items():
-        (tmp_path / name).write_text(text)
+    ino, w, h = in_memory(project, {"form": "class", "files": files}, panel, tmp_path)
     # What the user draws may leave any colour behind.
     own = re.findall(r"^void (draw\w+)\(TinyGFX& g\) {", ino, re.M)
-    assert len(own) == sum(it["type"] == "area" for s in project["screens"] for it in s["items"])
+    assert len(own) == (files != "one") * sum(it["type"] == "area" for s in project["screens"] for it in s["items"])
     screens = project["screens"]
     obj = lambda s: s["id"][0].lower() + s["id"][1:] + "Screen"
     values = {s["id"]: {it["id"]: it["sample"] for it in s["items"] if it["type"] == "value"} for s in screens}
@@ -198,15 +228,60 @@ def test_classes_show_every_change(sample, panel, change, tmp_path):
         for of in (lambda v: v[1:], lambda v: v[:1], lambda v: v):  # shorter, and as long as it was
             change_all(s, of)
         shown = None
-    (tmp_path / "a.cpp").write_text(f"#include <stddef.h>\n#define W {w}\n#define H {h}\n" + "".join(re.findall(r"^#include.*\n", ino, re.M)) + "int drawn = 0;\n"
-                                    + "".join(f"void {name}(TinyGFX& g) {{ ++drawn; g.setTextColor(0x1234, 0x4321); }}\n" for name in own)
-                                    + "int main() {\n  lcd.begin();\n  " + "\n  ".join(calls) + f"\n  return {'drawn == 0' if own else 'drawn'};\n}}\n")
-    for cmd in (["g++", "-std=c++11", "-Wall", "-Wextra", "-Werror", f"-I{tb.REPO / 'src'}", "a.cpp", "-o", "a.out"], ["./a.out"]):
-        r = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
-        assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]
-    assert len(wanted) > 3
-    for i, ((screen, v), shown) in enumerate(zip(wanted, bt.previews(path, wanted, tmp_path)), 1):
-        real = Image.open(tmp_path / f"{i}.ppm").convert("RGB")
-        assert len(real.getcolors(1 << 16)) > 1, "nothing was drawn"
-        box = ImageChops.difference(real, shown).getbbox()
-        assert box is None, f"{i}. {screen} {v}: differs from the preview at {box}"
+    run(tmp_path, w, h, own, calls)
+    as_shown(tmp_path, wanted)
+
+
+@pytest.mark.parametrize("sample,panel,change,files", [
+    ("ColorDisplay", {}, None, "two"), ("ColorDisplay", {"bandRows": 7}, None, "each"), ("EveryDisplay", {}, on_a_picture, "each"), ("EveryDisplay", {"bandRows": 7}, on_a_picture, "two"),
+    ("MonoDisplay", {"bandRows": 0}, None, "two"), ("MonoDisplay", OWN, None, "each"),
+])
+def test_functions_in_files_show_every_change(sample, panel, change, files, tmp_path):
+    """A function for each screen, in a file of its own: the examples in loop(), as they are written, change what is shown."""
+    if shutil.which("g++") is None:
+        pytest.skip("no g++")
+    project = json.loads((bt.SAMPLES / f"{sample}.tinygfx.json").read_text())
+    if change:
+        project = change(project)
+    screens = project["screens"]
+    if change:  # the values are on the second: that one first
+        screens[0]["items"], screens[1]["items"] = screens[1]["items"], screens[0]["items"]
+    ino, w, h = in_memory(project, {"form": "plain", "files": files, "example": "all"}, panel, tmp_path)
+    own = re.findall(r"^void (draw\w+)\(TinyGFX& g\) {", ino, re.M)
+    first = screens[0]
+    now = {it["id"]: it["sample"] for it in first["items"] if it["type"] == "value"}
+    calls, wanted = [], []
+
+    def look(screen):
+        wanted.append((screen, dict(now)))
+        calls.append(f'ppm("{len(wanted)}.ppm");')
+
+    # setup() shows the first. Beside it are the others, as comments.
+    setup = re.search(r"void setup\(\) {\n  startDisplay\(\);\n(.*?)\n}", ino, re.S).group(1).split("\n")
+    calls.append("\n".join(x for x in setup if not x.startswith("  //") and "backlight" not in x))
+    look(first["id"])
+    others = [x[5:] for x in setup if x.startswith("  // ")]
+    assert len(others) == len(screens) - 1
+    examples = dict(re.findall(r"  // When (\w+) has changed, draw that part again:\n((?:  // .*\n)+)", ino))
+    assert set(now) <= set(examples) and len(examples) == len(now) + sum(it["type"] == "area" for it in first["items"])
+    for of in (lambda v: v[1:], lambda v: v[:1], lambda v: v):  # shorter, and as long as it was
+        for name, lines in examples.items():
+            code = re.sub("^  // ", "  ", lines, flags=re.M)
+            if name in now:
+                sample = json.dumps(now[name].replace("%", "%%"), ensure_ascii=False)
+                if of("ab") == "b":
+                    assert f"{sample});" in code, code
+                now[name] = of(next(it["sample"] for it in first["items"] if it.get("id") == name))
+                code = re.sub(r'(snprintf\(\w+, sizeof\(\w+\), )".*"\);', lambda m: m[1] + '"%s", ' + json.dumps(now[name], ensure_ascii=False) + ");", code)
+            calls.append(code)
+            look(first["id"])
+    below = first["id"]
+    for x, s in zip(others, screens[1:]):
+        now.update({it["id"]: it["sample"] for it in s["items"] if it["type"] == "value"})
+        calls.append(x)
+        if s["background"] is not None:
+            look(below := s["id"])
+        else:  # over what is shown; in bands the call draws the first one with it
+            look(f"{first['id'] if 'render(' in x else below}+{s['id']}")
+    run(tmp_path, w, h, own, calls)
+    as_shown(tmp_path, wanted)

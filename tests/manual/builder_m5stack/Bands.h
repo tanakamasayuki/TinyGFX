@@ -1,5 +1,5 @@
 // CheckColor, 320x240 - made with TinyGFXBuilder. This file is yours: it is never written over.
-// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+// All of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 // The display, 320x240, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #include <TinyGFX.h>
 #include <TinyGFX/BusSPI.h>
@@ -658,6 +658,7 @@ bool keep(char* to, const char* from, uint16_t room) {
 }
 
 // TinyGFXBuilder 6a655095
+// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
 const int16_t graphX = 8, graphY = 136, graphW = 304, graphH = 96;
@@ -756,6 +757,8 @@ class AlertScreen {
 AlertScreen alertScreen;
 
 // TinyGFXBuilder 44474e72
+
+// TinyGFXBuilder 109ffc6d
 
 // Your own drawing on mainScreen, at graphX, graphY, graphW, graphH.
 void drawGraph(TinyGFX& g) {

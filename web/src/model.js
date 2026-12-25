@@ -192,12 +192,15 @@ const creditOf = (a) => Object.fromEntries(['typeface', 'author', 'license', 'li
 
 /**
  * How the sketch is written, beside `panel.bandRows`: a function for each screen,
- * or a class (`form`); with print(); without what
- * it does not use; what matters in a fill, speed or size ('' is TinyGFX's own
- * choice); which examples of a change stand in loop().
+ * or a class (`form`); all in the .ino, the screens in one file beside it, or in
+ * one for each (`files`); with print(); without what it does not use; what matters
+ * in a fill, speed or size ('' is TinyGFX's own choice); which examples of a
+ * change stand in loop().
  */
 function normalizeCode(c) {
-  return { form: oneOf(c?.form, ['plain', 'class'], 'plain'), print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small', 'fast'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
+  return { form: oneOf(c?.form, ['plain', 'class'], 'plain'),
+    files: oneOf(c?.files, ['one', 'two', 'each'], c?.form === 'class' ? 'each' : 'one'),  // before there was a choice, a class had a file
+    print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small', 'fast'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
 }
 
 function normalizePanel(p = {}) {

@@ -9,7 +9,7 @@ It holds plain TinyGFX calls and nothing else, so from there on it is yours to c
 Nothing to install, and eight languages to use it in.
 
 - **The panel and a font alone** are enough. The sketch starts the display and draws one line of text; you go on from there
-- **With screens**, each one becomes a function such as `drawMain()`, or if you prefer [a class in a file of its own](#a-class-for-each-screen-a-file-for-each-screen)
+- **With screens**, each one becomes a function such as `drawMain()`, or if you prefer [a class](#choosing-the-form); they can also go into [files of their own](#choosing-the-files)
 - **To set up `lcd` yourself**, choose "None (I set up lcd myself)" as the panel
 
 | What you want | Where |
@@ -110,12 +110,14 @@ Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes th
 | Form | Good for |
 | --- | --- |
 | **A function for each screen** | Changing whatever you like in what comes out. The shortest. The examples in this guide use it |
-| **A class for each screen** | Many values that change, several screens, or a way of drawing or a layout you may still change. [Each screen is a file of its own](#a-class-for-each-screen-a-file-for-each-screen), so a screen can be replaced without touching what you wrote |
+| **A class for each screen** | Many values that change, several screens, or a way of drawing you may still change |
+
+Either can be [all in one file](#choosing-the-files) or divided. What follows is divided.
 
 The class has a function for each value, so that one line changes it. That line is the same drawing straight, in bands or on an OLED.
 
 ```cpp
-#include "MainScreen.h"
+#include "Screens.h"
 
 void setup() {
   startDisplay();                    // starts the panel
@@ -142,26 +144,34 @@ void loop() {
   Raise the number if you need more. With your longest value as the "Example", it comes out large enough
 - A screen without a background, such as a dialog, is written to go over the first screen. Close it with `mainScreen.show()`.
   Values of the screen below that changed meanwhile are there when it closes
-- For a "Reserved" place, write a function such as `drawGraph(TinyGFX& g)` in the `.ino`; the class calls it whenever it is needed ([example 8](#example-8-draw-a-graph-in-the-place-kept-free)).
-  Do not write into the class. Without the function, the place stays empty
 - Compared with writing the same by hand, the examples take 48 to 120 B more on a CH32V003 and up to 170 B more on an Uno (with bands it can be less)
 - [examples/BuilderScreens](../examples/BuilderScreens) is a complete sketch: two screens and a warning over them. It is the example "Several screens and a dialog" of the page, saved into that folder
 
-#### A class for each screen, a file for each screen
+### Choosing the files
 
-With "A class for each screen", the folder of the sketch gets these files. The Code tab shows what is in them.
+"**Files**" in "How it is made" goes with either form, functions or classes. To begin with there is only the `.ino`.
+
+| Files | What you get | Good for |
+| --- | --- | --- |
+| **The .ino alone** | `MyDisplay.ino` | Copying and pasting, and changing whatever you like in what comes out. The examples in this guide use it |
+| **One file beside it** | `MyDisplay.ino` and `Screens.h` | Changing the screens later on without touching what you wrote |
+| **A file for each screen** | `MyDisplay.ino` and `Screens.h`, `MainScreen.h` and so on, `Display.h`, `DisplayData.h` | Several screens, and looking at the differences in Git |
+
+Once divided, the `.ino` is **yours**: it is made once and then left alone. The other files are the tool's, and new each time you save.
+The Code tab shows what is in them.
 
 ![The Code tab: the files of the sketch, and what is in the chosen one](images/builder/files.en.png)
 
-| File | What is in it | Written by |
+| File | What is in it (a file for each screen) | Written by |
 | --- | --- | --- |
-| `MyDisplay.ino` | `setup()`, `loop()`, and the functions that draw into "Reserved" places | **You**. It is made once and then left alone |
-| `MainScreen.h` and so on, one for each screen | The class of that screen | The tool |
+| `MyDisplay.ino` | `setup()`, `loop()`, and the functions that draw into "Reserved" places | **You** |
+| `Screens.h` | Includes all the files below. With **one file beside it**, all of them are in here | The tool |
+| `MainScreen.h` and so on, one for each screen | The function or the class of that screen | The tool |
 | `Display.h` | The wiring, `lcd`, `startDisplay()`, the `#define` lines | The tool |
 | `DisplayData.h` | The data of fonts, images and files | The tool |
 | `OwnDisplay.h` | Only with "None (I set up lcd myself)" as the panel: your own `lcd` goes here | **You** |
 
-Saving again writes **only the files that have changed**. In Git, too, the difference is what you changed and nothing else.
+With a file for each screen, **only the file of what you changed** is written again.
 
 | You changed | The file that changes |
 | --- | --- |
@@ -169,20 +179,50 @@ Saving again writes **only the files that have changed**. In Git, too, the diffe
 | The characters used, a font, an image | `DisplayData.h` |
 | Pins, rotation, the way of drawing | `Display.h` (the way of drawing also changes the `.h` of the screens) |
 
+**With functions**, a value that changes becomes a variable, so that there is nothing to change in the tool's files.
+
+```cpp
+#include "Screens.h"
+
+void setup() {
+  startDisplay();                    // starts the panel
+  drawMain(lcd);                     // draws the screen "Main"
+}
+
+void loop() {
+  const int16_t t = readTenths();    // 215 for 21.5 degrees
+  snprintf(tempText, sizeof(tempText), "%d.%d", t / 10, t % 10);   // the text of the value "temp"
+  drawTemp(lcd);                     // writes it over the old one
+  delay(500);
+}
+```
+
+- The line `drawTemp(lcd)` depends on the way of drawing. In bands it is `canvas.render(lcd, drawMain, tempX, tempY, tempW, tempH);`.
+  The lines to use are in `loop()` as comments
+- A function draws whenever you call it. To have equal values skipped, and values of another screen only remembered, take the [class](#choosing-the-form)
+
+For a **"Reserved" place**, write a function such as `drawGraph(TinyGFX& g)` in the `.ino`; it is called whenever the screen is drawn ([example 8](#example-8-draw-a-graph-in-the-place-kept-free)).
+Without the function, the place stays empty.
+
 **How to save**
 
 1. In Chrome or Edge, press "Save" and choose your sketchbook (the `Arduino` folder). The folder `MyDisplay` is made in it
 2. Open `MyDisplay.ino` in the Arduino IDE and write your `loop()`
 3. After a change to a screen, press "Save" in the tool again. Go back to the IDE and upload: there is the new screen
 
-- When you come back another day, or want screens in a sketch you already have, choose the folder of that sketch. Its `.ino` is left as it is
+- When you come back another day, or want screens in a sketch you already have, choose the folder of that sketch. Its `.ino` is left as it is.
+  If `#include "Screens.h"` is not in it yet, the Code tab shows the line to add
 - **If you changed one of the tool's files by hand, it asks before it writes over it.** If you keep yours, the new one can be copied from the Code tab.
   The last line, `// TinyGFXBuilder …`, is how it tells; leave that line in
-- After adding a screen, add `#include "NewScreen.h"` to the `.ino`. The Code tab shows the line once you have saved, and names files that are not used any more
+- Another screen changes nothing in the `#include` of the `.ino`. Files that are not used any more are named on the Code tab once you have saved
+- After choosing another form or way of drawing, change the calls in your `.ino` as well. The new ones are in the `.ino` on the Code tab
 - Other browsers give a ZIP. From the second time on, replace everything but the `.ino`. Single files can be saved or copied, too
-- Keep `#include "MainScreen.h"` and the like at the very top of the `.ino`: the `#define` lines in `Display.h` have to come before any other header of TinyGFX
+- Keep `#include "Screens.h"` at the very top of the `.ino`: the `#define` lines in it have to come before any other header of TinyGFX
 - Include these files from the `.ino` only. From a second `.cpp` everything would be there twice, and linking fails
-- The program is as large as it would be with all of it in one file (within 16 B in the examples)
+- One file beside the `.ino` or one for each screen: the program is about as large (within 16 B in the examples). Compared with the `.ino` alone, it depends on the form
+  - Classes: about the same (within 16 B)
+  - Functions: 24 to 88 B more on a CH32V003 and 38 to 292 B more on an Uno in the examples. Each value that changes also takes RAM, from 8 B up,
+    because a text that stood in the `.ino` is now a variable
 
 ### Choosing what goes into the sketch
 
@@ -213,11 +253,11 @@ Saving again writes **only the files that have changed**. In Git, too, the diffe
 A changed sketch cannot be read back into this tool. **The layout lives in the project file** (`.tinygfx.json`).
 Keep it, and change it there.
 
-With **a class for each screen**, save again and that is all ([its files](#a-class-for-each-screen-a-file-for-each-screen)).
+With the [files divided](#choosing-the-files), save again and that is all.
 
-With **a function for each screen**, copy over what has changed.
+With **the `.ino` alone**, copy over what has changed.
 
-- You moved something or changed a colour → copy the `draw…()` of that screen
+- You moved something or changed a colour → copy the `draw…()` of that screen, or its class
 - You changed characters, a font or an image → copy everything below `// ---- data` as well
 
 This is easiest when `draw…()` holds only what never changes, and the values are written by functions of their own ([example 1](#example-1-change-a-temperature)).
@@ -470,14 +510,14 @@ void drawGraph(TinyGFX& g) {
 canvas.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // the place of the graph only
 ```
 
-**With a class for each screen**, writing this `drawGraph` in the `.ino` is all there is to do. Its name is `draw` and the name of the place.
+**With the [files divided](#choosing-the-files)**, writing this `drawGraph` in the `.ino` is all there is to do. Its name is `draw` and the name of the place.
 The class calls it when the screen is shown, and whenever that part is drawn again.
 
 ```cpp
 mainScreen.redraw(graphX, graphY, graphW, graphH);               // the place of the graph only
 ```
 
-If you use `setTextSize()` in it, set the old size again at the end. The font and the colour of the text the class sets again itself.
+If you use `setTextSize()` in it, set the old size again at the end. The font and the colour of the text are set again after it.
 
 ### Example 9: show and hide a warning
 
@@ -696,7 +736,7 @@ Below the screen, **showing the grid** and **snapping** (to the grid / to items 
   and to export the same sketch again. **There is no way back from a changed sketch, so keep this file with it**
 - In Chrome and Edge, the second save onwards **writes over the same file**. So as not to overwrite a sketch you have changed,
   use "Save elsewhere" or "Copy" under Code. Other browsers download the file each time
-- A sketch with a class for each screen is saved into a folder, and its `.ino` is not written over ([its files](#a-class-for-each-screen-a-file-for-each-screen))
+- A sketch of several files is saved into a folder, and an `.ino` you have changed is not written over ([the files](#choosing-the-files))
 - If there is unsaved work when you open an example or another project, you are asked whether to save it first. ↶ still brings it back afterwards, until you close the page
 - Work in progress is also kept in the browser, but is lost if you clear the browser's data
 - Your font files and the pictures before shrinking are not included. You choose them again to add characters or to resize a picture
@@ -720,8 +760,8 @@ One project is for one panel. For another panel, copy the file, choose the panel
 | Out of RAM on an Uno | Fewer rows to a band. The buffer is width × rows × 2 B |
 | Text does not get larger, has no colour behind it, or shows wrong characters | A `#define TINYGFX_FONT_… 0` is still at the top. Delete it ([Choosing what goes into the sketch](#choosing-what-goes-into-the-sketch)) |
 | A decimal comes out as `?` | `snprintf` on an Uno and the like does not know `%f` ([example 3](#example-3-turn-a-number-into-text)) |
-| With a class, nothing appears in a "Reserved" place | The function in the `.ino` needs the name and the parameter it is declared with in the `.h` of the screen. With `print()` that is `TinyGFXPrint& g` |
-| `newScreen` was not declared | After adding a screen, `#include "NewScreen.h"` has to go into the `.ino` |
+| With the files divided, nothing appears in a "Reserved" place | The function in the `.ino` needs the name and the parameter it is declared with in the `.h` of the screen. With `print()` that is `TinyGFXPrint& g` |
+| `mainScreen` or `drawMain` was not declared | `#include "Screens.h"` has to be at the very top of the `.ino`. After choosing another form, function or class, the calls change too |
 | I want to draw from another `.cpp` | Write `#include <TinyGFX.h>` and `extern TinyGFX lcd;` in it |
 | It stops working together with an SD card | Put the card's CS into "Other CS pins to hold high" ([example 12](#example-12-share-the-spi-bus-with-an-sd-card)) |
 | Nothing on screen | "Troubleshooting" in [GUIDE_BEGINNER.md](GUIDE_BEGINNER.md) |

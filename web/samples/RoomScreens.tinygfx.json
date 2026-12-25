@@ -19,6 +19,7 @@
  },
  "code": {
   "form": "class",
+  "files": "each",
   "print": false,
   "trim": false,
   "fill": "",

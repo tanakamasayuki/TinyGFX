@@ -5,7 +5,7 @@ import { PANELS } from './panels.js';
 import { surfaceOf } from './model.js';
 import { boardOf } from './panel.js';
 import { ROOM, ramOf } from './ram.js';
-import { calledIn, fillsOf } from './sketch.js';
+import { calledIn, fillsOf, inFolder } from './sketch.js';
 import { L, button, checkField, h, selectField } from './ui.js';
 
 export function makingCard(app, files) {
@@ -66,9 +66,21 @@ export function makingCard(app, files) {
         way('class', classes, L('画面ごとのクラス', 'A class for each screen'), () => set({ form: 'class' }), [
           L('値を変える 1 行は、どの描き方でも同じです。同じ値なら何も描きません。', 'One line changes a value, the same for every way of drawing. A value that has not changed is not drawn.'),
           L('値を覚えているので、ほかの画面から戻しても、今の値が出ます。', 'It remembers its values, so coming back from another screen shows them as they are now.'),
-          L('画面ごとに別のファイルになります。配置を直しても、自分で書いた所はそのまま残ります。', 'Each screen is a file of its own. When the layout changes, what you wrote stays as it is.'),
           L('手で書くより、見本で最大 170 B 大きくなります。', 'In the examples it takes up to 170 B more than writing it by hand.')],
         `mainScreen.show();\nmainScreen.${value}("…");`))],
+    h('h3', {}, L('ファイルの分け方', 'Files')),
+    say(L('書き方とは別に選べます。クラスなら、どう分けても大きさはほとんど同じです。関数は、分けると見本で最大 0.3 KB 大きくなり、変わる文字の分の RAM も使います。', 'This goes with either form. A class takes about the same flash either way. A function for each screen takes up to 0.3 KB more in the examples once divided, and RAM for the texts that change.')),
+    h('div', { class: 'ways making' },
+      way('one', !inFolder(project), L('.ino だけ', 'The .ino alone'), () => set({ files: 'one' }), [
+        L('1 つのファイルに全部入ります。コピーして貼るだけで使えます。', 'Everything is in one file: copy it, paste it, and it runs.'),
+        L('出したあとで画面を直したら、変わった所を自分で写します。', 'When a screen changes later, you copy over what is different.')], `${project.name}.ino`),
+      way('two', code.files === 'two', L('1 つだけ分ける', 'One file beside it'), () => set({ files: 'two' }), [
+        L('.ino はあなたが書くファイル、Screens.h はツールが書くファイルです。', 'The .ino is what you write, Screens.h is what this page writes.'),
+        L('画面を直して保存し直しても、.ino はそのまま残ります。', 'When a screen changes, save again: the .ino stays as it is.')], `${project.name}.ino\nScreens.h`),
+      way('each', code.files === 'each', L('画面ごとに分ける', 'A file for each screen'), () => set({ files: 'each' }), [
+        L('.ino はそのまま残り、直した画面のファイルだけが変わります。', 'The .ino stays as it is, and only the file of the screen you changed is different.'),
+        L('画面が何枚もあるときや、Git で差分を見るときに向いています。', 'Good for several screens, and for looking at the differences in Git.')],
+      `${project.name}.ino\nScreens.h\nMainScreen.h …\nDisplay.h\nDisplayData.h`)),
     h('h3', {}, L('スケッチに入れるもの', 'What goes into the sketch')),
     h('div', { class: 'making' },
       e && project.screens.length > 0 && [selectField(L('loop() の書き換え例', 'Examples in loop()'), 'code-example', code.example, [['first', L('1 つだけ', 'One')], ['all', L('最初の画面の、変わるもの全部', 'All that changes on the first screen')], ['none', L('なし', 'None')]], (v) => set({ example: v })),

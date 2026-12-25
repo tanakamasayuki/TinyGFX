@@ -178,7 +178,7 @@ const SAMPLES = {
   },
   // Several screens and a dialog, each a class: examples/BuilderScreens is made from it.
   async RoomScreens() {
-    const p = { ...project('RoomScreens', { ...model.panelDefaults('SSD1306_128x64'), bandRows: 8 }), code: { form: 'class' } };
+    const p = { ...project('RoomScreens', { ...model.panelDefaults('SSD1306_128x64'), bandRows: 8 }), code: { form: 'class', files: 'each' } };
     await font(p, 'body', 'DotGothic16', 16, '', 176);
     await font(p, 'big', 'VT323', 48);
     p.screens.push({ id: 'Main', background: 0, items: [
@@ -252,24 +252,24 @@ const fileOf = (id, content, o = {}) => { const bytes = Uint8Array.from(Buffer.f
 const RAW = Uint8Array.from({ length: 515 }, (_, i) => i & 255);
 const TEXT = `\ufeff<p class="a">室温 25℃ 😀</p>\r\n\t\\0 ??/ ???) \u007f\u202e1\n\n${'長い行 '.repeat(90)}\n%d "\\`;
 const VARIANTS = {
-  files: async () => ({ ...model.newProject(), files: [fileOf('raw', RAW), fileOf('page', TEXT, { text: true })] }),
+  files: async () => ({ ...model.newProject(), files: [fileOf('raw', RAW), fileOf('page', TEXT, { text: true })], code: { files: 'two' } }),
   several: async () => several(committed('ColorDisplay')),
   pages: async () => { const p = several(committed('MonoDisplay')); return { ...p, panel: { ...p.panel, bandRows: 8 } }; },
   bands: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 1, rotation: 1 } }; },
   color: async () => committed('ColorDisplay'),
-  classcolor: async () => ({ ...several(committed('ColorDisplay')), code: { form: 'class', print: true, trim: true, example: 'all' } }),
-  classbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { form: 'class' }, panel: { ...p.panel, bandRows: 1 } }; },
-  classmono: async () => { const p = committed('MonoDisplay'); return { ...p, code: { form: 'class' }, panel: { ...p.panel, bandRows: 0 } }; },
-  classpages: async () => ({ ...several(committed('MonoDisplay')), code: { form: 'class' } }),
+  classcolor: async () => ({ ...several(committed('ColorDisplay')), code: { form: 'class', files: 'two', print: true, trim: true, example: 'all' } }),
+  classbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { form: 'class', files: 'one' }, panel: { ...p.panel, bandRows: 1 } }; },
+  classmono: async () => { const p = committed('MonoDisplay'); return { ...p, code: { form: 'class', files: 'each' }, panel: { ...p.panel, bandRows: 0 } }; },
+  classpages: async () => ({ ...several(committed('MonoDisplay')), code: { form: 'class', files: 'each' } }),
   // Every setting of "How it is made" at once: with print(), and without what is not used.
-  setcolor: async () => ({ ...committed('ColorDisplay'), code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...model.panelDefaults('ST7789_240x240'), bus: { type: 'spi', dc: 3, cs: 4, freq: 24e6 } } }),
+  setcolor: async () => ({ ...committed('ColorDisplay'), code: { files: 'each', print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...model.panelDefaults('ST7789_240x240'), bus: { type: 'spi', dc: 3, cs: 4, freq: 24e6 } } }),
   setbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...p.panel, bandRows: 1 } }; },
-  setmono: async () => ({ ...committed('MonoDisplay'), code: { print: true, trim: true, fill: 'small', example: 'all' } }),
+  setmono: async () => ({ ...committed('MonoDisplay'), code: { files: 'two', print: true, trim: true, fill: 'small', example: 'all' } }),
   mono: async () => committed('MonoDisplay'),
   minimal: async () => committed('MinimalDisplay'),
   base: async () => model.newProject(),
   every: async () => committed('EveryDisplay'),
-  tuned: async () => ({ ...committed('ColorDisplay'), panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
+  tuned: async () => ({ ...committed('ColorDisplay'), code: { files: 'two' }, panel: { ...model.panelDefaults('ST7735_128x160'), rotation: 3, invert: true, bgr: false,
     mirror: [true, false], offset: [2, 1], backlight: { pin: 9, on: 0 }, deselect: [7, 8] } }),
   oled: async () => ({ ...committed('MonoDisplay'), panel: { ...model.panelDefaults('SH1106_128x64'), rst: 7, contrast: 80, invert: false,
     columnOffset: 2, rotation: 2, bus: { type: 'softi2c', sda: 3, scl: 4, address: 0x3d } } }),
@@ -285,12 +285,12 @@ const PROJECTS = new URL('web/samples/', ROOT);
 const RUN = {
   'builder_color/ColorDisplay.h': (p) => (p.name === 'ColorDisplay' ? p : null),
   'builder_color/ColorBands.h': (p) => (p.name === 'ColorDisplay' ? { ...p, panel: { ...p.panel, bandRows: 7 } } : null),
-  'manual/builder_m5stack/Straight.h': (p) => (p.name === 'CheckColor' ? { ...p, code: { ...p.code, form: 'class' } } : null),
-  'manual/builder_m5stack/Bands.h': (p) => (p.name === 'CheckColor' ? { ...p, code: { ...p.code, form: 'class' }, panel: { ...p.panel, bandRows: 8 } } : null),
-  'manual/builder_oled/Whole.h': (p) => (p.name === 'CheckOled' ? { ...p, code: { ...p.code, form: 'class' }, panel: { ...p.panel, bandRows: 0 } } : null),
-  'manual/builder_oled/Bands.h': (p) => (p.name === 'CheckOled' ? { ...p, code: { ...p.code, form: 'class' } } : null),
+  'manual/builder_m5stack/Straight.h': (p) => (p.name === 'CheckColor' ? { ...p, code: { ...p.code, form: 'class', files: 'each' } } : null),
+  'manual/builder_m5stack/Bands.h': (p) => (p.name === 'CheckColor' ? { ...p, code: { ...p.code, form: 'class', files: 'each' }, panel: { ...p.panel, bandRows: 8 } } : null),
+  'manual/builder_oled/Whole.h': (p) => (p.name === 'CheckOled' ? { ...p, code: { ...p.code, form: 'class', files: 'each' }, panel: { ...p.panel, bandRows: 0 } } : null),
+  'manual/builder_oled/Bands.h': (p) => (p.name === 'CheckOled' ? { ...p, code: { ...p.code, form: 'class', files: 'each' } } : null),
   'builder_mono/MonoDisplay.h': (p) => (p.name === 'MonoDisplay' ? p : null),
-  'builder_mono/MonoClass.h': (p) => (p.name === 'MonoDisplay' ? { ...p, code: { ...p.code, form: 'class' } } : null),
+  'builder_mono/MonoClass.h': (p) => (p.name === 'MonoDisplay' ? { ...p, code: { ...p.code, form: 'class', files: 'each' } } : null),
 };
 
 /** An example of the library: all of it but the .ino is as the page gives it. */
@@ -449,7 +449,9 @@ async function unit() {
   Object.assign(boxed.screens[0].items.find((i) => i.id === 'temp'), { bg: 0x1945 });
   const box = await written(boxed, {});
   assert(box.includes('g.drawRightString("-12.5", 200, 50, 132);') && box.includes('g.drawRightString("100%", 232, 6);'));
-  assert.deepEqual(model.normalize({ ...color, code: { print: 1, fill: 'x); evil(', example: 9 } }).code, { form: 'plain', print: false, trim: false, fill: '', example: 'first' });
+  assert.deepEqual(model.normalize({ ...color, code: { print: 1, fill: 'x); evil(', example: 9 } }).code, { form: 'plain', files: 'one', print: false, trim: false, fill: '', example: 'first' });
+  // From before there was a choice: a class had a file, a function had none.
+  assert.deepEqual([{ form: 'class' }, { form: 'plain' }, { form: 'class', files: 'one' }, { files: '../x' }].map((code) => model.normalize({ ...color, code }).code.files), ['each', 'one', 'one', 'one']);
 
   // A class for each screen: the same calls whatever the way of drawing, and names that meet nothing.
   const one = async (p, panel = {}, code = {}) => written(p, { form: 'class', ...code }, panel);
@@ -457,24 +459,47 @@ async function unit() {
   for (const t of forms) assert(t.includes('\n  mainScreen.show();\n') && t.includes('  void temp(const char* text) {') && t.includes('char tempText[8] = "-12.5";') && !/void draw\w+\(TinyGFX& g\) \{\n\}/.test(t));
   assert(forms[0].includes('&& shown == this) drawTemp(lcd);') && forms[1].includes('canvas.render(lcd, [this]') && forms[2].includes('panel.render(lcd, [this]') && forms[3].includes('&& shown == this) { drawTemp(lcd); panel.display(); }'));
   assert(forms[0].includes('  // mainScreen.battery("100%");  // up to 7 bytes') && (await one(color, {}, { example: 'all' })).includes('  // mainScreen.redraw(graphX, graphY, graphW, graphH);'));
+  // All in the .ino, in one file beside it, or in one for each: the compiler is given the same screens.
+  for (const p of [color, several(color), mono]) {
+    const bodies = await Promise.all(['one', 'two', 'each'].map(async (files) => (await one(p, {}, { files })).match(/^class [\s\S]+?\n\};\n\w+ \w+;/gm).join('\n').replace(/^ *(\/\/ graph:|if \(drawGraph).*\n/gm, '')));
+    assert(bodies[0].length > 500 && bodies.every((b) => b === bodies[0]), p.name);
+  }
   // In files: the .ino is the user's, and a change to one screen is in the file of that screen alone.
   const folder = async (change = () => {}, code = {}) => { const q = structuredClone(several(color)); q.code = { form: 'class', ...code }; change(q); return filesOf(model.normalize(q)); };
   const before = await folder();
-  assert.deepEqual(before.map((f) => [f.name, f.own]), [['ColorDisplay.ino', true], ['ClockScreen.h', false], ['SetupScreen.h', false], ['AlertScreen.h', false], ['Display.h', false], ['DisplayData.h', false]]);
-  const changed = async (change) => (await folder(change)).filter((f, i) => f.text !== before[i].text).map((f) => f.name);
+  assert.deepEqual(before.map((f) => [f.name, f.own]), [['ColorDisplay.ino', true], ['Screens.h', false], ['ClockScreen.h', false], ['SetupScreen.h', false], ['AlertScreen.h', false], ['Display.h', false], ['DisplayData.h', false]]);
+  const changed = async (change, code) => { const from = await folder(undefined, code); return (await folder(change, code)).filter((f, i) => f.text !== from[i].text).map((f) => f.name); };
   assert.deepEqual(await changed((q) => { q.screens[1].items[0].x += 3; }), ['SetupScreen.h']);
   assert.deepEqual(await changed((q) => { q.panel.rotation = 2; }), ['Display.h']);
+  // With functions too, and in one file beside the .ino: nothing of the layout is in what the user writes.
+  for (const form of ['plain', 'class']) for (const bandRows of [0, 1]) {
+    const move = (y) => (q) => { q.panel.bandRows = bandRows; for (const it of q.screens[0].items) it.y += y; };
+    const [a, b] = await Promise.all([0, 3].map((y) => folder(move(y), { form, files: 'two', example: 'all' })));
+    assert.deepEqual([a.map((f) => f.name), a[0].text === b[0].text, a[1].text === b[1].text], [['ColorDisplay.ino', 'Screens.h'], true, false], `${form} ${bandRows}`);
+    assert(/^\/\/ .+\n#include "Screens.h"\n/.test(a[0].text) && untouched(a[1].text) && !/\d{2}, \d/.test(a[0].text), a[0].text);
+  }
+  assert.deepEqual(await changed((q) => { q.screens[1].items[0].x += 3; }, { form: 'plain', files: 'each' }), ['SetupScreen.h']);
   assert.deepEqual(await changed((q) => { q.fonts[0].data.glyphs[5].yOffset -= 1; }), ['DisplayData.h']);
   for (const f of before) {
     if (f.own) continue;
     assert(untouched(f.text) && untouched(f.text.replace(/\n/g, '\r\n')) && f.text.startsWith('// ') && f.text.includes('\n#pragma once\n'), f.name);
-    for (const by of [f.text.replace('x', 'y'), `${f.text}int a;\n`, f.text.slice(0, -10), '']) assert(!untouched(by), f.name);
+    for (const by of [f.text.replace('made with', 'made by'), `${f.text}int a;\n`, f.text.slice(0, -10), '']) assert(!untouched(by), f.name);
   }
-  assert(before[0].text.includes('#include "ClockScreen.h"\n#include "SetupScreen.h"\n') && before[0].text.includes('void drawGraph(TinyGFX& g) {\n') && before[3].text.includes('#include "ClockScreen.h"\n'));
-  assert(before[2].text.includes('void drawGraph(TinyGFX& g) __attribute__((weak));') && before[2].text.includes('    if (drawGraph) drawGraph(g);\n'));
+  assert(before[1].text.includes('#include "ClockScreen.h"\n#include "SetupScreen.h"\n') && before[0].text.includes('void drawGraph(TinyGFX& g) {\n') && before[4].text.includes('#include "ClockScreen.h"\n'));
+  assert(before[3].text.includes('void drawGraph(TinyGFX& g) __attribute__((weak));') && before[3].text.includes('    if (drawGraph) drawGraph(g);\n'));
   const mine = await folder((q) => { q.panel = { id: 'custom', width: 240, height: 240, mono: false }; });
   assert(mine.some((f) => f.name === 'OwnDisplay.h' && f.own) && mine[0].text.includes('  startDisplay();\n'));
-  assert.equal((await folder((q) => { q.screens = []; })).length, 1, 'without a screen there is no class');
+  const empty = await folder((q) => { q.screens = []; });
+  assert(empty.map((f) => f.name).join() === 'ColorDisplay.ino,Screens.h,Display.h' && !/^class|mainScreen|keep\(/m.test(joined(empty)) && empty[0].text.includes('  startDisplay();\n  lcd.fillScreen(0x0000);\n'), 'without a screen there is no class');
+  // A function for each screen, in files: a value is a variable, with what draws it again.
+  const apart = async (p, panel = {}) => (await filesOf(model.normalize({ ...p, code: { files: 'two', example: 'all' }, panel: { ...p.panel, ...panel } }))).map((f) => f.text);
+  let [top, beside] = await apart(color);
+  assert(beside.includes('char tempText[8] = "-12.5";\nvoid drawTemp(TinyGFX& g) {\n') && beside.includes('  drawTemp(g);\n') && beside.includes('  if (drawGraph) drawGraph(g);\n') && !beside.includes('tempX'));
+  assert(top.includes('  // snprintf(batteryText, sizeof(batteryText), "100%%");  // up to 7 bytes\n  // drawBattery(lcd);\n') && top.includes('  // lcd.setClipRect(graphX, graphY, graphW, graphH);\n  // drawMain(lcd);\n  // lcd.clearClipRect();\n') && top.includes('  startDisplay();\n  drawMain(lcd);\n}'));
+  [top, beside] = await apart(color, { bandRows: 4 });
+  assert(beside.includes('char tempText[8] = "-12.5";\nconst int16_t tempX = 68, tempY = 50, tempW = 132, tempH = ') && !beside.includes('drawTemp') && top.includes('  // canvas.render(lcd, drawMain, tempX, tempY, tempW, tempH);\n'));
+  [top, beside] = await apart(mono, { bandRows: 0 });
+  assert(top.includes('  // drawTemp(lcd);\n  // panel.display();\n') && top.includes('  // panel.render(lcd, drawMain, graphX, graphY, graphW, graphH);\n'));
   const odd = several(color);
   odd.screens.push({ ...odd.screens[0], id: 'clock' }, { ...odd.screens[1], id: 'ClockScreen' });
   for (const [i, id] of ['show', 'draw', 'redraw', 'keep', 'lcd', 'fontBody', 'clockScreen', 'delay', 'a', 'aText', 'drawA'].entries()) odd.screens[1].items.push({ ...odd.screens[0].items[0], id, y: i * 9 });
@@ -492,6 +517,8 @@ async function unit() {
   battery.bg = null;
   busy.screens[0].items.push({ type: 'line', x: 70, y: 60, x2: 90, y2: 60, color: 0xffff });
   const over = await one(busy);
+  const busyApart = (await apart(busy))[0];
+  assert(busyApart.includes('  // lcd.setClipRect(tempX, tempY, tempW, tempH);\n  // drawMain(lcd);\n') && busyApart.includes('  // drawBattery(lcd);\n'));
   assert(/sizeof\(tempText\)\)\) redraw\(68, 50, 132, \d+\);/.test(over) && over.includes('&& shown == this) drawBattery(lcd);') && over.includes('g.setTextColor(0x9F35, 0x1945);'));
 
   const layered = structuredClone(color);

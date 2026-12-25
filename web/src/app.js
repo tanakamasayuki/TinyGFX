@@ -211,9 +211,11 @@ function codeView() {
     L('「作り方」で、描き方やスケッチに入れるものを選びます。そのままでも動きます。', 'Under "How it is made", choose how it draws and what goes in. It runs without changing anything.'),
     L('Arduino IDE で TinyGFX をインストールします。', 'Install TinyGFX in the Arduino IDE.'),
     L('{0} を保存して開き、書き込みます。まず映るかを確かめます。', 'Save {0}, open it and upload. First see that it shows.', sketchFile()),
-    L('あとは自分のものとして書き換えます。変わる文字は、"…" を自分の変数に置き換えます。', 'From there it is yours to change. For text that changes, put your own variable in place of the "…".'),
-    inFolder(store.project) ? L('画面を直したら、もう一度保存します。{0} はそのままで、直した画面のファイルだけが変わります。', 'After a change to a screen, save again. {0} stays as it is, and only the file of that screen changes.', sketchFile())
-      : L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、draw…() の関数だけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its draw…() function over again.')],
+    inFolder(store.project) ? L('{0} の loop() に、値を変える行を書きます。例がコメントで入っています。', 'In loop() of {0}, write the lines that change the values. Examples are there as comments.', sketchFile())
+      : L('あとは自分のものとして書き換えます。変わる文字は、"…" を自分の変数に置き換えます。', 'From there it is yours to change. For text that changes, put your own variable in place of the "…".'),
+    inFolder(store.project) ? L('画面を直したら、もう一度保存します。{0} はそのままで、画面のほうだけが変わります。', 'After a change to a screen, save again. {0} stays as it is; only the screens change.', sketchFile())
+      : store.project.code.form === 'class' ? L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、その画面のクラスだけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its class over again.')
+        : L('書き換えたスケッチを、ここへ読み戻すことはできません。画面を直したら、draw…() の関数だけを写し直します。', 'A changed sketch cannot be read back here. After a change to a screen, copy its draw…() function over again.')],
   h('p', { class: 'dim' }, docLink('GUIDE_BEGINNER', L('何も映らないとき', 'When nothing shows'))));
   if (app.converting) return h('div', { class: 'page' }, help, h('section', { class: 'card' }, h('p', { class: 'dim', style: 'margin:0' }, L('画像を変換しています…', 'Converting the pictures…'))));
   const files = makeFiles(store.project, app.ctx);
@@ -239,6 +241,7 @@ function codeCard(files) {
       !many && button(L('コピー', 'Copy'), () => copy(f.text, f.name)), (many ? canWriteFolder() : canOverwrite()) && button(L('別の場所に保存', 'Save elsewhere'), () => exportSketch(true)),
       button(zipped ? L('ZIP で保存', 'Save as a ZIP') : L('保存', 'Save'), () => exportSketch(), { class: 'primary' })),
     many && h('p', { class: 'dim' }, L('あなたが書くのは {0} だけです。最初に 1 回作り、あとは触りません。ほかのファイルは、保存するたびに、変わったものだけを書き換えます。', 'You write in {0} only: it is made once and then left alone. Of the other files, those that have changed are written again each time you save.', files[0].name), ' ',
+      L('書き方や描き方を変えたときは、{0} の呼び出しも、下の例に合わせて直します。', 'After choosing another form or way of drawing, change the calls in {0} to those shown below.', files[0].name), ' ',
       zipped ? L('2 回目からは、ZIP の中の {0} 以外を置き換えます。', 'From the second time on, replace all but {0} with what is in the ZIP.', files[0].name)
         : !place && L('保存先には、スケッチブックか、スケッチのフォルダーを選びます。スケッチブックなら、中に {0} フォルダーを作ります。', 'Save into your sketchbook, where the folder {0} is made, or into the folder of a sketch.', store.project.name)),
     about?.length > 0 && h('ul', { class: 'warns', style: 'margin-bottom:10px' }, about.map((t) => h('li', {}, t))),

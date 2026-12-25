@@ -1,5 +1,5 @@
 // MonoDisplay, 128x64 - made with TinyGFXBuilder. This file is yours: it is never written over.
-// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+// All of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 // The display, 128x64, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
 #include <TinyGFX.h>
@@ -131,6 +131,7 @@ bool keep(char* to, const char* from, uint16_t room) {
 }
 
 // TinyGFXBuilder 47c0c122
+// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
 const int16_t graphX = 0, graphY = 20, graphW = 128, graphH = 44;
@@ -167,6 +168,8 @@ class MainScreen {
 MainScreen mainScreen;
 
 // TinyGFXBuilder 798b074e
+
+// TinyGFXBuilder ab4b21c2
 
 // Your own drawing on mainScreen, at graphX, graphY, graphW, graphH.
 void drawGraph(TinyGFX& g) {

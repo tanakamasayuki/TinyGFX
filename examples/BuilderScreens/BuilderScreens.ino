@@ -6,8 +6,10 @@
 // Wiring: SDA and SCL to the board's own I2C pins, 3V3 and GND. Address 0x3C.
 //
 // Everything in this file is written by hand. The other files are from
-// TinyGFXBuilder, with "A class for each screen" chosen under "How it is made":
+// TinyGFXBuilder, with "A class for each screen" and "A file for each screen"
+// chosen under "How it is made":
 //
+//   Screens.h       includes the others
 //   MainScreen.h, RecordsScreen.h, AlertScreen.h   one screen each
 //   Display.h       the panel, the wiring, startDisplay()
 //   DisplayData.h   the fonts
@@ -24,9 +26,7 @@
 //
 // So loop() gives every value to every screen each time and does not ask which
 // one is showing. Only what has changed is drawn.
-#include "MainScreen.h"
-#include "RecordsScreen.h"
-#include "AlertScreen.h"
+#include "Screens.h"
 
 const int16_t HOT = 280;  // tenths of a degree, as all temperatures here
 

@@ -399,6 +399,7 @@ g.drawRightString(text, 232, 6, 52);    // 最後の 52 が幅
 | ファイル | 中身 |
 | --- | --- |
 | `BuilderScreens.ino` | 値の計算と、画面の切り替え |
+| `Screens.h` | 下のファイルを読み込むだけ |
 | `MainScreen.h`、`RecordsScreen.h`、`AlertScreen.h` | 画面 1 枚ずつ |
 | `Display.h` | 配線とパネル |
 | `DisplayData.h` | フォント |

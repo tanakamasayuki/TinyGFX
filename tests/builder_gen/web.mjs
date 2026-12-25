@@ -568,9 +568,9 @@ try {
     const byHand = (name, more) => page.evaluate(([n, t]) => { window.disk.has.get('ColorDisplay').has.get(n).text += t; }, [name, more]);
     const answer = async (a) => { await page.locator('#top button.primary').click(); await page.locator(`[data-k=ask-${a}]`).click(); await page.locator('dialog').waitFor({ state: 'detached' }); await settle(); return page.evaluate(() => window.wrote.splice(0)); };
     const move = async () => { await tab('画面'); await page.locator('.list').last().getByRole('button', { name: '値の文字 temp' }).click(); await page.locator('[data-k=item-y]').fill(String(Number(await page.locator('[data-k=item-y]').inputValue()) + 1)); await page.keyboard.press('Tab'); await settle(); };
-    const all = ['ColorDisplay.ino', 'MainScreen.h', 'Display.h', 'DisplayData.h'];
+    const all = ['ColorDisplay.ino', 'Screens.h', 'MainScreen.h', 'Display.h', 'DisplayData.h'];
     assert.deepEqual(await save(), all);
-    assert.deepEqual(await page.evaluate(() => [...window.disk.has.get('ColorDisplay').has.values()].map((f) => [f.name, f.text])), filesInNode('ColorDisplay', { code: { form: 'class' } }).map((f) => [f.name, f.text]));
+    assert.deepEqual(await page.evaluate(() => [...window.disk.has.get('ColorDisplay').has.values()].map((f) => [f.name, f.text])), filesInNode('ColorDisplay', { code: { form: 'class', files: 'each' } }).map((f) => [f.name, f.text]));
     assert.deepEqual(await save(), [], 'what has not changed is written again');
     // A changed layout is in the file of that screen; the .ino is the user's, from the first change by hand on.
     await byHand(all[0], '// mine\n');
@@ -590,7 +590,13 @@ try {
     await page.getByRole('button', { name: '別の場所に保存' }).click();
     await settle();
     assert.deepEqual(await page.evaluate(() => window.wrote.splice(0)), all.slice(1));
-    await page.getByText('Mine.ino に、この行を足します: #include "MainScreen.h"').waitFor();
+    await page.getByText('Mine.ino に、この行を足します: #include "Screens.h"').waitFor();
+    // With one file beside the .ino, the others are not used any more.
+    await page.locator('[data-k=way-two]').click();
+    await settle();
+    assert.deepEqual(await save(), ['Screens.h']);
+    await page.getByText('もう使わないファイル: MainScreen.h, Display.h, DisplayData.h').waitFor();
+    await page.locator('[data-k=undo]').click();
     await page.locator('[data-k=undo]').click();
     await page.evaluate(() => { delete window.showDirectoryPicker; });
   }
@@ -607,22 +613,34 @@ try {
     if (n === 'ColorDisplay') {  // the other form, and back
       const plain = (await sketch()).text;
       await tab('コード');
+      // How the files are divided goes with a function for each screen and with a class.
+      for (const [files, names] of [['two', ['ColorDisplay.ino', 'Screens.h']], ['each', ['ColorDisplay.ino', 'Screens.h', 'MainScreen.h', 'Display.h', 'DisplayData.h']]]) {
+        await page.locator(`[data-k=way-${files}]`).click();
+        await settle();
+        await sameFolder(n, { code: { files } });
+        assert.deepEqual(await page.locator('[data-k^=file-]').allInnerTexts(), names);
+        assert.equal(await page.locator(`[data-k=way-${files}]`).getAttribute('aria-pressed'), 'true');
+      }
+      await shot('files');
+      await page.locator('[data-k=way-one]').click();
       await page.locator('[data-k=way-class]').click();
       await settle();
-      await sameFolder(n, { code: { form: 'class' } });
-      assert.deepEqual(await page.locator('[data-k^=file-]').allInnerTexts(), ['ColorDisplay.ino', 'MainScreen.h', 'Display.h', 'DisplayData.h']);
+      assert((await sketch()).text.includes('class MainScreen {'), 'a class in the .ino');
+      await page.locator('[data-k=way-each]').click();
+      await settle();
+      await sameFolder(n, { code: { form: 'class', files: 'each' } });
+      assert.deepEqual(await page.locator('[data-k^=file-]').allInnerTexts(), ['ColorDisplay.ino', 'Screens.h', 'MainScreen.h', 'Display.h', 'DisplayData.h']);
       assert((await page.locator('pre').last().innerText()).includes('  mainScreen.show();'));
       await page.locator('[data-k="file-MainScreen.h"]').click();
       await settle();
       assert((await page.locator('pre').last().innerText()).includes('class MainScreen {'));
       assert.equal((await downloaded(() => page.getByRole('button', { name: 'これだけ保存' }).click())).name, 'MainScreen.h');
       assert.equal(await page.locator('[data-k=way-class]').getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.locator('.ways.making pre').count(), 2, 'the calls of the functions are shown for a class');
+      assert.equal(await page.locator('.ways.making').first().locator('pre').count(), 0, 'the calls of the functions are shown for a class');
       await shot('class');
       assert.match(await page.locator('[data-k=ram]').innerText(), /CH32V003.*\d+ B.*Uno.*\d+ B/);
       await inFolder();
-      await page.locator('[data-k=undo]').click();  // back to what is not a change
-      await settle();
+      for (let i = 0; i < 5; ++i) { await page.locator('[data-k=undo]').click(); await settle(); }  // back to what was saved: all five choices
       assert.equal((await sketch()).text, plain);
     }
     if (n === 'MinimalDisplay') { await tab('コード'); assert.equal(await page.locator('[data-k=ram]').count(), 0, 'an M5Stack is neither of the two'); }

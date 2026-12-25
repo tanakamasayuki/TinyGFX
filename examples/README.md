@@ -406,6 +406,7 @@ all you connect.
 | File | What is in it |
 | --- | --- |
 | `BuilderScreens.ino` | Working out the values, and switching screens |
+| `Screens.h` | Includes the files below |
 | `MainScreen.h`, `RecordsScreen.h`, `AlertScreen.h` | One screen each |
 | `Display.h` | The wiring and the panel |
 | `DisplayData.h` | The fonts |

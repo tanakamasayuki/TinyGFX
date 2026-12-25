@@ -39,7 +39,7 @@ export async function saveFolder(name, files, elsewhere = false) {
     const [main] = files;
     const used = [...main.text.matchAll(/^#include "(.+)"$/gm)].map((m) => m[1]);
     const had = there.get(main.name);
-    const other = had !== undefined && !used.some((x) => had.includes(`"${x}"`));  // from before it was made of files, or another sketch
+    const other = had !== undefined && !files.some((f) => had.includes(`"${f.name}"`));  // from when it was one file, or another sketch
     const makeIno = had === undefined ? ![...there.keys()].some(isIno) : other || had === ino;
     let todo = files.filter((f) => (f === main ? makeIno : !f.own || !there.has(f.name)) && there.get(f.name) !== f.text);
     const kept = todo.filter((f) => there.has(f.name) && (f === main ? had !== ino : !untouched(there.get(f.name))));

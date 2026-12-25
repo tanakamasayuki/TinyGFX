@@ -2,9 +2,9 @@
 // more: plain TinyGFX calls, one for each item and in the order of the screen,
 // for the user to change. It is not read back, so it needs no names to hold on to.
 //
-// With a function for each screen it is one file. With a class for each screen it
-// is a folder: the .ino is the user's and is written once, and each screen, the
-// panel and the data have a file of their own that can be written again.
+// It is one file, or a folder: then the .ino is the user's and is written once,
+// and what is drawn is beside it, in one file or in one for each screen, that can
+// be written again. In either, a screen is a function or a class.
 import { PANELS } from './panels.js';
 import { codesOf, isName, makeName, shownOnly, surfaceOf } from './model.js';
 import { boxOf } from './check.js';
@@ -153,9 +153,28 @@ function drawLines(screen, { ctx, names, sized, boxes, held = new Map() }, pad) 
 }
 const textCall = (it, f, text, wide) => `draw${{ left: '', center: 'Center', right: 'Right' }[it.align]}String(${text}, ${anchorOf(it)}, ${textTop(f, it)}${wide ? `, ${it.w}` : ''})`;
 
-/** One function that draws a screen. */
-const screenFunction = (screen, name, o) => `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${
-  screen.background === null ? '// Goes over what is on the display.\n' : ''}void ${name}(${o.gfx}& g) {\n${drawLines(screen, o, '  ')}}\n`;
+/** The function that writes a value over the old one, on the colour behind it. */
+const valueFunction = (it, v, { ctx, names, sized, gfx }, pad) => `${pad}void ${v.draw}(${gfx}& g) {\n${pad}  g.setFont(&${names.get(`font ${it.font}`)});\n${
+  sized ? `${pad}  g.setTextSize(${it.size});\n` : ''}${pad}  g.setTextColor(${hex4(it.color)}, ${hex4(v.on)});\n${pad}  g.${textCall(it, ctx.fonts.get(it.font), v.text, true)};\n${pad}}\n`;
+/** What holds a value's text. */
+const valueText = (it, v) => `char ${v.text}[${roomFor(it)}] = ${cString(it.sample)};`;
+const placeOf = (at, x, y, w, h) => `const int16_t ${at}X = ${x}, ${at}Y = ${y}, ${at}W = ${w}, ${at}H = ${h};\n`;
+
+/**
+ * One function that draws a screen. In a file that is written again nothing is to
+ * be changed by hand: there the text of a value is a variable, and how to draw it
+ * alone is there too, as a function or as its place.
+ */
+function screenFunction(screen, name, o) {
+  let s = '';
+  for (const [it, v] of o.held) {
+    if (!screen.items.includes(it)) continue;
+    s += `// The text of ${v.name}, up to ${roomFor(it) - 1} bytes.${it.note ? ` ${inComment(it.note)}` : ''}\n${valueText(it, v)}\n${
+      v.on === undefined ? placeOf(v.name, it.x, textTop(o.ctx.fonts.get(it.font), it), it.w, o.ctx.fonts.get(it.font).lineHeight * it.size) : valueFunction(it, v, o, '')}\n`;
+  }
+  return `${s}${screen.note ? `// ${inComment(screen.note)}\n` : ''}${
+    screen.background === null ? '// Goes over what is on the display.\n' : ''}void ${name}(${o.gfx}& g) {\n${drawLines(screen, o, '  ')}}\n`;
+}
 
 /** What the classes below share. `keeps`: whether there is a value at all. */
 const shared = (keeps) => `
@@ -182,7 +201,7 @@ const roomFor = (it) => ((new TextEncoder().encode(it.sample).length >> 3) + 1) 
  * of the whole screen that `send` then sends.
  */
 function screenClass(screen, { cls, object, below }, o) {
-  const { ctx, names, sized, held, gfx, by, send } = o;
+  const { ctx, held, gfx, by, send } = o;
   const over = below ? `${below}.draw(g); ` : '';
   let s = `${screen.note ? `// ${inComment(screen.note)}\n` : ''}${below ? `// Goes over ${below}.\n` : screen.background === null ? '// Goes over what is on the display.\n' : ''}class ${cls} {\n public:\n`;
   s += by ? '  void show() { shown = this; redraw(0, 0, lcd.width(), lcd.height()); }\n' : `  void show() { shown = this; draw(lcd);${send} }\n`;
@@ -198,10 +217,9 @@ function screenClass(screen, { cls, object, below }, o) {
   s += `  }\n\n  void draw(${gfx}& g) {\n${drawLines(screen, o, '    ')}  }\n`;
   if (values.length) s += '\n private:\n';
   for (const [it, v] of values) {
-    if (v.on === undefined) continue;
-    s += `  void ${v.draw}(${gfx}& g) {\n    g.setFont(&${names.get(`font ${it.font}`)});\n${sized ? `    g.setTextSize(${it.size});\n` : ''}    g.setTextColor(${hex4(it.color)}, ${hex4(v.on)});\n    g.${textCall(it, ctx.fonts.get(it.font), v.text, true)};\n  }\n`;
+    if (v.on !== undefined) s += valueFunction(it, v, o, '  ');
   }
-  for (const [it, v] of values) s += `  char ${v.text}[${roomFor(it)}] = ${cString(it.sample)};\n`;
+  for (const [it, v] of values) s += `  ${valueText(it, v)}\n`;
   return `${s}};\n${cls} ${object};\n`;
 }
 
@@ -258,7 +276,7 @@ function settings({ panel: p, code, screens }, mono, ctx) {
   if (screens.length) {
     if (!items.some((it) => it.size > 1)) say('FONT_SCALE', 0, 'not used here: setTextSize()');
     // Straight to the panel, a value that changes is written over the old one on a colour.
-    if (!items.some((it) => it.bg != null || (it.type === 'value' && !p.bandRows && !(mono && known && code.form === 'plain')))) say('FONT_BG', 0, 'not used here: a colour behind the text');
+    if (!items.some((it) => it.bg != null || (it.type === 'value' && !p.bandRows && !(mono && known && code.form === 'plain' && code.files === 'one')))) say('FONT_BG', 0, 'not used here: a colour behind the text');
   }
   // With these two, a font that does need it would show wrong letters.
   if (!fonts.some((f) => f.sparse)) say('FONT_SPARSE', 0, 'no font here lists its characters; take this out when you add a font');
@@ -267,7 +285,7 @@ function settings({ panel: p, code, screens }, mono, ctx) {
 }
 
 /** Whether the sketch is made of several files. */
-export const inFolder = ({ code, screens }) => code.form === 'class' && screens.length > 0;
+export const inFolder = ({ code }) => code.files !== 'one';
 
 // The last line of a file that may be written again tells whether it was changed by hand.
 const SIGNED = /\n\/\/ TinyGFXBuilder ([0-9a-f]{8})\s*$/;
@@ -303,9 +321,12 @@ export function makeFiles(whole, ctx) {
     names.set(`${kind} ${id}`, made);
     return made;
   };
-  const classes = inFolder(project);
-  if (classes) taken.push('shown', 'keep', 'startDisplay', 'backlightOn');
-  else for (const x of screens) name('draw', x.id);
+  const classes = project.code.form === 'class' && screens.length > 0;
+  const split = inFolder(project);  // the .ino is the user's, and nothing else is
+  const each = project.code.files === 'each';
+  if (classes) taken.push('shown', 'keep');
+  if (split) taken.push('startDisplay', 'backlightOn');
+  if (!classes) for (const x of screens) name('draw', x.id);
   for (const id of ctx.fonts.keys()) name('font', id);
   for (const id of ctx.images.keys()) name('image', id);
   for (const f of project.files) name('file', f.id);
@@ -316,35 +337,37 @@ export function makeFiles(whole, ctx) {
     for (let i = 2; parts(made).some((x) => taken.includes(x)); ++i) made = `${it.id}${i}`;
     taken.push(...parts(made));
     names.set(it, made);
-    if (classes) names.set(`area ${made}`, name('draw', made));
+    if (split) names.set(`area ${made}`, name('draw', made));
   }
   const gfx = project.code.print ? 'TinyGFXPrint' : 'TinyGFX';
   const bands = !!e && p.bandRows > 0;
   const surface = { width, height, mono };
   const objects = new Map();  // screen -> its class, what it is called, and the one it goes over
-  const held = new Map();  // value -> its function, what holds its text, and what draws it
-  if (classes) {
+  const held = new Map();  // value -> what it is called, what holds its text, and what draws it
+  if (classes || each) {  // what a class is called is also the name of its file
     for (const x of screens) {
       const plain = /screen$/i.test(x.id) ? x.id : `${x.id}Screen`;
       let id = plain;
       const both = () => [id[0].toUpperCase() + id.slice(1), id[0].toLowerCase() + id.slice(1)];
-      // Each is a file too, and to some systems Main.h and main.h are one.
+      // To some systems Main.h and main.h are one.
       const met = () => [...objects.values()].some((o) => o.cls.toLowerCase() === id.toLowerCase());
       for (let i = 2; met() || both().some((n) => taken.includes(n) || !isName(n)); ++i) id = `${plain}_${i}`;
       const [cls, object] = both();
       objects.set(x, { cls, object, below: x.background === null && x !== screens[0] ? objects.get(screens[0]).object : null });
-      taken.push(cls, object);
+      if (classes) taken.push(cls, object);
     }
+  }
+  if (classes || split) {
     for (const x of screens) {
-      const scope = [...taken, 'show', 'draw', 'redraw', 'text', 'g', 'x', 'y', 'w', 'h'];
+      const scope = classes ? [...taken, 'show', 'draw', 'redraw', 'text', 'g', 'x', 'y', 'w', 'h'] : taken;
       const flat = !bands ? flatIn(x, surface, ctx) : new Map();
       for (const it of x.items) {
         if (it.type !== 'value' || !ctx.fonts.has(it.font)) continue;
         let made;
-        const all = () => [made, `${made}Text`, `draw${made[0].toUpperCase()}${made.slice(1)}`];
+        const all = () => [`${made}Text`, `draw${made[0].toUpperCase()}${made.slice(1)}`, ...(classes ? [made] : ['X', 'Y', 'W', 'H'].map((c) => made + c))];
         for (let i = 1; !made || all().some((n) => scope.includes(n)); ++i) made = makeName(i > 1 ? `${it.id}${i}` : it.id, 'value');
         scope.push(...all());
-        held.set(it, { name: made, text: all()[1], draw: all()[2], on: flat.get(it) });
+        held.set(it, { name: made, text: all()[0], draw: all()[1], on: flat.get(it) });
       }
     }
   }
@@ -372,9 +395,9 @@ export function makeFiles(whole, ctx) {
     const from = f.name ? `// ${inComment(f.name)}` : '';
     const size = `const size_t ${id}Size = ${f.size};\n`;
     known += `extern const ${f.text ? 'char' : 'uint8_t'} ${id}[];${from && `  ${from}`}\n${size}`;
-    tables += `${classes ? `${from && `${from}\n`}${size}` : ''}${fileSource(f, id)}\n`;
+    tables += `${each ? `${from && `${from}\n`}${size}` : ''}${fileSource(f, id)}\n`;
   }
-  const place = (it) => { const at = names.get(it); return `const int16_t ${at}X = ${it.x}, ${at}Y = ${it.y}, ${at}W = ${it.w}, ${at}H = ${it.h};\n`; };
+  const place = (it) => placeOf(names.get(it), it.x, it.y, it.w, it.h);
 
   const sized = screens.some((x) => x.items.some((it) => it.size > 1));
   const by = mono ? 'panel' : 'canvas';
@@ -384,69 +407,70 @@ export function makeFiles(whole, ctx) {
   };
   const [first] = screens;
   // Last: what the panel holds at power-on is never seen.
-  const light = e && p.backlight ? `  pinMode(${p.backlight.pin}, OUTPUT);${classes ? '' : '  // backlight'}\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n` : '';
-  const black = first?.background === null && !bands ? '  lcd.fillScreen(0x0000);\n' : '';
+  const light = e && p.backlight ? `  pinMode(${p.backlight.pin}, OUTPUT);${split ? '' : '  // backlight'}\n  digitalWrite(${p.backlight.pin}, ${p.backlight.on ? 'HIGH' : 'LOW'});\n` : '';
+  const declared = known && `\n// The data of these is at the end of this file.\n${known}`;
+  const data = tables && `${heading('data')}${tables.trimEnd()}\n`;
+  const common = classes ? shared(held.size > 0) : '';
 
-  if (classes) {
-    const files = [];
-    const put = (name, text, mine = false) => files.push({ name, own: mine, text: mine ? text : signed(text) });
-    const again = 'made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.';
-    const fileOf = (x) => `${objects.get(x).cls}.h`;
-
-    let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. This file is yours: it is never written over.\n${screens.map((x) => `#include "${fileOf(x)}"\n`).join('')}`;
-    for (const x of screens) {
-      for (const it of x.items.filter((it) => it.type === 'area')) {
-        const at = names.get(it);
-        s += `\n// Your own drawing on ${objects.get(x).object}, at ${at}X, ${at}Y, ${at}W, ${at}H.\nvoid ${names.get(`area ${at}`)}(${gfx}& g) {\n  // g.drawRect(${at}X, ${at}Y, ${at}W, ${at}H, 0xFFFF);\n}\n`;
-      }
-    }
-    s += `\nvoid setup() {\n  startDisplay();\n${black}${screens.map((x) => `  ${x === first ? '' : '// '}${objects.get(x).object}.show();\n`).join('')}${light && '  backlightOn();  // last: what the panel holds at power-on is never seen\n'}}\n\n${loop()}`;
-    put(`${n}.ino`, s, true);
-
-    for (const x of screens) {
-      const { below } = objects.get(x);
-      const areas = x.items.filter((it) => it.type === 'area');
-      put(fileOf(x), `// The screen "${x.id}", ${again}\n#pragma once\n#include "Display.h"\n${below ? `#include "${fileOf(first)}"\n` : ''}${
-        areas.length ? `\n// Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.\n${areas.map((it) => `${place(it)}void ${names.get(`area ${names.get(it)}`)}(${gfx}& g) __attribute__((weak));\n`).join('')}` : ''}\n${drawn(x)}`);
-    }
-
-    const start = e ? `\n${panelGlobals(p, e, width, gfx)}\n// Call this first in setup().\ninline void startDisplay() {\n${panelStart(p, e)}}\n${light && `\ninline void backlightOn() {\n${light}}\n`}` : '';
-    put('Display.h', `// The display, ${width}x${height}, and what the screens share, ${again}\n#pragma once\n${head}${tables && '#include "DisplayData.h"\n'}${e ? '' : '#include "OwnDisplay.h"\n'}${start}${shared(held.size > 0)}`);
-    if (!e) put('OwnDisplay.h', `// This file is yours: it is never written over.\n#pragma once\n\n${own}\nvoid startDisplay() {\n  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n}\n`, true);
-    if (tables) put('DisplayData.h', `// The fonts, pictures and files of the screens, ${again}\n#pragma once\n\n${tables.trimEnd()}\n`);
-    return files;
+  if (!split) {
+    const s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n${head}\n${e ? panelGlobals(p, e, width, gfx) : own}${declared}${common}${
+      areas.length ? `\n// Places left free for your own drawing.\n${areas.map(place).join('')}` : ''}${screens.map((x) => `\n${drawn(x)}`).join('')}\nvoid setup() {\n${
+      e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}${show()}${light}}\n\n${loop()}${data}`;
+    return [{ name: `${n}.ino`, own: true, text: s }];
   }
 
-  let s = `// ${n}, ${width}x${height} - made with TinyGFXBuilder. It is yours now: change what you like.\n${head}\n${e ? panelGlobals(p, e, width, gfx) : own}`;
-  if (known) s += `\n// The data of these is at the end of this file.\n${known}`;
-  if (areas.length) s += `\n// Places left free for your own drawing.\n${areas.map(place).join('')}`;
-  for (const x of screens) s += `\n${drawn(x)}`;
+  const files = [];
+  const put = (name, text, mine = false) => files.push({ name, own: mine, text: mine ? text : signed(text) });
+  const again = 'made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.';
+  const fileOf = (x) => `${objects.get(x).cls}.h`;
+  const areasOf = (x) => x.items.filter((it) => it.type === 'area');
+  const about = (x) => (classes ? objects.get(x).object : `the screen "${x.id}"`);
 
-  s += `\nvoid setup() {\n${e ? panelStart(p, e) : '  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n'}`;
-  // In bands the drawing is a function that is called several times over.
-  const send = mono && !bands ? '  panel.display();\n' : '';
-  if (first) {
-    const nameOf = (x) => names.get(`draw ${x.id}`);
-    // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
-    const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
-      : `${by}.render(lcd, ${x.background === null && x !== first ? `[](${gfx}& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
-    s += `${black}  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
-  } else {
+  put(`${n}.ino`, `// ${n}, ${width}x${height} - made with TinyGFXBuilder. This file is yours: it is never written over.\n#include "Screens.h"\n${
+    screens.flatMap((x) => areasOf(x).map((it) => {
+      const at = names.get(it);
+      return `\n// Your own drawing on ${about(x)}, at ${at}X, ${at}Y, ${at}W, ${at}H.\nvoid ${names.get(`area ${at}`)}(${gfx}& g) {\n  // g.drawRect(${at}X, ${at}Y, ${at}W, ${at}H, 0xFFFF);\n}\n`;
+    })).join('')}\nvoid setup() {\n  startDisplay();\n${show()}${light && '  backlightOn();  // last: what the panel holds at power-on is never seen\n'}}\n\n${loop()}`, true);
+
+  const display = `${e ? '' : '#include "OwnDisplay.h"\n'}${e ? `\n${panelGlobals(p, e, width, gfx)}\n// Call this first in setup().\ninline void startDisplay() {\n${panelStart(p, e)}}\n${light && `\ninline void backlightOn() {\n${light}}\n`}` : ''}`;
+  const screenPart = (x) => `${areasOf(x).length ? `\n// Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.\n${
+    areasOf(x).map((it) => `${place(it)}void ${names.get(`area ${names.get(it)}`)}(${gfx}& g) __attribute__((weak));\n`).join('')}` : ''}\n${drawn(x)}`;
+  // The .ino includes this one file: a screen more, or another way to divide them, changes nothing there.
+  if (each) {
+    put('Screens.h', `// All of the screens, ${again}\n#pragma once\n#include "Display.h"\n${screens.map((x) => `#include "${fileOf(x)}"\n`).join('')}`);
+    for (const x of screens) put(fileOf(x), `// The screen "${x.id}", ${again}\n#pragma once\n#include "Display.h"\n${classes && objects.get(x).below ? `#include "${fileOf(first)}"\n` : ''}${screenPart(x)}`);
+    put('Display.h', `// The display, ${width}x${height}${classes ? ', and what the screens share' : ''}, ${again}\n#pragma once\n${head}${tables && '#include "DisplayData.h"\n'}${display}${common}`);
+  } else put('Screens.h', `// The display, ${width}x${height}, and its screens, ${again}\n#pragma once\n${head}${display}${declared}${common}${screens.map(screenPart).join('')}${data}`);
+  if (!e) put('OwnDisplay.h', `// This file is yours: it is never written over.\n#pragma once\n\n${own}\nvoid startDisplay() {\n  lcd.begin();  // SPI.begin() or Wire.begin() first, if it is on one of them\n}\n`, true);
+  if (each && tables) put('DisplayData.h', `// The fonts, pictures and files of the screens, ${again}\n#pragma once\n\n${tables.trimEnd()}\n`);
+  return files;
+
+  /** What setup() shows: the first screen, with the others beside it as comments, or something to see. */
+  function show() {
+    const black = first?.background === null && !bands ? '  lcd.fillScreen(0x0000);\n' : '';
+    if (classes) return `${black}${screens.map((x) => `  ${x === first ? '' : '// '}${objects.get(x).object}.show();\n`).join('')}`;
+    // In bands the drawing is a function that is called several times over.
+    const send = mono && !bands ? '  panel.display();\n' : '';
+    if (first) {
+      const nameOf = (x) => names.get(`draw ${x.id}`);
+      // What goes over another screen has to be drawn together with it: a buffer does not know what is on the display.
+      const call = (x) => (!bands ? `${nameOf(x)}(lcd);`
+        : `${by}.render(lcd, ${x.background === null && x !== first ? `[](${gfx}& g) { ${nameOf(first)}(g); ${nameOf(x)}(g); }` : nameOf(x)});`);
+      return `${black}  ${call(first)}\n${screens.slice(1).map((x) => `  // ${call(x)}\n`).join('')}${send}`;
+    }
     const [font] = ctx.fonts;
-    // Something to see: what was typed in for the font, or else the first of all it has.
+    // What was typed in for the font, or else the first of all it has.
     const typed = font ? codesOf(project.fonts.find((f) => f.id === font[0]).chars) : [];
     const text = font ? String.fromCodePoint(...(typed.length ? typed : font[1].needed).filter((c) => !font[1].absent.includes(c)).slice(0, 8)) : '';
     const body = (g, pad) => (font ? `${pad}${g}.setFont(&${names.get(`font ${font[0]}`)});\n${pad}${g}.setTextColor(0xFFFF);\n${pad}${g}.drawString(${cString(text)}, 8, 8);\n`
       : `${pad}${g}.drawRect(0, 0, ${g}.width(), ${g}.height(), 0xFFFF);\n`);
-    s += bands ? `  ${by}.render(lcd, [](${gfx}& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
+    return bands ? `  ${by}.render(lcd, [](${gfx}& g) {\n${body('g', '    ')}  });\n` : `  lcd.fillScreen(0x0000);\n${body('lcd', '  ')}${send}`;
   }
-  s += `${light}}\n\n${loop()}${tables ? `${heading('data')}${tables.trimEnd()}\n` : ''}`;
-  return [{ name: `${n}.ino`, own: true, text: s }];
 
   /** How to show a change: by the first value there is, or by everything that may change. */
   function loop() {
     let s = '';
-    if (first && (classes || (e && first.background !== null)) && project.code.example !== 'none') {
+    if (first && (classes || ((e || split) && first.background !== null)) && project.code.example !== 'none') {
       const may = [...first.items.filter((it) => it.type === 'value' && ctx.fonts.has(it.font) && it.sample), ...first.items.filter((it) => it.type === 'area')];
       s = may.slice(0, project.code.example === 'all' ? may.length : 1).map((it) => change(it)).join('\n');
     }
@@ -459,6 +483,15 @@ export function makeFiles(whole, ctx) {
       const { object } = objects.get(first);
       return at ? `  // When ${it.id} has changed, draw that part again:\n  // ${object}.redraw(${at}X, ${at}Y, ${at}W, ${at}H);\n`
         : `  // When ${it.id} has changed:\n  // ${object}.${held.get(it).name}(${cString(it.sample)});  // up to ${roomFor(it) - 1} bytes\n`;
+    }
+    if (split) {
+      const v = held.get(it);
+      const where = ['X', 'Y', 'W', 'H'].map((x) => (at ?? v.name) + x).join(', ');
+      const draw = names.get(`draw ${first.id}`);
+      const lines = [v && `snprintf(${v.text}, sizeof(${v.text}), ${cString(it.sample.replace(/%/g, '%%'))});  // up to ${roomFor(it) - 1} bytes`,
+        ...(v?.on !== undefined ? [`${v.draw}(lcd);`] : e && (mono || bands) ? [`${by}.render(lcd, ${draw}, ${where});`] : [`lcd.setClipRect(${where});`, `${draw}(lcd);`, 'lcd.clearClipRect();']),
+        mono && !bands && (!e || v?.on !== undefined) && 'panel.display();'].filter(Boolean);
+      return `  // When ${it.id} has changed, draw that part again:\n${lines.map((x) => `  // ${x}\n`).join('')}`;
     }
     if (mono || bands) {
       return `  // When ${it.id} has changed, draw that part again:\n  // ${by}.render(lcd, ${names.get(`draw ${first.id}`)}, ${

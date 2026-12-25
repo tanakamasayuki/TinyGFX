@@ -1,5 +1,5 @@
 // CheckOled, 128x64 - made with TinyGFXBuilder. This file is yours: it is never written over.
-// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
+// All of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 // The display, 128x64, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #define TINYGFX_MONO_BUFFER_PAGES 0  // 0: the whole screen, as below; for less code
 #include <TinyGFX.h>
@@ -242,6 +242,7 @@ bool keep(char* to, const char* from, uint16_t room) {
 }
 
 // TinyGFXBuilder 27f1a418
+// The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
 const int16_t graphX = 0, graphY = 42, graphW = 128, graphH = 22;
@@ -349,6 +350,8 @@ class AlertScreen {
 AlertScreen alertScreen;
 
 // TinyGFXBuilder 91ab65a6
+
+// TinyGFXBuilder 109ffc6d
 
 // Your own drawing on mainScreen, at graphX, graphY, graphW, graphH.
 void drawGraph(TinyGFX& g) {
