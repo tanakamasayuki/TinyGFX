@@ -2,7 +2,7 @@
 //
 // The controller of the 1.54 inch 200x200 panels GDEH0154D67 / GDEY0154D67 /
 // GDEW0154D67: Waveshare's 1.54inch e-Paper V2, one of the two an M5Stack
-// CoreInk or AirQ comes with. The older GDEW0154M09 is another controller.
+// CoreInk or AirQ comes with. The other, GDEW0154M09, is for DriverJD79653A.h.
 //
 //   #include <SPI.h>
 //   #include <TinyGFX.h>
@@ -31,63 +31,16 @@
 
 #include "DriverEpd.h"
 
-class TinyGFXDriverSSD1681 : public TinyGFXDriverEpd {
+class TinyGFXDriverSSD1681 : public TinyGFXDriverEpdOf<TinyGFXDriverSSD1681> {
  public:
   /// `buffer` is 5,000 bytes for the whole 200x200. With less, give the rows it
   /// holds as `bufferRows` (25 bytes each) and draw with render().
   TinyGFXDriverSSD1681(TinyGFXBus& bus, uint8_t* buffer, int16_t w, int16_t h, int16_t busy,
                        int16_t rst = -1, int16_t bufferRows = 0)
-      : TinyGFXDriverEpd(bus, buffer, w, h, busy, rst, bufferRows, /*busyLevel*/ 1) {}
-
-  bool init() override {
-    if (!configOk()) return false;
-    _bus->init();
-    clearBuffer();
-    return wake();
-  }
-
-  /// Show the buffer. The whole screen flashes black and white and ends up
-  /// clean. Returns as soon as the refresh has started; false when the panel
-  /// does not answer, or the buffer is only a band (use render()).
-  bool display() { return showBuffer(*this, true); }
-
-  /// Show the buffer without the flash: only the pixels that change are driven.
-  /// Traces of old pictures build up, so do a display() now and then - every
-  /// 10 to 20 times, say. The first one after begin() is a display().
-  bool displayFast() { return showBuffer(*this, false); }
-
-  /// Draw a frame and show it, with a buffer of any size: `draw(gfx)` is called
-  /// once per band on white, in whole-screen coordinates, and the refresh comes
-  /// once at the end.
-  ///
-  ///   panel.render(lcd, [](TinyGFX& g) { g.drawString("Hello", 10, 10); });
-  template <class G, class F>
-  bool render(G& gfx, F draw) {
-    Call<G, F> call = {&gfx, &draw};
-    return showBands(*this, &Call<G, F>::go, &call, true);
-  }
-  /// The same without the flash, as displayFast().
-  template <class G, class F>
-  bool renderFast(G& gfx, F draw) {
-    Call<G, F> call = {&gfx, &draw};
-    return showBands(*this, &Call<G, F>::go, &call, false);
-  }
-
-  /// true: deep sleep, about 1 uA. **The picture stays.** Waits for a refresh
-  /// that is still going on. false: wake up again, which needs RST connected;
-  /// the next refresh is a full one.
-  bool setSleep(bool sleep) {
-    if (!sleep) return wake();
-    if (!waitIdle()) return false;
-    const uint8_t mode = 0x01;
-    _bus->beginTransaction();
-    cmdData(0x10, &mode, 1);
-    _bus->endTransaction();
-    return true;
-  }
+      : TinyGFXDriverEpdOf(bus, buffer, w, h, busy, rst, bufferRows, /*busyLevel*/ 1) {}
 
  private:
-  friend class TinyGFXDriverEpd;
+  friend class TinyGFXDriverEpdOf<TinyGFXDriverSSD1681>;
 
   bool wake() {
     resetPanel();
@@ -111,18 +64,16 @@ class TinyGFXDriverSSD1681 : public TinyGFXDriverEpd {
         0x3C, 1, 0x05,                            // the border stays white
         0x18, 1, 0x80,                            // the temperature sensor inside
     };
-    _bus->beginTransaction();
-    for (uint8_t i = 0; i < sizeof(setup);) {
-      const uint8_t n = setup[i + 1];
-      cmdData(setup[i], &setup[i + 2], n);
-      i = (uint8_t)(i + 2 + n);
-    }
-    _bus->endTransaction();
+    sendTable(setup, sizeof(setup));
     return true;
   }
 
-  /// The rows in the buffer, as the picture to come, and as the one shown too
-  /// when `both`.
+  bool sleep() {
+    const uint8_t deep[] = {0x10, 1, 0x01};
+    sendTable(deep, sizeof(deep));
+    return true;
+  }
+
   void sendBuffer(bool both) {
     _bus->beginTransaction();
     if (both) sendRows(0x26);
@@ -140,13 +91,9 @@ class TinyGFXDriverSSD1681 : public TinyGFXDriverEpd {
   /// Clock and high voltage on, temperature read and waveform loaded, show, all
   /// off again: nothing is left running between refreshes.
   void refresh(bool full) {
-    const uint8_t what = full ? 0xF7 : 0xFF;  // display mode 1 or 2
-    _bus->beginTransaction();
-    cmdData(0x22, &what, 1);
-    cmdData(0x20, nullptr, 0);
-    _bus->endTransaction();
-#if defined(ARDUINO)
-    delay(1);  // BUSY needs a moment to rise
-#endif
+    const uint8_t go[] = {0x22, 1, (uint8_t)(full ? 0xF7 : 0xFF),  // display mode 1 or 2
+                          0x20, 0};
+    sendTable(go, sizeof(go));
+    settle();
   }
 };

@@ -1,8 +1,8 @@
-"""E-paper: does what the driver sends make the picture on the glass?
+"""E-paper: does what a driver sends make the picture on the glass?
 
-epd.ino holds a model of an SSD1681 that keeps both of its pictures and moves
-only the pixels in which they differ at a fast refresh, as the panel does. So a
-wrong idea of what is on the glass shows as traces of an old picture.
+epd.ino holds a model of each controller. A model keeps both of its pictures, and
+a pixel that is not driven stays as it is. So a wrong idea of what is on the
+glass shows as traces of an old picture.
 """
 
 from pathlib import Path
@@ -12,7 +12,8 @@ import pytest
 import tgfx_check as tc
 
 SKETCH = Path(__file__).parent
-FRAME = 200 // 8 * 200
+# The bytes of a frame.
+CHIPS = {"ssd1681": 200 // 8 * 200, "jd79653a": 200 // 8 * 200, "ssd1677": 800 // 8 * 480}
 
 
 def test_epd(dut):
@@ -22,33 +23,42 @@ def test_epd(dut):
     dut.expect("TEST done", timeout=60)
     r = tc.report(SKETCH)
 
-    def got(name):
-        return tuple(r[f"{name}_{k}"] for k in ("ok", "wrong", "full", "fast", "pixels"))
+    for chip, whole in CHIPS.items():
+        def one(name, key):
+            return r[f"{chip}_{name}_{key}"]
 
-    # begin() sets the size and shows nothing.
-    assert got("begin") == (1, 0, 0, 0, 0)
-    assert (r["reg01"], r["reg11"], r["reg44"]) == (199, 0x03, 24 << 8)
-    assert (r["reg45"], r["reg45end"], r["reg3C"], r["reg18"]) == (0, 199, 0x05, 0x80)
+        def got(name):
+            return tuple(one(name, k) for k in ("ok", "wrong", "full", "fast", "pixels"))
 
-    # The first is a full one and fills both pictures, whatever was asked for.
-    assert got("first") == (1, 0, 1, 0, 2 * FRAME)
-    for n in range(1, 5):
-        assert got(f"fast{n}") == (1, 0, 0, 1, FRAME), n
-    assert got("full") == (1, 0, 1, 0, 2 * FRAME)
-    assert got("again") == (1, 0, 0, 1, FRAME)
+        # begin() sets the panel up and shows nothing.
+        assert got("begin") == (1, 0, 0, 0, 0), chip
 
-    # Asleep: gives up after a while, having sent nothing. Awake: starts over.
-    assert (r["sleep_ok"], r["sleep_reg"], r["asleep_ok"], r["asleep_bytes"]) == (1, 1, 0, 0)
-    assert got("awake") == (1, 0, 1, 0, 2 * FRAME)
-    assert r["stuck_ok"] == 0
+        # The first is a full one and fills both pictures, whatever was asked for.
+        assert got("first") == (1, 0, 1, 0, 2 * whole), chip
+        for n in range(1, 5):
+            assert got(f"fast{n}") == (1, 0, 0, 1, whole), (chip, n)
+        assert got("full") == (1, 0, 1, 0, 2 * whole), chip
+        assert got("again") == (1, 0, 0, 1, whole), chip
 
-    # Bands: one refresh a frame, the same picture at every rotation.
-    for name, frame in (("band8", FRAME), ("band7", FRAME), ("odd", 16 * 250)):
-        assert got(name) == (1, 0, 2, 3, 7 * frame), name
-        assert (r[f"{name}_display"], r[f"{name}_past_buffer"]) == (0, 0), name
+        # Asleep: gives up after a while, having sent nothing. Awake: starts over.
+        assert (one("sleep", "ok"), one("sleep", "asleep")) == (1, 1), chip
+        assert (one("asleep", "ok"), one("asleep", "bytes")) == (0, 0), chip
+        assert got("awake") == (1, 0, 1, 0, 2 * whole), chip
+        assert one("stuck", "ok") == 0, chip
 
-    for k in ("while_busy", "outside_txn", "cs_high", "past_memory", "open"):
-        assert r[k] == 0, k
+        # Bands: one refresh a frame, the same picture at every rotation.
+        for name, frame in (("band8", whole), ("band7", whole), ("odd", 16 * 250)):
+            assert got(name) == (1, 0, 2, 3, 7 * frame), (chip, name)
+            assert (one(name, "display"), one(name, "past_buffer")) == (0, 0), (chip, name)
 
-    im = tc.image(SKETCH, "first")
-    assert len(im.getcolors()) == 2
+        for k in ("while_busy", "outside_txn", "cs_high", "past_memory", "refused", "open"):
+            assert one("bad", k) == 0, (chip, k)
+
+        im = tc.image(SKETCH, f"{chip}_first")
+        assert len(im.getcolors()) == 2, chip
+
+    # The size, the direction and the window, low byte first.
+    assert {k: r[f"ssd1681_setup_{k}"] for k in ("01", "11", "18", "3C", "44", "45")} == {
+        "01": 199, "11": 3, "18": 0x80, "3C": 0x05, "44": 24 << 8, "45": 199 << 16}
+    assert {k: r[f"ssd1677_setup_{k}"] for k in ("01", "11", "18", "3C", "44", "45")} == {
+        "01": 0x02 << 16 | 479, "11": 1, "18": 0x80, "3C": 0x01, "44": 799 << 16, "45": 479}

@@ -319,27 +319,36 @@ Constructor: `TinyGFXPanel<Name>(TinyGFXBus& bus, uint8_t* buffer, int16_t buffe
 With `bufferPages` set to 0 the buffer covers the whole screen (`kBufferBytes` bytes); with 1 or
 more it is a band of that many pages (`width × bufferPages` bytes).
 
-### E-paper (SSD1681, `TinyGFX/DriverSSD1681.h`)
+### E-paper
 
-The black and white 1.54 inch 200x200 (GDEH0154D67 / GDEY0154D67 / GDEW0154D67: Waveshare's 1.54inch e-Paper V2,
-some M5Stack CoreInk / AirQ). **Not checked on hardware yet.**
+For black and white panels. There is one header per controller, and all are used in the same way. **Not checked on hardware yet.**
+
+| Header | Class | Panel | A refresh takes (full / fast) | SPI at most |
+| --- | --- | --- | --- | --- |
+| `TinyGFX/DriverSSD1681.h` | `TinyGFXDriverSSD1681` | 1.54 inch 200x200: GDEH0154D67 / GDEY0154D67 / GDEW0154D67 (Waveshare's 1.54inch e-Paper V2, some M5Stack CoreInk / AirQ) | about 2.5 s / under 1 s | 20 MHz |
+| `TinyGFX/DriverJD79653A.h` | `TinyGFXDriverJD79653A` | 1.54 inch 200x200: GDEW0154M09 (the other CoreInk / AirQ) | about 1 s / about 0.3 s | 10 MHz |
+| `TinyGFX/DriverSSD1677.h` | `TinyGFXDriverSSD1677` | 4.26 inch 800x480: GDEQ0426T82 (Waveshare's 4.26inch e-Paper, M5Stack PaperMono) | about 1.6 s / about 0.5 s | 20 MHz |
+
+Nothing outside tells which panel a CoreInk or an AirQ has. The sketch in [`tests/manual/epd/`](../tests/manual/epd/) asks, and says so on serial.
 
 | | |
 | --- | --- |
-| `bool display()` | Sends the buffer and refreshes the whole screen with a flash (about 2.5 s). Returns once the refresh has started |
-| `bool displayFast()` | No flash: only the pixels that change are driven (under a second). Faint traces of old pictures build up, so make every 10th to 20th a `display()`. The first one after `begin()` is a full refresh by itself |
+| `bool display()` | Sends the buffer and refreshes the whole screen with a flash. Returns once the refresh has started |
+| `bool displayFast()` | No flash: only the pixels that change are driven. Faint traces of old pictures build up, so make every 10th to 20th a `display()`. The first one after `begin()` is a full refresh by itself |
 | `bool render(gfx, draw)` / `bool renderFast(gfx, draw)` | Draws with `draw(gfx)` on white paper and refreshes as `display()` / `displayFast()` do. With a buffer smaller than the screen, `draw` is called once per band and the refresh comes once at the end |
 | `bool busy()` / `bool waitIdle()` | Still refreshing? / Wait for the end. `display()` and the others wait by themselves, so these are rarely needed |
 | `clearBuffer()` | Makes the buffer white |
 | `bool setSleep(bool)` | `true`: deep sleep. **The picture stays.** `false`: wakes it up (RST has to be connected); the next refresh is a full one |
 
-Constructor: `TinyGFXDriverSSD1681(bus, uint8_t* buffer, w, h, busy, rst = -1, bufferRows = 0)`.
-The buffer is `(width + 7) / 8 × rows` bytes, 5,000 for the whole screen. For a smaller one, pass the rows it holds as
-`bufferRows` and draw with `render()` (8 rows: 200 bytes).
+Constructor: `TinyGFXDriver<Name>(bus, uint8_t* buffer, w, h, busy, rst = -1, bufferRows = 0)`.
+The buffer is `(width + 7) / 8 × rows` bytes: for the whole screen 5,000 at 200x200 and 48,000 at 800x480. For a smaller
+one, pass the rows it holds as `bufferRows` and draw with `render()` (8 rows of 200x200: 200 bytes).
 
 - A color becomes white or black by how bright it is. `TFT_BLACK` text on `TFT_WHITE` looks like ink on paper. Text is
   white by default, so do not forget `lcd.setTextColor(TFT_BLACK)`. Red and blue come out black, yellow and cyan white
-- `TinyGFXBusSPI` may run at 20 MHz at most: pass `20000000` as its fourth argument
+- Keep `TinyGFXBusSPI` within the limit in the table with its fourth argument, `20000000` for example
+- A JD79653A keeps its high voltage on after a refresh. When the next one is not due soon, call `setSleep(true)`. An SSD1681 and an SSD1677 turn theirs off after every refresh
+- On a board where RST hangs on an I2C chip and not on the microcontroller (PaperMono), pass `-1` as `rst`. To wake the panel, pull RST down and up through that chip, then call `setSleep(false)`
 - `false` means that BUSY never let go: a wrong pin, or the panel is asleep
 
 ### Common

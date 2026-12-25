@@ -317,26 +317,35 @@ RAM の RGB565 バッファをパネルとして見せます。
 `bufferPages` を 0 にすると画面全体（`kBufferBytes` バイト）、1 以上ならそのページ数の帯
 （`幅 × bufferPages` バイト）。
 
-### 電子ペーパー（SSD1681、`TinyGFX/DriverSSD1681.h`）
+### 電子ペーパー
 
-1.54 インチ 200x200 の白黒（GDEH0154D67 / GDEY0154D67 / GDEW0154D67。Waveshare の 1.54inch e-Paper V2、M5Stack CoreInk / AirQ の一部）。
-**実機ではまだ確かめていません。**
+白黒のパネル用です。コントローラごとにヘッダが分かれていて、使い方はどれも同じです。**実機ではまだ確かめていません。**
+
+| ヘッダ | クラス | パネル | 更新の時間（全面 / 速い） | SPI の上限 |
+| --- | --- | --- | --- | --- |
+| `TinyGFX/DriverSSD1681.h` | `TinyGFXDriverSSD1681` | 1.54 インチ 200x200。GDEH0154D67 / GDEY0154D67 / GDEW0154D67（Waveshare の 1.54inch e-Paper V2、M5Stack CoreInk / AirQ の一部） | 約 2.5 秒 / 1 秒未満 | 20 MHz |
+| `TinyGFX/DriverJD79653A.h` | `TinyGFXDriverJD79653A` | 1.54 インチ 200x200。GDEW0154M09（CoreInk / AirQ の残り） | 約 1 秒 / 約 0.3 秒 | 10 MHz |
+| `TinyGFX/DriverSSD1677.h` | `TinyGFXDriverSSD1677` | 4.26 インチ 800x480。GDEQ0426T82（Waveshare の 4.26inch e-Paper、M5Stack PaperMono） | 約 1.6 秒 / 約 0.5 秒 | 20 MHz |
+
+CoreInk と AirQ がどちらのパネルかは、外からは分かりません。[`tests/manual/epd/`](../tests/manual/epd/) のスケッチが、調べてシリアルに出します。
 
 | | |
 | --- | --- |
-| `bool display()` | バッファを送り、全面を点滅させて更新する（約 2.5 秒）。更新が始まったら戻る |
-| `bool displayFast()` | 点滅なしで、変わった画素だけを動かす（1 秒未満）。前の絵がうっすら残っていくので、10〜20 回に 1 回は `display()` にする。`begin()` の後の最初の 1 回は、自動で全面更新になる |
+| `bool display()` | バッファを送り、全面を点滅させて更新する。更新が始まったら戻る |
+| `bool displayFast()` | 点滅なしで、変わった画素だけを動かす。前の絵がうっすら残っていくので、10〜20 回に 1 回は `display()` にする。`begin()` の後の最初の 1 回は、自動で全面更新になる |
 | `bool render(gfx, draw)` / `bool renderFast(gfx, draw)` | 白い紙に `draw(gfx)` で描いて、`display()` / `displayFast()` と同じ更新をする。画面より小さいバッファなら、帯の数だけ `draw` を呼び、更新は最後に 1 回 |
 | `bool busy()` / `bool waitIdle()` | 更新中か / 終わるまで待つ。`display()` などは自分で待つので、ふつうは要らない |
 | `clearBuffer()` | バッファを白にする |
 | `bool setSleep(bool)` | `true`: ディープスリープ。**絵は残る**。`false`: 起こす（RST の配線が要る）。その次は全面更新になる |
 
-コンストラクタ: `TinyGFXDriverSSD1681(bus, uint8_t* buffer, w, h, busy, rst = -1, bufferRows = 0)`。
-バッファは `(幅 + 7) / 8 × 行数` バイトで、画面全体なら 5,000 バイト。小さくするときは、入る行数を `bufferRows` に渡し、`render()` で描きます
-（8 行なら 200 バイト）。
+コンストラクタ: `TinyGFXDriver<名前>(bus, uint8_t* buffer, w, h, busy, rst = -1, bufferRows = 0)`。
+バッファは `(幅 + 7) / 8 × 行数` バイトで、画面全体なら 200x200 が 5,000 バイト、800x480 が 48,000 バイト。
+小さくするときは、入る行数を `bufferRows` に渡し、`render()` で描きます（200x200 の 8 行なら 200 バイト）。
 
 - 色は明るさで白と黒に分けます。`TFT_BLACK` の字を `TFT_WHITE` に描くのが、紙にインクの見た目です。文字の色の既定は白なので、`lcd.setTextColor(TFT_BLACK)` を忘れずに。赤と青は黒、黄と水色は白になります
-- `TinyGFXBusSPI` の速さは 20 MHz までです。4 つ目の引数に `20000000` を渡します
+- `TinyGFXBusSPI` の速さは、4 つ目の引数で表の上限以下にします（例: `20000000`）
+- JD79653A は、更新が終わっても高い電圧を出したままです。次の更新まで間が空くなら `setSleep(true)` にします。SSD1681 と SSD1677 は、更新のたびに自分で切ります
+- RST がマイコンではなく I2C のチップなどにつながるボード（PaperMono）では、`rst` を `-1` にします。起こすときは、そのチップで RST を下げて戻してから `setSleep(false)` を呼びます
 - 戻り値が `false` なら、BUSY が戻ってきません。配線が違うか、パネルが眠っています
 
 ### 共通

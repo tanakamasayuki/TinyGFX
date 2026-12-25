@@ -79,7 +79,7 @@ tests/
   monospi/            SPI + SSD1306 / SH1106: transaction and CS etiquette
   softi2c/            the bit-banged I2C waveform, decoded back into bytes
   sh1106/             SH1106 wiring: the same picture an SSD1306 gives
-  epd/                e-paper (SSD1681) on a model with its two pictures and BUSY: old traces show
+  epd/                e-paper (SSD1681, SSD1677, JD79653A) on a model with its two pictures and BUSY: old traces show
   textonly/           TinyGFXText, no buffer: the bytes on the bus against the glyph table
   textonly16/         the same for the big text of TinyGFXText16
   textonly_range/     TINYGFX_TEXT_FIRST / LAST: only that range of characters goes in
@@ -94,7 +94,7 @@ tests/
   build_matrix/       examples compile for ch32v003 / uno / esp32 / m5stack (never run)
   manual/m5stack/     **hardware check sketch.** Not run by pytest (only compiled)
   manual/m5_boards/   **the panels of M5Stack's boards, on real hardware**: the round one, ILI9342E ... (only compiled)
-  manual/epd/         **e-paper on real hardware**: CoreInk, AirQ, a module (only compiled)
+  manual/epd/         **e-paper on real hardware**: CoreInk, AirQ, PaperMono, a module (only compiled)
   manual/builder_*/   **what TinyGFXBuilder gives, to look at on hardware**, one way of drawing after another (only compiled)
 ```
 

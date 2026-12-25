@@ -5,7 +5,7 @@
 // white. The buffer here has the same layout, so a row goes out as it is.
 //
 // What sets e-paper apart is that sending the picture and showing it are two
-// things. A refresh takes from half a second to several, and the panel
+// things. A refresh takes from a third of a second to several, and the panel
 // must be left alone until its BUSY line lets go. So:
 //
 //   - display() sends the buffer, starts the refresh and **returns at once**.
@@ -17,7 +17,8 @@
 // ink on paper, and a scene made for a colour panel stays readable: red and
 // blue come out black, yellow and cyan white.
 //
-// The controller supplies three things: init(), sendBuffer() and refresh().
+// The controller supplies four things: wake(), sleep(), sendBuffer() and
+// refresh(). What a sketch calls is at the end of this file and the same for all.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -159,26 +160,23 @@ class TinyGFXDriverEpd : public TinyGFXTarget {
     if (n) _bus->writeData(d, n);
   }
 
-  // The panel remembers two pictures, the one shown and the one to come, and a
-  // fast refresh moves only the pixels in which they differ. After a reset
-  // nothing is known of either, so the first refresh is a full one whatever was
-  // asked for. It sends both.
-  //
-  // Every refresh sends the whole screen. That is a few milliseconds against
-  // several hundred, and it is what makes keeping track of what changed
-  // unnecessary: the panel swaps its two pictures at a fast refresh, so
-  // sending a part would leave the frame before last around it.
+  /// Commands from a table: command, number of arguments, arguments.
+  void sendTable(const uint8_t* table, uint8_t size) {
+    _bus->beginTransaction();
+    while (size) {
+      const uint8_t n = table[1];
+      cmdData(table[0], table + 2, n);
+      table += 2 + n;
+      size = (uint8_t)(size - 2 - n);
+    }
+    _bus->endTransaction();
+  }
 
-  template <class Panel>
-  static bool showBuffer(Panel& panel, bool full) {
-    TinyGFXDriverEpd& self = panel;
-    if (self._bandRows != self._natH) return false;  // a band: use render()
-    if (!self.waitIdle()) return false;
-    if (!self._known) full = true;
-    panel.sendBuffer(full);
-    panel.refresh(full);
-    self._known = true;
-    return true;
+  /// After a command that sets BUSY, which needs a moment to move.
+  static void settle() {
+#if defined(ARDUINO)
+    delay(1);
+#endif
   }
 
   template <class G, class F>
@@ -187,24 +185,6 @@ class TinyGFXDriverEpd : public TinyGFXTarget {
     F* draw;
     static void go(void* self) { Call& c = *static_cast<Call*>(self); (*c.draw)(*c.gfx); }
   };
-
-  /// One loop however many drawing functions the sketch has.
-  template <class Panel>
-  static bool showBands(Panel& panel, void (*draw)(void*), void* ctx, bool full) {
-    TinyGFXDriverEpd& self = panel;
-    if (!self.waitIdle()) return false;
-    if (!self._known) full = true;
-    for (self._bandTop = 0; self._bandTop < self._natH;
-         self._bandTop = (int16_t)(self._bandTop + self._bandRows)) {
-      self.clearBuffer();
-      draw(ctx);
-      panel.sendBuffer(full);
-    }
-    self._bandTop = 0;
-    panel.refresh(full);
-    self._known = true;
-    return true;
-  }
 
   /// One past the last row the buffer stands for, on the screen.
   int16_t bandEnd() const {
@@ -254,4 +234,99 @@ class TinyGFXDriverEpd : public TinyGFXTarget {
   uint16_t _cx = 0;
   uint16_t _cy = 0;
   uint8_t _rotation = 0;
+};
+
+/// What a sketch calls. `Panel` is the driver itself, which has
+///
+///   bool wake()              reset, set up; the screen stays as it was
+///   bool sleep()             deep sleep, from which only a reset wakes it
+///   void sendBuffer(both)    the rows in the buffer, as the picture to come,
+///                            and as the one shown too when `both`
+///   void refresh(full)       start to show it; BUSY is set when this returns
+template <class Panel>
+class TinyGFXDriverEpdOf : public TinyGFXDriverEpd {
+ public:
+  bool init() override {
+    if (!configOk()) return false;
+    _bus->init();
+    clearBuffer();
+    return self().wake();
+  }
+
+  /// Show the buffer. The whole screen flashes black and white and ends up
+  /// clean. Returns as soon as the refresh has started; false when the panel
+  /// does not answer, or the buffer is only a band (use render()).
+  bool display() { return show(true); }
+
+  /// Show the buffer without the flash: only the pixels that change are driven.
+  /// Traces of old pictures build up, so do a display() now and then - every
+  /// 10 to 20 times, say. The first one after begin() is a display().
+  bool displayFast() { return show(false); }
+
+  /// Draw a frame and show it, with a buffer of any size: `draw(gfx)` is called
+  /// once per band on white, in whole-screen coordinates, and the refresh comes
+  /// once at the end.
+  ///
+  ///   panel.render(lcd, [](TinyGFX& g) { g.drawString("Hello", 10, 10); });
+  template <class G, class F>
+  bool render(G& gfx, F draw) {
+    Call<G, F> call = {&gfx, &draw};
+    return showBands(&Call<G, F>::go, &call, true);
+  }
+  /// The same without the flash, as displayFast().
+  template <class G, class F>
+  bool renderFast(G& gfx, F draw) {
+    Call<G, F> call = {&gfx, &draw};
+    return showBands(&Call<G, F>::go, &call, false);
+  }
+
+  /// true: deep sleep, about 1 uA. **The picture stays.** Waits for a refresh
+  /// that is still going on. false: wake up again, which needs RST connected;
+  /// the next refresh is a full one.
+  bool setSleep(bool sleep) {
+    if (!sleep) return self().wake();
+    return waitIdle() && self().sleep();
+  }
+
+ protected:
+  using TinyGFXDriverEpd::TinyGFXDriverEpd;
+  ~TinyGFXDriverEpdOf() = default;
+
+ private:
+  Panel& self() { return *static_cast<Panel*>(this); }
+
+  // The panel remembers two pictures, the one shown and the one to come, and a
+  // fast refresh moves only the pixels in which they differ. After a reset
+  // nothing is known of either, so the first refresh is a full one whatever was
+  // asked for. It sends both.
+  //
+  // Every refresh sends the whole screen. That is a few milliseconds against
+  // several hundred, and it is what makes keeping track of what changed
+  // unnecessary: the two pictures change places at a fast refresh, so sending a
+  // part would leave the frame before last around it.
+
+  bool show(bool full) {
+    if (_bandRows != _natH) return false;  // a band: use render()
+    if (!waitIdle()) return false;
+    if (!_known) full = true;
+    self().sendBuffer(full);
+    self().refresh(full);
+    _known = true;
+    return true;
+  }
+
+  /// One loop however many drawing functions the sketch has.
+  bool showBands(void (*draw)(void*), void* ctx, bool full) {
+    if (!waitIdle()) return false;
+    if (!_known) full = true;
+    for (_bandTop = 0; _bandTop < _natH; _bandTop = (int16_t)(_bandTop + _bandRows)) {
+      clearBuffer();
+      draw(ctx);
+      self().sendBuffer(full);
+    }
+    _bandTop = 0;
+    self().refresh(full);
+    _known = true;
+    return true;
+  }
 };

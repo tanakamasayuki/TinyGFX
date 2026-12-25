@@ -109,7 +109,7 @@ The configuration sketches are in `tests/constructs/`.
 | `clifont/`, `u8g2/` | Fonts produced by the real font tools can be drawn |
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
-| `epd/` | What goes to an e-paper panel, on a model of the controller with its two pictures and BUSY: no traces of an old picture, nothing sent during a refresh or in sleep |
+| `epd/` | What goes to an e-paper panel, on a model of the controller (SSD1681, SSD1677, JD79653A) with its two pictures and BUSY: no traces of an old picture, nothing sent during a refresh or in sleep |
 | `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
 | `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
 | `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
@@ -279,14 +279,16 @@ The power chips are set in the order M5GFX does it. A chip it does not know is s
 
 ### E-paper — `tests/manual/epd/`
 
-The 200x200 SSD1681 has not been seen on glass either. A CoreInk or an AirQ comes with one of two panels, and nothing
-outside tells which. The sketch asks when it starts; if it is the one TinyGFX cannot drive (GDEW0154M09), it says so and stops.
+The three e-paper drivers have not been seen on glass either. A CoreInk or an AirQ comes with one of two panels, and nothing
+outside tells which. The sketch asks when it starts and goes on with the driver that suits it (SSD1681 or JD79653A).
 
 | Board | Profile | Before building |
 | --- | --- | --- |
 | CoreInk | `coreink` | nothing |
 | AirQ | `airq` | uncomment `#define BOARD_AIRQ` at the top |
+| PaperMono | `papermono` | uncomment `#define BOARD_PAPERMONO` at the top |
 | a 1.54 inch module | `module` | write your pins under `// a module` in the sketch |
+| a 4.26 inch module | `module` | uncomment `#define MODULE_426` and write your pins below it |
 
 It goes round once and stops, to spare the panel. Press reset to see it again.
 
@@ -298,8 +300,8 @@ It goes round once and stops, to spare the panel. Press reset to see it again.
 | 4 bands | The picture of step 3 once more |
 | 5 sleep | The picture stays for 10 seconds, then changes to `5 awake` |
 
-Step 2 is the one that matters most. If traces remain, the panel does not swap its two pictures by itself and the driver
-has to be mended. Serial (115200) tells how long each refresh took.
+Step 2 is the one that matters most. If traces remain, the two pictures in the panel do not change places as the driver
+thinks, and the driver has to be mended. Serial (115200) tells how long each refresh took.
 
 ### Looking at what TinyGFXBuilder gives — `tests/manual/builder_m5stack/`, `builder_oled/`
 

@@ -17,6 +17,15 @@ profiles:
       - dir: ../../../
       - dir: ../../common_libs/tgfx_font
 
+  papermono:
+    fqbn: esp32:esp32:esp32s3
+    platforms:
+      - platform: esp32:esp32 (3.3.11)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    libraries:
+      - dir: ../../../
+      - dir: ../../common_libs/tgfx_font
+
   module:
     fqbn: esp32:esp32:esp32
     platforms:
