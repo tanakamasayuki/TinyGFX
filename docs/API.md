@@ -351,6 +351,56 @@ one, pass the rows it holds as `bufferRows` and draw with `render()` (8 rows of 
 - On a board where RST hangs on an I2C chip and not on the microcontroller (PaperMono), pass `-1` as `rst`. To wake the panel, pull RST down and up through that chip, then call `setSleep(false)`
 - `false` means that BUSY never let go: a wrong pin, or the panel is asleep
 
+### E-paper, sixteen greys (IT8951)
+
+The controller that comes with e-paper of 6 inches and up: M5Stack's Paper (960x540), and panels with an IT8951 board.
+It is called almost like the black and white ones, has greys, and can refresh a part of the screen. **Not checked on hardware yet.**
+
+```cpp
+#include <SPI.h>
+#include <TinyGFX.h>
+#include <TinyGFX/DriverIT8951.h>
+
+uint8_t buffer[960 / 2 * 48];   // a band of 48 rows: 23,040 bytes
+TinyGFXDriverIT8951 panel(SPI, buffer, 960, 540, /*cs*/ 15, /*busy*/ 27, /*rst*/ 23, /*rows*/ 48);
+TinyGFX lcd(panel);
+
+void draw(TinyGFX& g) {
+  g.fillCircle(200, 200, 80, g.color565(128, 128, 128));   // a grey disc
+}
+
+void setup() {
+  SPI.begin(14, 13, 12, -1);    // SCK, MISO, MOSI. MISO is needed
+  lcd.begin();
+  panel.render(lcd, draw);
+}
+void loop() {}
+```
+
+| | |
+| --- | --- |
+| `bool render(gfx, draw)` | Draws with `draw(gfx)` on white paper and shows it in sixteen greys, with a flash: about 0.45 s |
+| `bool renderFast(gfx, draw)` | Black and white only, without a flash: about 0.26 s. Faint traces of old pictures build up, so do a `render()` now and then |
+| `bool render(gfx, draw, x, y, w, h)` / `bool renderFast(gfx, draw, x, y, w, h)` | Draws and refreshes this part only; nothing outside moves. `draw` can be the one for the whole screen, and should be: along the rows of the panel the part grows to multiples of 8 |
+| `bool display()` / `bool displayFast()` | With a buffer for the whole screen only: draw whenever you like, then show it. `displayFast()` sends just what has been drawn since the last time |
+| `busy()`, `waitIdle()`, `clearBuffer()`, `setSleep(bool)` | As for the black and white ones |
+
+Constructor: `TinyGFXDriverIT8951(SPI, uint8_t* buffer, w, h, cs, busy, rst = -1, bufferRows = 0, freq = 20000000)`.
+It takes `SPI` itself, not a bus of TinyGFX. `w` is a multiple of 8.
+
+The buffer is `width / 2 × rows` bytes. At 960x540:
+
+| Buffer | Size | How to draw |
+| --- | --- | --- |
+| A band of 48 rows (48 as `bufferRows`) | 23,040 bytes | `render()` / `renderFast()`; `draw` is called 12 times for a screen |
+| The whole screen (no `bufferRows`) | 259,200 bytes | `display()` / `displayFast()` as well. On an ESP32 it goes in PSRAM |
+
+- **The first refresh after `begin()` clears the screen to white before it**, which takes about 2 s. The controller works from the difference to the picture before, and after a reset it does not know what that was
+- A color becomes one of sixteen greys by how bright it is. `renderFast()` divides black from white where the black and white panels do
+- SPI at 24 MHz at most. It is read from at 2 MHz whatever `freq` is
+- `begin()` returns `false` when the controller does not answer: look at MISO and BUSY
+- Not for a CH32V003, whose core has no SPI library
+
 ### Common
 
 | | |

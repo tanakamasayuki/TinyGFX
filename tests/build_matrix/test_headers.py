@@ -27,7 +27,7 @@ SRC = tb.REPO / "src" / "TinyGFX"
 
 # A header that pulls in an Arduino bus needs that library on the core.
 # The CH32V003 core has no SPI library.
-NEEDS_SPI = {"BusSPI.h"}
+NEEDS_SPI = {"BusSPI.h", "DriverIT8951.h"}
 
 # The target cores. **Not settling for the host alone** is the whole point.
 CORES = [

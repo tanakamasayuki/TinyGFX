@@ -110,6 +110,7 @@ The configuration sketches are in `tests/constructs/`.
 | `image_fmt/`, `image_oracle/` | Same picture with every encoding. The converter's output matches the tool's own pixels |
 | `hostbus/`, `monospi/`, `softi2c/`, `i2c/` | Captures the bytes sent by the real buses and turns them back into a picture. Transaction etiquette |
 | `epd/` | What goes to an e-paper panel, on a model of the controller (SSD1681, SSD1677, JD79653A) with its two pictures and BUSY: no traces of an old picture, nothing sent during a refresh or in sleep |
+| `epd_it8951/` | The words an IT8951 is sent, on a model of it with its picture memory: the greys are right, nothing outside a part moves, nothing is sent while BUSY is low or during a refresh |
 | `builder_color/`, `builder_mono/` | What TinyGFXBuilder's sample sketches draw when run from `setup()` on the host core: the same as the page's preview to the pixel, nothing left behind by a shorter value |
 | `builder_size/` | Sketches exported with all sorts of settings build as they are on each MCU |
 | `builder_gen/` | The sample sketches are up to date; sketches exported with all sorts of settings draw the same as the preview, directly and in bands; the page is used from start to finish in Chrome (skipped without Node or Chrome) |
@@ -279,9 +280,9 @@ The screen changes every 5 seconds.
 
 The power chips are set in the order M5GFX does it. A chip it does not know is sent nothing.
 
-### E-paper — `tests/manual/epd/`
+### E-paper — `tests/manual/epd/`, `tests/manual/it8951/`
 
-The three e-paper drivers have not been seen on glass either. A CoreInk or an AirQ comes with one of two panels, and nothing
+The three drivers for black and white e-paper have not been seen on glass either. A CoreInk or an AirQ comes with one of two panels, and nothing
 outside tells which. The sketch asks when it starts and goes on with the driver that suits it (SSD1681 or JD79653A).
 
 | Board | Profile | Before building |
@@ -301,6 +302,14 @@ It goes round once and stops, to spare the panel. Press reset to see it again.
 | 3 full, then fast | Only the slanted line and the ring on the right |
 | 4 bands | The picture of step 3 once more |
 | 5 sleep | The picture stays for 10 seconds, then changes to `5 awake` |
+
+`it8951/` is for the IT8951 with its sixteen greys. For an M5Stack Paper use the profile `paper`, with nothing to prepare;
+for others `module`, with your pins and size written under `// a module`. Besides the rotations and the sleep, look at these:
+
+| Step | What to look at |
+| --- | --- |
+| 2 greys | Sixteen steps from black to white, no two the same |
+| 4 a part | Only the number in the box changes; **nothing outside the box moves or flashes** |
 
 Step 2 is the one that matters most. If traces remain, the two pictures in the panel do not change places as the driver
 thinks, and the driver has to be mended. Serial (115200) tells how long each refresh took.

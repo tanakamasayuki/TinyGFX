@@ -78,6 +78,7 @@ tests/
   softi2c/            ビットバン I2C の波形を復号してバイト列に戻す
   sh1106/             SH1106 の配線。SSD1306 と同じ絵になること
   epd/                電子ペーパー（SSD1681・SSD1677・JD79653A）。2 面の記憶と BUSY を持つ模型に映して、残像まで見る
+  epd_it8951/         16 階調の電子ペーパー（IT8951）。絵のメモリを持つ模型に映す。範囲の外が動かないことも見る
   textonly/           バッファ無しの `TinyGFXText`。バスに流れたバイトを画に戻して字形表と比べる
   textonly16/         同じく大きい字の `TinyGFXText16`
   textonly_range/     `TINYGFX_TEXT_FIRST` / `LAST` で、その範囲の字だけが入ること
@@ -92,6 +93,7 @@ tests/
   manual/m5stack/     **実機検証スケッチ。** pytest では走らない（ビルドだけ検査する）
   manual/m5_boards/   **M5Stack のボードのパネルを実機で確かめるスケッチ。** 丸型・ILI9342E など（ビルドだけ検査する）
   manual/epd/         **電子ペーパーを実機で確かめるスケッチ。** CoreInk・AirQ・PaperMono・モジュール（ビルドだけ検査する）
+  manual/it8951/      **同じく 16 階調の電子ペーパー。** M5Stack Paper・モジュール（ビルドだけ検査する）
   manual/builder_*/   **TinyGFXBuilder の出力を実機で見るスケッチ。** 描き方を順に切り替える（ビルドだけ検査する）
 ```
 

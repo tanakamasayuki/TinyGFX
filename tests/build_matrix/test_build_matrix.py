@@ -30,6 +30,7 @@ PROFILE_CORE = {
     "core2": "esp32:esp32:m5stack_core2",
     "dial": "esp32:esp32:m5stack_dial",
     "coreink": "esp32:esp32:m5stack_coreink",
+    "paper": "esp32:esp32:m5stack_paper",
 }
 
 CASES = (
@@ -59,7 +60,7 @@ def test_example_builds(profile, example):
 @pytest.mark.parametrize("name,profile", [("m5stack", "m5stack"), ("builder_m5stack", "m5stack"), ("builder_oled", "esp32"),
                                           # Its power code is compiled for every board; the panels are these two.
                                           ("m5_boards", "core2"), ("m5_boards", "dial"),
-                                          ("epd", "coreink")])
+                                          ("epd", "coreink"), ("it8951", "paper")])
 def test_manual_sketch_builds(name, profile):
     """The sketches to look at on real hardware (`tests/manual/`) have not rotted.
 

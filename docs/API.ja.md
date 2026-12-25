@@ -348,6 +348,56 @@ CoreInk と AirQ がどちらのパネルかは、外からは分かりません
 - RST がマイコンではなく I2C のチップなどにつながるボード（PaperMono）では、`rst` を `-1` にします。起こすときは、そのチップで RST を下げて戻してから `setSleep(false)` を呼びます
 - 戻り値が `false` なら、BUSY が戻ってきません。配線が違うか、パネルが眠っています
 
+### 電子ペーパー、16 階調（IT8951）
+
+6 インチ以上の電子ペーパーに付いているコントローラです。M5Stack Paper（960x540）や、IT8951 のボードが付いたパネルで使います。
+白黒のものと呼び方はほぼ同じで、灰色が出せ、画面の一部だけを更新できます。**実機ではまだ確かめていません。**
+
+```cpp
+#include <SPI.h>
+#include <TinyGFX.h>
+#include <TinyGFX/DriverIT8951.h>
+
+uint8_t buffer[960 / 2 * 48];   // 48 行の帯: 23,040 バイト
+TinyGFXDriverIT8951 panel(SPI, buffer, 960, 540, /*cs*/ 15, /*busy*/ 27, /*rst*/ 23, /*rows*/ 48);
+TinyGFX lcd(panel);
+
+void draw(TinyGFX& g) {
+  g.fillCircle(200, 200, 80, g.color565(128, 128, 128));   // 灰色の円
+}
+
+void setup() {
+  SPI.begin(14, 13, 12, -1);    // SCK, MISO, MOSI。MISO も要る
+  lcd.begin();
+  panel.render(lcd, draw);
+}
+void loop() {}
+```
+
+| | |
+| --- | --- |
+| `bool render(gfx, draw)` | 白い紙に `draw(gfx)` で描いて、16 階調で出す。点滅する。約 0.45 秒 |
+| `bool renderFast(gfx, draw)` | 点滅なしで、白と黒だけで出す。約 0.26 秒。前の絵がうっすら残っていくので、ときどき `render()` にする |
+| `bool render(gfx, draw, x, y, w, h)` / `bool renderFast(gfx, draw, x, y, w, h)` | その範囲だけを描いて更新する。外は動かない。`draw` は画面全体を描くときと同じものでよい（パネルの横方向は 8 の倍数に広がるため） |
+| `bool display()` / `bool displayFast()` | 画面全体のバッファのときだけ使える。好きなときに描いておいて出す。`displayFast()` は、前に出してから描いた範囲だけを送る |
+| `busy()`・`waitIdle()`・`clearBuffer()`・`setSleep(bool)` | 白黒のものと同じ |
+
+コンストラクタ: `TinyGFXDriverIT8951(SPI, uint8_t* buffer, w, h, cs, busy, rst = -1, bufferRows = 0, freq = 20000000)`。
+バスのクラスは使わず、`SPI` を直接渡します。`w` は 8 の倍数にします。
+
+バッファは `幅 / 2 × 行数` バイトで、960x540 なら次のとおりです。
+
+| バッファ | 大きさ | 描き方 |
+| --- | --- | --- |
+| 48 行の帯（`bufferRows` に 48） | 23,040 バイト | `render()` / `renderFast()`。`draw` は 1 画面で 12 回呼ばれる |
+| 画面全体（`bufferRows` を省く） | 259,200 バイト | 上に加えて `display()` / `displayFast()`。ESP32 では PSRAM に置く |
+
+- **`begin()` の後の最初の 1 回は、先に画面を白く消します。** 約 2 秒かかります。コントローラは前の絵との差で動かしますが、リセットの後は前の絵を知らないためです
+- 色は明るさで 16 段に分けます。`renderFast()` の白と黒の境目は、白黒の電子ペーパーと同じです
+- SPI の上限は 24 MHz です。読み出しは、`freq` に関係なく 2 MHz です
+- `begin()` が `false` なら、コントローラが答えていません。MISO と BUSY の配線を見てください
+- SPI のライブラリが無い CH32V003 では使えません
+
 ### 共通
 
 | | |
