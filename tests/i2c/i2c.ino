@@ -178,6 +178,13 @@ void setup() {
   lcd.fillRect(0, 0, 8, 24, TFT_WHITE);   // the top left after rotating
   panel.display();
   shot("rot1");
+  for (uint8_t rot = 2; rot < 4; ++rot) {
+    lcd.setRotation(rot);
+    panel.clearBuffer(false);
+    lcd.fillRect(0, 0, 8, 24, TFT_WHITE);
+    panel.display();
+    shot(rot == 2 ? "rot2" : "rot3");
+  }
   lcd.setRotation(0);
 
   // --- fillRect's fast path must match drawing pixel by pixel ---------------

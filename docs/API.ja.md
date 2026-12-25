@@ -94,7 +94,7 @@ lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);   // 画面のぶんだけ塗�
 | `TinyGFX(TinyGFXTarget& panel)` | |
 | `bool begin()` | 上記 |
 | `int16_t width()` / `height()` | 回転を反映した大きさ |
-| `void setRotation(uint8_t r)` / `uint8_t getRotation()` | 0〜3。1 と 3 は幅と高さが入れ替わる |
+| `void setRotation(uint8_t r)` / `uint8_t getRotation()` | 0〜3。1 増えるごとに、絵が時計回りに 90 度回る。1 と 3 は幅と高さが入れ替わる |
 | `void startWrite()` / `endWrite()` | バスの転送をまとめる。入れ子にできる（回数を数えている） |
 | `static constexpr uint16_t color565(r, g, b)` | 0〜255 の RGB から RGB565 を作る。コンパイル時に計算される |
 

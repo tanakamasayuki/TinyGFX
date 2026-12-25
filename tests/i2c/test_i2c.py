@@ -66,10 +66,15 @@ def test_i2c(dut):
     assert scene[96, 32 - 13] == BLACK, "the circle is bigger than its radius"
     assert scene[64, 40] == BLACK, "somewhere that should be empty was painted"
 
-    # At rotation 1, (0,0)-(7,23) is x=0..23 / y=56..63 in panel coordinates
-    rot = tc.image(SKETCH, "rot1").load()
-    assert rot[0, 63] == WHITE and rot[23, 56] == WHITE, "the rotated rectangle is in the wrong place"
-    assert rot[24, 63] == BLACK and rot[0, 55] == BLACK, "the rotated rectangle spilled"
+    # The rectangle (0,0)-(7,23), as it lies on the glass. Each rotation turns the
+    # picture a quarter **clockwise**, as on a colour panel (MADCTL MV|MX for 1)
+    # and in Adafruit_SSD1306 and LovyanGFX: its top left corner goes to the top
+    # right of the glass, then the bottom right, then the bottom left.
+    for name, box in (("rot1", (W - 24, 0, W, 8)), ("rot2", (W - 8, H - 24, W, H)), ("rot3", (0, H - 8, 24, H))):
+        im = tc.image(SKETCH, name)
+        lit = im.convert("L").point(lambda v: 255 if v > 127 else 0).getbbox()
+        assert lit == box, f"{name}: the rectangle is at {lit}, not {box}"
+        assert {c for _, c in im.crop(box).getcolors()} == {WHITE}, f"{name}: the rectangle has holes"
 
     # The fast path (byte-wise filling) must match drawing pixel by pixel:
     # six rectangles across four rotations. **Faster, and not one bit different.**

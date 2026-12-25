@@ -275,6 +275,8 @@ lcd.fillRect(0, 0, 50, 50, SKY);
 lcd.setRotation(1);   // 0..3. 1 and 3 are landscape
 ```
 
+Each step turns the picture 90 degrees clockwise. If it is upside down, use 3 instead of 1, or 1 instead of 3.
+
 ## 7. Drawing text
 
 **TinyGFX contains no fonts.** To draw text, make one font file and put it in your

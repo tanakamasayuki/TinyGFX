@@ -95,7 +95,7 @@ If nothing is left after clipping, nothing is sent.
 | `TinyGFX(TinyGFXTarget& panel)` | |
 | `bool begin()` | See above |
 | `int16_t width()` / `height()` | Size after rotation |
-| `void setRotation(uint8_t r)` / `uint8_t getRotation()` | 0–3. 1 and 3 swap width and height |
+| `void setRotation(uint8_t r)` / `uint8_t getRotation()` | 0–3. Each step turns the picture 90 degrees clockwise. 1 and 3 swap width and height |
 | `void startWrite()` / `endWrite()` | Groups bus transfers. Can be nested (a counter is kept) |
 | `static constexpr uint16_t color565(r, g, b)` | Makes RGB565 from 0–255 RGB. Computed at compile time |
 

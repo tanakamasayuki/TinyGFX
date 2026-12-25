@@ -405,12 +405,13 @@ class TinyGFXDriverPaged : public TinyGFXTarget {
   /// a 32-row panel and the picture is squeezed into half the glass.
   uint8_t multiplexRatio() const { return (uint8_t)(_natH - 1); }
 
-  /// Logical coordinates to buffer coordinates. Rotation lives here.
+  /// Logical coordinates to buffer coordinates. Rotation lives here: each step
+  /// turns the picture a quarter clockwise, as MADCTL does on a colour panel.
   void toBuffer(int16_t x, int16_t y, int16_t* fx, int16_t* fy) const {
     switch (_rotation) {
-      case 1:  *fx = y;                        *fy = (int16_t)(_natH - 1 - x); break;
+      case 1:  *fx = (int16_t)(_natW - 1 - y); *fy = x;                        break;
       case 2:  *fx = (int16_t)(_natW - 1 - x); *fy = (int16_t)(_natH - 1 - y); break;
-      case 3:  *fx = (int16_t)(_natW - 1 - y); *fy = x;                        break;
+      case 3:  *fx = y;                        *fy = (int16_t)(_natH - 1 - x); break;
       default: *fx = x;                        *fy = y;                        break;
     }
   }
