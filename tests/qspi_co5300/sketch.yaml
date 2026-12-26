@@ -9,5 +9,6 @@ profiles:
       - dir: ../../
       - dir: ../common_libs/tgfx_test
       - dir: ../common_libs/tgfx_font
+      - dir: ../common_libs/tgfx_idf
 
 default_profile: host

@@ -67,7 +67,8 @@ The return value tells you **whether the configuration is usable**, not whether 
 connected (SPI panels don't respond, so there is no way to check).
 
 It returns `false` only for mistakes the compiler can't catch: a `nullptr` frame buffer, a height
-that is not a multiple of 8 (monochrome), or a zero dimension. In that case nothing is sent.
+that is not a multiple of 8 (SSD1306 / SH1106), or a zero dimension. In that case nothing is sent.
+The exception is e-paper with an IT8951, whose controller does answer: when it doesn't, that is `false` too.
 
 ### Coordinates may be off-screen
 
@@ -83,7 +84,7 @@ If nothing is left after clipping, nothing is sent.
 ### The bus and buffers belong to the sketch
 
 - TinyGFX calls neither `SPI.begin()` nor `Wire.begin()`. It doesn't choose pins either.
-- For monochrome panels, the sketch allocates the frame buffer and passes it in.
+- For a panel that is drawn into a buffer (SSD1306 / SH1106, e-paper, AMOLED), the sketch allocates it and passes it in.
 - TinyGFX never allocates memory dynamically.
 
 ## Drawing (`TinyGFX`)
@@ -109,7 +110,7 @@ If nothing is left after clipping, nothing is sent.
 16 colors: `BLACK` `NAVY` `DARKGREEN` `MAROON` `PURPLE` `OLIVE` `DARKGREY` `BLUE` `GREEN` `CYAN`
 `RED` `MAGENTA` `YELLOW` `WHITE` `ORANGE` `PINK`. All are macros, so they cost 0 bytes.
 
-On monochrome panels, 0 is off and anything else is on.
+On an SSD1306 / SH1106, 0 is off and anything else is on. On e-paper, how bright a color is decides between black, white and the greys.
 
 ### Shapes
 
@@ -301,7 +302,7 @@ Presents an RGB565 buffer in RAM as a panel.
 Constructor: `TinyGFXPanel<Name>(TinyGFXBus& bus, int16_t rst = -1)`.
 To use a driver directly: `TinyGFXDriverST7789(bus, w, h, rst)` and so on.
 
-### Monochrome (SSD1306 / SH1106)
+### SSD1306 / SH1106
 
 | | |
 | --- | --- |
@@ -462,7 +463,7 @@ The buffer is `width × rows × 2` bytes. At 468x468:
 | | |
 | --- | --- |
 | `kWidth` / `kHeight` | Dimensions held by the panel header's class (rotation 0) |
-| `kBufferBytes` | Size of a full-screen buffer for a monochrome panel |
+| `kBufferBytes` | Size of a full-screen buffer for an SSD1306 / SH1106 |
 | `TINYGFX_PANEL` | Class name of the included panel. Undefined if you include two panels |
 
 ## Buses
@@ -484,6 +485,12 @@ pins, use `setReadPins(sck, sda, miso)` (`miso` is -1 when there is none): a rea
 moment, and this starts it again on the same pins. With two arguments it goes back to the board's
 default pins.
 
+`TinyGFXBusQSPI` uses an SPI controller other than that of `SPI` (SPI2 on an ESP32, SPI3 on an S2, S3 or P4), so an SD card and
+the like can stay on `SPI`, on other pins. A C3 or a C6 has only one to use, so there it cannot be used together with `SPI`.
+With anything else on the same controller the picture is wrong. An `SPIClass(HSPI)` is SPI3 on an S2, S3 or P4, and SPI2 on an ESP32; there is no error when Arduino's `SPI` gets in the way.
+When something that uses ESP-IDF's driver, such as esp_lcd, has taken it first, `lcd.begin()` is still `true` but nothing is shown, and `bus.ready()` is `false` afterwards.
+To use another controller, pass `SPI2_HOST` or the like as the last argument.
+
 ## Compile-time settings
 
 If you define nothing, the defaults apply. `#define` these before the TinyGFX headers, or pass them with `-D`.
@@ -496,7 +503,7 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_FONT_CHAIN` | 1 | 0: the second and later fonts in a chain are not searched | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: CellFonts with a sparse index can't be drawn | Depends on the font |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width CellFonts can't be drawn | Depends on the font |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −192 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: fills on an SSD1306 / SH1106 go pixel by pixel | −192 B |
 | `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
@@ -504,7 +511,7 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: pixels `TinyGFXBusQSPI` sends at a time (n × 4 B of RAM) | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | How long to wait for BUSY of e-paper, in milliseconds | 0 B |
 | `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
-| `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Monochrome init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |
+| `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Their init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |
 
 If `TINYGFX_FONT_SPARSE` / `TINYGFX_FONT_RECORDS` don't match the font, the wrong glyphs are drawn.
 Check the `Format :` line in the font header before changing them.

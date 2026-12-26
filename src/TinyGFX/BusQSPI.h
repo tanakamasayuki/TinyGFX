@@ -12,7 +12,9 @@
 // Arduino's SPI has no transfer on four lines, so this one talks to the SPI driver
 // of ESP-IDF and owns its pins and its controller. That is not the controller
 // `SPI` uses where the chip has another one, so an SD card stays on `SPI`. The
-// C3, C6 and the like have only one: there, use one or the other.
+// C3, C6 and the like have only one: there, use one or the other. **Nothing warns
+// of an SPIClass on the same controller**: Arduino's SPI does not tell ESP-IDF what
+// it uses, and the two disturb each other.
 //
 // Pixels go out by DMA from two small buffers in turn: one is filled while the
 // other is sent. Elsewhere than on an ESP32 use TinyGFXBusSoftQSPI.
@@ -63,8 +65,14 @@ class TinyGFXBusQSPI : public TinyGFXBus {
     dev.spics_io_num = -1;  // a transfer is several of the driver's
     dev.flags = SPI_DEVICE_HALFDUPLEX;
     dev.queue_size = 1;
-    if (spi_bus_add_device(_host, &dev, &_dev) != ESP_OK) _dev = nullptr;
+    if (spi_bus_add_device(_host, &dev, &_dev) == ESP_OK) return;
+    _dev = nullptr;
+    spi_bus_free(_host);
   }
+
+  /// After lcd.begin(): did ESP-IDF give it the controller? False when another user of
+  /// that driver has it, such as esp_lcd. An SPIClass on the same one is not noticed.
+  bool ready() const { return _dev != nullptr; }
 
   void beginTransaction() override {
     if (_dev != nullptr) spi_device_acquire_bus(_dev, portMAX_DELAY);
@@ -97,6 +105,7 @@ class TinyGFXBusQSPI : public TinyGFXBus {
     const uint16_t c = swapped(color);
     const uint32_t most = count < TINYGFX_QSPI_CHUNK ? count : TINYGFX_QSPI_CHUNK;
     for (uint32_t i = 0; i < most; ++i) _out[0][i] = c;
+    _next = 1;  // for pixels that follow while this one is on its way
     while (count > 0) {
       const uint32_t n = count < TINYGFX_QSPI_CHUNK ? count : TINYGFX_QSPI_CHUNK;
       many(_out[0], n);

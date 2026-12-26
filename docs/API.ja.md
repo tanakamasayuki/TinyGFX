@@ -65,8 +65,9 @@ bool begin();
 戻り値は**設定が使えるか**です。パネルがつながっているかではありません（SPI のパネルは
 応答を返さないので、確かめようがありません）。
 
-`false` になるのは、フレームバッファが `nullptr`・高さが 8 の倍数でない（モノクロ）・寸法が 0、
+`false` になるのは、フレームバッファが `nullptr`・高さが 8 の倍数でない（SSD1306 / SH1106）・寸法が 0、
 のようなコンパイラでは見つからない誤りのときだけです。このときは何も送りません。
+例外は、返事をするコントローラの付いた IT8951 の電子ペーパーです。返事が無いときも `false` になります。
 
 ### 座標は画面の外でもよい
 
@@ -82,7 +83,7 @@ lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);   // 画面のぶんだけ塗�
 ### バスとバッファはスケッチのもの
 
 - TinyGFX は `SPI.begin()` も `Wire.begin()` も呼びません。ピンも選びません。
-- モノクロパネルのフレームバッファは、スケッチが用意して渡します。
+- バッファに描くパネル（SSD1306 / SH1106、電子ペーパー、AMOLED）のバッファは、スケッチが用意して渡します。
 - TinyGFX は動的にメモリを確保しません。
 
 ## 描画（`TinyGFX`）
@@ -108,7 +109,7 @@ lcd.fillRect(-100, -100, 32767, 32767, TFT_RED);   // 画面のぶんだけ塗�
 `BLACK` `NAVY` `DARKGREEN` `MAROON` `PURPLE` `OLIVE` `DARKGREY` `BLUE` `GREEN` `CYAN`
 `RED` `MAGENTA` `YELLOW` `WHITE` `ORANGE` `PINK` の 16 色。どれもマクロなので 0 バイトです。
 
-モノクロのパネルでは、0 が消灯、それ以外が点灯です。
+SSD1306 / SH1106 では、0 が消灯、それ以外が点灯です。電子ペーパーでは、色の明るさで白・黒・階調が決まります。
 
 ### 図形
 
@@ -299,7 +300,7 @@ RAM の RGB565 バッファをパネルとして見せます。
 コンストラクタ: `TinyGFXPanel<名前>(TinyGFXBus& bus, int16_t rst = -1)`。
 ドライバを直接使うなら `TinyGFXDriverST7789(bus, w, h, rst)` など。
 
-### モノクロ（SSD1306 / SH1106）
+### SSD1306 / SH1106
 
 | | |
 | --- | --- |
@@ -459,7 +460,7 @@ void loop() {}
 | | |
 | --- | --- |
 | `kWidth` / `kHeight` | パネルヘッダのクラスが持つ寸法（回転 0） |
-| `kBufferBytes` | モノクロのパネルの、画面全体のバッファの大きさ |
+| `kBufferBytes` | SSD1306 / SH1106 の、画面全体のバッファの大きさ |
 | `TINYGFX_PANEL` | include したパネルのクラス名。パネルを 2 枚 include すると消える |
 
 ## バス
@@ -482,6 +483,9 @@ void loop() {}
 
 `TinyGFXBusQSPI` は、`SPI` とは別の SPI の回路を使います（ESP32 は SPI2、S2・S3・P4 は SPI3）。SD カードなどは、別のピンで `SPI` に
 つなげます。C3 や C6 には使える回路が 1 つしか無いので、`SPI` とは一緒に使えません。
+同じ回路をほかでも使うと、正しく映りません。S2・S3・P4 では `SPIClass(HSPI)` が SPI3、ESP32 では SPI2 です。Arduino の `SPI` とぶつかっても、エラーにはなりません。
+esp_lcd のように ESP-IDF のドライバを使うものが先に取っていたときは、`lcd.begin()` は `true` のまま何も映らず、そのあとの `bus.ready()` が `false` になります。
+ほかの回路にするには、最後の引数に `SPI2_HOST` などを渡します。
 
 ## コンパイル時の設定
 
@@ -495,7 +499,7 @@ void loop() {}
 | `TINYGFX_FONT_CHAIN` | 1 | 0: 連鎖したフォントの 2 本目以降を探さない | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: 疎索引の CellFont が描けない | フォント次第 |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: 可変幅の CellFont が描けない | フォント次第 |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: モノクロの塗りを 1 画素ずつにする | −192 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: SSD1306 / SH1106 の塗りを 1 画素ずつにする | −192 B |
 | `TINYGFX_MONO_BUFFER_PAGES` | なし | SSD1306 / SH1106 に渡す `bufferPages` と同じ数（画面全体なら 0）。ほかの大きさのための処理を省く。数が合わないと `begin()` が `false` を返す | −80〜−128 B |
 | `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
@@ -503,7 +507,7 @@ void loop() {}
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: `TinyGFXBusQSPI` が 1 回に送る画素の数（RAM n × 4 B） | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | 電子ペーパーの BUSY を待つ時間の上限（ミリ秒） | 0 B |
 | `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
-| `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | モノクロの初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
+| `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | その初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
 
 `TINYGFX_FONT_SPARSE` / `TINYGFX_FONT_RECORDS` をフォントと合わない値にすると、別の字が描かれます。
 フォントヘッダの `Format :` 行で確かめてから変えてください。

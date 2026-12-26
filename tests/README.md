@@ -48,6 +48,7 @@ tests/
   common_libs/
     tgfx_test/        PPM output and key=value reporting into output/report.txt
     tgfx_font/        stopgap font; not shipped in the library
+    tgfx_idf/         stand-in for ESP-IDF's SPI driver, so that TinyGFXBusQSPI runs on the host
   footprint/          size regression: increment over base must stay in budget
   linkprune/          unused features must not survive into the final binary
   capture/            BusCapture rebuilds an image from an ST7789 command stream
@@ -81,7 +82,7 @@ tests/
   sh1106/             SH1106 wiring: the same picture an SSD1306 gives
   epd/                e-paper (SSD1681, SSD1677, JD79653A) on a model with its two pictures and BUSY: old traces show
   epd_it8951/         e-paper with greys (IT8951) on a model with its picture memory: nothing outside a part moves
-  qspi_co5300/        AMOLED over QSPI (CO5300) on a model that watches the six pins: every window is made of pairs
+  qspi_co5300/        AMOLED over QSPI (CO5300) on a model that watches the six pins: every window is made of pairs. The bus for an ESP32 runs too, on a stand-in for its driver
   textonly/           TinyGFXText, no buffer: the bytes on the bus against the glyph table
   textonly16/         the same for the big text of TinyGFXText16
   textonly_range/     TINYGFX_TEXT_FIRST / LAST: only that range of characters goes in

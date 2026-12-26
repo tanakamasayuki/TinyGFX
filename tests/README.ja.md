@@ -47,6 +47,7 @@ tests/
   common_libs/
     tgfx_test/        PPM 出力と report.txt への値の記録
     tgfx_font/        つなぎのフォント。ライブラリには同梱しない
+    tgfx_idf/         ESP-IDF の SPI ドライバの代わり。TinyGFXBusQSPI をホストで動かす
   footprint/          サイズの回帰。base からの増分が予算内か
   linkprune/          未使用機能が最終バイナリに残っていないか
   capture/            BusCapture が ST7789 のコマンド列から画を復元できるか（Tier 1 の土台）
@@ -79,7 +80,7 @@ tests/
   sh1106/             SH1106 の配線。SSD1306 と同じ絵になること
   epd/                電子ペーパー（SSD1681・SSD1677・JD79653A）。2 面の記憶と BUSY を持つ模型に映して、残像まで見る
   epd_it8951/         16 階調の電子ペーパー（IT8951）。絵のメモリを持つ模型に映す。範囲の外が動かないことも見る
-  qspi_co5300/        QSPI の AMOLED（CO5300）。6 本のピンを見る模型に映す。窓が 2 画素単位であることも見る
+  qspi_co5300/        QSPI の AMOLED（CO5300）。6 本のピンを見る模型に映す。窓が 2 画素単位であることも見る。ESP32 用のバスも、ドライバの代わりにつないで流す
   textonly/           バッファ無しの `TinyGFXText`。バスに流れたバイトを画に戻して字形表と比べる
   textonly16/         同じく大きい字の `TinyGFXText16`
   textonly_range/     `TINYGFX_TEXT_FIRST` / `LAST` で、その範囲の字だけが入ること

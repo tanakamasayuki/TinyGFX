@@ -14,6 +14,10 @@
 //
 // What is on the glass is compared with the same scene drawn into RGB565 memory,
 // over the whole screen: what lies outside a part has to be what it was.
+//
+// Everything goes through TinyGFXBusSoftQSPI first. The bands then go through
+// TinyGFXBusQSPI too, the one for an ESP32, on a stand-in for ESP-IDF's driver
+// (common_libs/tgfx_idf) that sends a buffer as it is at the end of the transfer.
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftQSPI.h>
 #include <TinyGFX/DriverCO5300.h>
@@ -21,7 +25,14 @@
 #include <TinyGFX/MemoryTarget.h>
 #include <tgfx_ascii.h>
 #include <tgfx_host_probe.h>
+#include <tgfx_idf.h>
 #include <tgfx_test.h>
+
+// Not a divisor of a row or a band, so that the transfers end anywhere.
+#define TINYGFX_QSPI_CHUNK 100
+#define ARDUINO_ARCH_ESP32
+#include <TinyGFX/BusQSPI.h>
+#undef ARDUINO_ARCH_ESP32
 
 static const TinyGFXFontRef asciiFont = {&tgfxAscii, &tinygfxFontCellOps};
 
@@ -223,10 +234,13 @@ static void shot(const char* name) {
 
 static uint16_t buffer[W * H + 1];
 static TinyGFXBusSoftQSPI bus(SCK_, D0_, D1_, D2_, D3_, CS_);
+static TinyGFXBusQSPI dma(SCK_, D0_, D1_, D2_, D3_, CS_);
 
 static void wholeBuffer() {
-  TinyGFXDriverCO5300 panel(bus, buffer, W, H, RST_);
+  // Made without a buffer and given one later: a sketch may get it in setup(), from PSRAM.
+  TinyGFXDriverCO5300 panel(bus, nullptr, W, H, RST_);
   TinyGFX lcd(panel);
+  panel = TinyGFXDriverCO5300(bus, buffer, W, H, RST_);
   panel.setOffset(OX, OY);
   tgfxReport("begin", lcd.begin() ? 1 : 0);
   tgfxReport("begin_on", amoled.on && !amoled.asleep ? 1 : 0);
@@ -287,9 +301,30 @@ static void wholeBuffer() {
   tgfxReport("brightness", amoled.brightness);
 }
 
+/// With a buffer for the whole screen, a sketch may have everything shown as it is
+/// drawn: TinyM5Board does it like this.
+struct AtOnce : TinyGFXDriverCO5300 {
+  using TinyGFXDriverCO5300::TinyGFXDriverCO5300;
+  void endTransaction() override { display(); }
+};
+static void atOnce() {
+  AtOnce panel(bus, buffer, W, H);
+  TinyGFX lcd(panel);
+  panel.setOffset(OX, OY);
+  bool ok = lcd.begin();
+  amoled.pixels = amoled.windows = 0;
+  step = 0;
+  scene(lcd);
+  expect(0);
+  report("at_once", ok);
+  lcd.fillRect(31, 21, 8, 8, TFT_BLUE);
+  for (int y = 21; y < 29; ++y) for (int x = 31; x < 39; ++x) want[y][x] = TFT_BLUE;
+  report("at_once_part", true);
+}
+
 /// The same scene through a buffer of `rows` rows, at every rotation.
-static void bands(const char* name, int rows) {
-  TinyGFXDriverCO5300 panel(bus, buffer, W, H, -1, (int16_t)rows);
+static void bands(const char* name, int rows, TinyGFXBus& through) {
+  TinyGFXDriverCO5300 panel(through, buffer, W, H, -1, (int16_t)rows);
   TinyGFX lcd(panel);
   panel.setOffset(OX, OY);
   panel.setRgbOrder(true);
@@ -327,6 +362,50 @@ static void bands(const char* name, int rows) {
   tgfxReport2(name, "past_buffer", buffer[W * rows] == 0xA5A5 ? 0 : 1);
 }
 
+/// One transfer made of colours and of pixels in turn, as a driver of one's own may
+/// do: none of them may write over what the one before is still sending.
+static void mixed(const char* name) {
+  static uint16_t line[W * 2];
+  dma.beginTransaction();
+  const uint8_t x[4] = {0, OX, 0, OX + W - 1}, y[4] = {0, OY, 0, OY + 11};
+  dma.writeCommand(0x2A);
+  dma.writeData(x, 4);
+  dma.writeCommand(0x2B);
+  dma.writeData(y, 4);
+  dma.writeCommand(0x2C);
+  int row = 0;
+  for (uint16_t n = 0; n < 3; ++n) {
+    const uint16_t color = (uint16_t)(0x1357 * (n + 1));
+    dma.writeColor(color, W * 2);
+    for (int i = 0; i < W * 2; ++i) want[row + i / W][i % W] = color;
+    row += 2;
+    for (int i = 0; i < W * 2; ++i) want[row + i / W][i % W] = line[i] = (uint16_t)(i * 211 + n);
+    dma.writePixels(line, 70);  // one transfer, then two: each of the two buffers is next in turn
+    dma.writePixels(line + 70, W * 2 - 70);
+    row += 2;
+  }
+  dma.endTransaction();
+  report(name, true);
+}
+
+/// ESP-IDF may refuse the controller, or a device on it. Then nothing is sent, and the bus says so.
+static void taken() {
+  tgfxIdf.noDevice = true;
+  dma.init();
+  tgfxReport("idf_no_device", dma.ready() || tgfxIdf.started ? 1 : 0);  // the controller is given back
+  tgfxIdf.noDevice = false;
+  dma.init();
+  tgfxReport("idf_ready", dma.ready() ? 1 : 0);
+
+  TinyGFXBusQSPI second(1, 2, 3, 4, 5, 6);
+  TinyGFXDriverCO5300 panel(second, buffer, W, H, -1, 16);
+  TinyGFX lcd(panel);
+  const long before = tgfxIdf.transfers;
+  lcd.begin();
+  panel.render(lcd, scene);
+  tgfxReport("idf_taken", second.ready() || tgfxIdf.transfers != before ? 1 : 0);
+}
+
 static void badSetups() {
   TinyGFXDriverCO5300 none(bus, nullptr, W, H), wide(bus, buffer, W - 1, H), high(bus, buffer, W, H - 1),
       thin(bus, buffer, W, H, -1, 1), shifted(bus, buffer, W, H);
@@ -345,8 +424,13 @@ void setup() {
   HostArduino::setPinWriteHook(onWrite, nullptr);
   amoled.reset();
   wholeBuffer();
-  bands("band16", 16);
-  bands("band3", 3);
+  atOnce();
+  bands("band16", 16, bus);
+  bands("band3", 3, bus);
+  taken();
+  bands("dma16", 16, dma);
+  mixed("mixed_a");
+  mixed("mixed_b");
   badSetups();
   tgfxReport("bad_odd", amoled.odd);
   tgfxReport("bad_past", amoled.past);
@@ -358,6 +442,9 @@ void setup() {
   tgfxReport("bad_unknown", amoled.unknown);
   tgfxReport("bad_glitch", amoled.glitch);
   tgfxReport("bad_short", amoled.tooShort);
+  tgfxReport("bad_overwritten", tgfxIdf.overwritten);
+  tgfxReport("bad_idf", tgfxIdf.broken);
+  tgfxReport("idf_transfers", tgfxIdf.transfers);
   tgfxTestDone();
 #endif
 }
