@@ -47,7 +47,7 @@ void loop() {}
 - 図形: 点・線・矩形・円・角丸矩形・三角形（枠と塗り）、クリップ、回転
 - 文字: UTF-8 の文字列、日本語を含む任意の文字、整数倍の拡大、背景色付き、中央・右揃え、`print` / `printf`
 - 画像: RGB565 の配列、1bpp のアイコン、変換ツールで作った圧縮画像（透過あり）
-- ちらつき対策: 画面を帯に分けて描く `TinyGFXTileCanvas`
+- ちらつき対策: 画面を帯に分けて描く `TinyGFXBands`
 - オフスクリーン描画: RAM バッファに描いてから貼る `TinyGFXMemoryTarget`
 - 文字だけのモード: モノクロ OLED に、バッファもフォントの用意もなしで文字を出す `TinyGFXText`（5x8 フォントと特殊記号を内蔵。CH32V003 で約 +1.5 KB）。高さ 2 倍の 7x16 の `TinyGFXText16` もあり、混ぜて使える
 
@@ -93,7 +93,6 @@ void loop() {}
 | ソフト SPI | `TinyGFX/BusSoftSPI.h` | 好きなピン 4 本で。コアに SPI ライブラリが無いとき |
 | I2C | `TinyGFX/BusI2C.h` | SSD1306 / SH1106 の OLED。コアの `Wire` を渡す |
 | ソフト I2C | `TinyGFX/BusSoftI2C.h` | 好きなピン 2 本で |
-| DMA で送る SPI | `TinyGFX/BusAsyncSPI.h`（CH32）、`TinyGFX/BusDmaSPI.h`（ESP32） | [バッファ 2 枚の帯描画](docs/API.ja.md#tinygfxdmacanvastinygfxdmacanvash)で、送りながら次を描くとき |
 | QSPI | `TinyGFX/BusQSPI.h` | データ線が 4 本の AMOLED。ESP32 専用 |
 | ソフト QSPI | `TinyGFX/BusSoftQSPI.h` | 同じものを、どのマイコンでも |
 

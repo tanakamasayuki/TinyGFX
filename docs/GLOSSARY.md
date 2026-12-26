@@ -16,13 +16,13 @@ Buses are divided not by "hardware or software" but by **what you pass in**.
 
 | Kind | What you pass | Who initializes it | Classes |
 | --- | --- | --- | --- |
-| **Peripheral bus** | The core's `SPIClass&` / `TwoWire&` | The sketch | `TinyGFXBusSPI` / `TinyGFXBusAsyncSPI` / `TinyGFXBusI2C` |
-| **Pin bus** | Pin numbers | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusDmaSPI` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
+| **Peripheral bus** | The core's `SPIClass&` / `TwoWire&` | The sketch | `TinyGFXBusSPI` / `TinyGFXBusI2C` |
+| **Pin bus** | Pin numbers | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
 
 - A peripheral bus **belongs to the sketch**. TinyGFX doesn't initialize it and drives only the
   DC and CS pins. The same bus can be shared with other devices.
 - A pin bus **belongs to TinyGFX**. TinyGFX drives the pins you give it,
-  so they can't be used for anything else. `TinyGFXBusDmaSPI` and `TinyGFXBusQSPI` drive them with an SPI controller of the ESP32.
+  so they can't be used for anything else. Only `TinyGFXBusQSPI` drives them with an SPI controller of the ESP32.
 - The "Soft" in `TinyGFXBusSoftSPI` means "TinyGFX drives the pins itself". Even if the `SPI`
   you pass to `TinyGFXBusSPI` is implemented in software inside the core, it counts as a
   peripheral bus.
@@ -47,7 +47,7 @@ The sketch never writes these class names, but the documents use them to refer t
 pixels (`TinyGFXTarget`). The `x` in `TinyGFX lcd(x)`.
 
 A panel is a target, but so is a RAM buffer (`TinyGFXMemoryTarget`). Tiled drawing
-(`TinyGFXTileCanvas`) works by putting a RAM target in front of the panel.
+(`TinyGFXBands`) works by putting a RAM target in front of the panel.
 
 ### Protocol
 
@@ -148,7 +148,7 @@ Most values can be computed from the dimensions or are fine at the controller's 
 | Term | Meaning |
 | --- | --- |
 | **Drawing (core)** | The `TinyGFX` class. Has no virtual functions |
-| **Tiled drawing** | `TinyGFXTileCanvas`. Splits the screen into horizontal bands and draws and sends them one at a time through a small RAM buffer. Prevents flicker |
+| **Tiled drawing** | `TinyGFXBands`. Splits the screen into horizontal bands and draws and sends them one at a time through a small RAM buffer. Prevents flicker |
 | **Price tag** | How many bytes of flash an API adds when you use it. Measured on the reference board |
 | **Reference board** | CH32V003 (16KB flash / 2KB RAM). The yardstick for size decisions. The core is ch32-riscv-ug's ArduinoCore-CH32RV (`ch32-riscv-ug:ch32rv:CH32V003`, menus at their defaults) |
 | **CellFont** | TinyGFX's main font format. The spec lives in LGFXFontToolJs |

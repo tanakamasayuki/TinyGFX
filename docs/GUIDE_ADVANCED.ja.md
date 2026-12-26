@@ -31,8 +31,8 @@ TinyGFX（描画）  fillRect・drawString など。画素の窓を作って渡�
 
 | | 渡すもの | 初期化 | TinyGFX が動かすピン |
 | --- | --- | --- | --- |
-| `TinyGFXBusSPI` / `TinyGFXBusAsyncSPI` / `TinyGFXBusI2C` | コアの `SPI` / `Wire` | **スケッチ** | DC と CS だけ |
-| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusDmaSPI` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | ピン番号 | TinyGFX | 渡したピン全部 |
+| `TinyGFXBusSPI` / `TinyGFXBusI2C` | コアの `SPI` / `Wire` | **スケッチ** | DC と CS だけ |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | ピン番号 | TinyGFX | 渡したピン全部 |
 
 `TinyGFXBusSPI` は、渡された `SPIClass` が本物のハードウェアかどうかを気にしません。
 コアがソフトウェアで実装した `SPI` でも、`SPIClass` を継承した独自の実装でも同じように使えます。
@@ -81,58 +81,44 @@ lcd.endWrite();
 TinyGFX は画面全体のバッファを持たないので、「消してから描く」とその間が見えて
 ちらつきます。240x240 の全画面バッファは 115KB あり、小さな MCU には載りません。
 
-`TinyGFXTileCanvas` は、画面を横長の帯に分け、**1 帯ぶんの小さな RAM バッファに描いてから
+`TinyGFXBands` は、画面を横長の帯に分け、**1 帯ぶんの小さな RAM バッファに描いてから
 まとめて送る**ことを帯の数だけくり返します。画面には描き終わった帯しか出ないので、
 ちらつきません。
 
 ```cpp
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 
-static uint16_t band[240 * 2];   // 幅 × 行数 ぶんの画素（ここでは 2 行 = 960 バイト）
-TinyGFXTileCanvas canvas(panel, band, sizeof(band) / sizeof(band[0]));
+uint16_t buffer[240 * 2];                      // 幅 × 行数 ぶんの画素（ここでは 2 行 = 960 バイト）
+TinyGFXBands bands(panel, buffer);
+TinyGFX lcd(panel);
+
+void drawMain(TinyGFX& g) {                    // 帯の数だけ呼ばれる
+  g.fillCircle(x, y, 16, TFT_CYAN);            // 座標は画面全体のもの
+}
 
 void setup() {
-  canvas.begin();                      // lcd.begin() の代わり
-  canvas.setBackgroundColor(TFT_BLACK);
+  lcd.begin();                                 // 回転・フォント・色も lcd に設定する
+  bands.render(lcd, drawMain);                 // 全体
 }
 
 void loop() {
-  canvas.render([&](TinyGFX& g) {      // 帯の数だけ呼ばれる
-    g.fillCircle(x, y, 16, TFT_CYAN);  // 座標は画面全体のもの
-  });
+  bands.render(lcd, drawMain, 180, 6, 52, 16); // 一部だけ（x, y, 幅, 高さ）
 }
 ```
 
-- 描画関数は帯ごとに呼ばれます。座標は画面全体のもので、帯の位置と切り取りは
-  `TinyGFXTileCanvas` が面倒を見ます。重い計算は `render` の外で済ませてください。
+- 描画関数は帯ごとに呼ばれます。座標は画面全体のもので、帯の位置と切り取りは `TinyGFXBands` が
+  面倒を見ます。重い計算は関数の外で済ませてください。
+- 各帯は黒から始まります。ほかの背景色にするときは、関数の最初で `fillScreen()` を呼びます。
 - 帯の行数を変えても絵は 1 画素も変わりません。変わるのは速さと RAM だけです。
-- 自分の `lcd` も渡せます。直接描画と帯を、同じフォントと色の設定で使い分けられます。
-
-  ```cpp
-  TinyGFX lcd(panel);                              // canvas と並べて置く
-
-  lcd.begin();                                     // canvas.begin() は要らない
-  canvas.render(lcd, drawMain);                    // 帯で全体
-  canvas.render(lcd, drawMain, 180, 6, 52, 16);    // 帯で一部だけ（x, y, 幅, 高さ）
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);          // 単色の上の値は、直接上書きで足りる
-  lcd.drawRightString("23.5", 232, 6);
-  ```
-- 1 帯が何行もあるときは、塗りつぶしを速くする `TINYGFX_TILE_FAST_FILL` が効きます。既定は
-  AVR と CH32V003 で 0、ほかは 1 です（CH32V003 では約 200 B）。
+- `lcd` でパネルへ直接描くこともできます。単色の上の値なら、直接上書きで足ります:
+  `lcd.setTextColor(TFT_WHITE, TFT_BLACK); lcd.drawRightString("23.5", 232, 6);`
+- 関数の代わりにラムダも渡せます: `bands.render(lcd, [&](TinyGFX& g) { ... });`
 
 | 行数（幅 240） | RAM | 向いているボード |
 | --- | --- | --- |
 | 1 | 480 B | CH32V003（RAM 2KB） |
 | 4 | 1,920 B | Uno（RAM 2KB）では苦しい |
 | 16 | 7,680 B | ESP32 など。転送回数が減って速い |
-
-- 各帯は `setBackgroundColor()` の色で消されてから描かれます。消してほしくないときは
-  `setAutoClear(false)`。
-- フォントや色の設定は `canvas.gfx()` が返す `TinyGFX&` にします。`render` をまたいで残ります。
-- 回転は `canvas.setRotation(r)` で変えます。
-- 描画を関数にしてあるなら、名前だけ渡せます: `canvas.render(drawMain)`（`void drawMain(TinyGFX& g)`）。
-  値を添えて渡す形もあります: `canvas.render(fn, &ctx)`（`void fn(TinyGFX&, void*)`）。
-  大きさは同じです。
 
 フラッシュは約 +1,050 バイト、RAM は帯バッファのぶんだけ増えます。
 
@@ -142,7 +128,7 @@ void loop() {
 
 | パネル | 直接描く | 帯で全体 | 帯で一部 | 画面全体のバッファ |
 | --- | --- | --- | --- | --- |
-| カラー（ST7789 など） | `draw(lcd)` | `canvas.render(lcd, draw)` | `canvas.render(lcd, draw, x, y, w, h)` | — |
+| カラー（ST7789 など） | `draw(lcd)` | `bands.render(lcd, draw)` | `bands.render(lcd, draw, x, y, w, h)` | — |
 | SSD1306 / SH1106 | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
 | CO5300（AMOLED） | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
 | IT8951（電子ペーパー） | — | `panel.render(lcd, draw)` / `renderFast` | `panel.render(lcd, draw, x, y, w, h)` / `renderFast` | `draw(lcd); panel.display();` / `displayFast()` |
@@ -460,13 +446,11 @@ DMA を使うライブラリほど速くはありません。M5Stack（ESP32、S
 1. **SPI のクロックを上げる。** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
 2. **`startWrite()` / `endWrite()` でまとめる**（§3）。
 3. **帯描画の行数を増やす**（§4）。
-4. **バッファを 2 枚にして DMA で送る。** `TinyGFXDmaCanvas` は、送っているあいだに次の帯を描きます。
-   CH32（ch32-riscv-ug のコア）と ESP32 で使えます（[API](API.ja.md#tinygfxdmacanvastinygfxdmacanvash)）。
-5. **`TINYGFX_FILL_CHUNK` を設定する**（ESP32 以外）。塗りつぶしを `SPI.transfer(buf, len)` の
+4. **`TINYGFX_FILL_CHUNK` を設定する**（ESP32 以外）。塗りつぶしを `SPI.transfer(buf, len)` の
    まとめ書きにします。値はスタックに置く画素数で、RAM は `値 × 2` バイト使います。
    CH32V003 なら 8〜16 が目安です。コアがまとめ書きを速く実装していない場合は効果がありません。
    ESP32 では、設定しなくても 64 バイトずつ送ります。
-6. **バスを自分で書く**（§9）。
+5. **バスを自分で書く**（§9）。
 
 上の表は 1.0.0 で測ったものです。そのあと ESP32 では 64 バイトずつ送るようになり、直前と同じ列や行の範囲も
 送り直さなくなりました。DC と CS も、`digitalWrite()` ではなくレジスタで動かします。どれだけ速くなったかは、実機ではまだ測っていません。

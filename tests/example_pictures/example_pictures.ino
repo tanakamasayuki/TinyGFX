@@ -14,7 +14,7 @@
 #include <TinyGFX/MemoryTarget.h>
 #include <TinyGFX/Text.h>
 #include <TinyGFX/Text16.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/panels/ILI9342_320x240.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
 #include <TinyGFX/panels/ST7789_240x240.h>

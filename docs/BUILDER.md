@@ -99,13 +99,13 @@ With a buffer, what is still being drawn is not seen, so nothing flickers. There
 | Drawing | The call, colour | The call, OLED | RAM | Good for |
 | --- | --- | --- | --- | --- |
 | **Direct drawing** | `drawMain(lcd);` | (not possible) | 0 B | The usual choice. The smallest, and a value written over the old one hardly flickers |
-| **Whole-screen buffer** | `canvas.render(lcd, drawMain);` | `drawMain(lcd);` and `panel.display();` | Colour: width × height × 2 B<br>OLED 128x64: 1,024 B | RAM to spare. Things on top of each other, animation |
-| **Band buffer** | `canvas.render(lcd, drawMain);` | `panel.render(lcd, drawMain);` | Colour: width × rows × 2 B<br>OLED: from 128 B | Little RAM, and things on top of each other that are drawn again and again |
+| **Whole-screen buffer** | `bands.render(lcd, drawMain);` | `drawMain(lcd);` and `panel.display();` | Colour: width × height × 2 B<br>OLED 128x64: 1,024 B | RAM to spare. Things on top of each other, animation |
+| **Band buffer** | `bands.render(lcd, drawMain);` | `panel.render(lcd, drawMain);` | Colour: width × rows × 2 B<br>OLED: from 128 B | Little RAM, and things on top of each other that are drawn again and again |
 
 - For a colour panel the whole screen is large: 115,200 B for 240x240, 153,600 B for 320x240. The ordinary RAM of the original ESP32 has room for about 100 KB.
   An ESP32-S3 takes 320x240, too
 - Where it does not fit, choose large bands, such as those that go "3 times over": 80 rows of a 320x240 are 51,200 B. There is little to repeat, so it works much like a buffer for the whole screen
-- There is no setting here for a buffer in PSRAM. To use one, hand it over yourself with `canvas.setBuffer()` ([API](API.md#tinygfxtilecanvas-tinygfxtilecanvash)).
+- There is no setting here for a buffer in PSRAM. To use one, hand it over yourself with `bands.setBuffer()` ([API](API.md#tinygfxbands-tinygfxbandsh)).
   PSRAM is slower than ordinary RAM, so try large bands first
 
 With a panel you set up yourself (AMOLED, e-paper and so on) there are other choices ([example 13](#example-13-use-a-panel-that-is-not-in-the-list-amoled-e-paper)).
@@ -212,7 +212,7 @@ void loop() {
 }
 ```
 
-- The line `drawTemp(lcd)` depends on the way of drawing. In bands it is `canvas.render(lcd, drawMain, tempX, tempY, tempW, tempH);`.
+- The line `drawTemp(lcd)` depends on the way of drawing. In bands it is `bands.render(lcd, drawMain, tempX, tempY, tempW, tempH);`.
   The lines to use are in `loop()` as comments
 - A function draws whenever you call it. To have equal values skipped, and values of another screen only remembered, take the [class](#choosing-the-form)
 
@@ -422,7 +422,7 @@ void drawMain(TinyGFX& g) {
 }
 
 void showTemp() {                               // call it after changing tempText
-  canvas.render(lcd, drawMain, 68, 50, 132, 40);   // x, y, width, height
+  bands.render(lcd, drawMain, 68, 50, 132, 40);   // x, y, width, height
 }
 ```
 
@@ -462,7 +462,7 @@ void loop() {
 ```
 
 **Mind:** call `show()` **only when something changes**, or it draws all the time while the button is down.
-If you mind seeing the new screen come in from the top, set "Drawing" to bands and use `canvas.render(lcd, drawSetup)`.
+If you mind seeing the new screen come in from the top, set "Drawing" to bands and use `bands.render(lcd, drawSetup)`.
 
 ### Example 7: open and close a dialog
 
@@ -479,7 +479,7 @@ drawTemp(lcd, tempText);
 **With bands, draw both:** a band starts empty every time, so with `drawAlert` alone everything else turns black.
 
 ```cpp
-canvas.render(lcd, [](TinyGFX& g) { drawMain(g); drawAlert(g); });
+bands.render(lcd, [](TinyGFX& g) { drawMain(g); drawAlert(g); });
 ```
 
 The sketch you get has this in a comment, too.
@@ -487,7 +487,7 @@ The sketch you get has this in a comment, too.
 **To close it cheaply,** draw only the place of the dialog again (x, y, width and height as of its rectangle).
 
 ```cpp
-canvas.render(lcd, drawMain, 30, 70, 180, 100);
+bands.render(lcd, drawMain, 30, 70, 180, 100);
 ```
 
 ### Example 8: draw a graph in the place kept free
@@ -522,7 +522,7 @@ void drawGraph(TinyGFX& g) {
   }
 }
 
-canvas.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // the place of the graph only
+bands.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // the place of the graph only
 ```
 
 **With the [files divided](#choosing-the-files)**, writing this `drawGraph` in the `.ino` is all there is to do. Its name is `draw` and the name of the place.

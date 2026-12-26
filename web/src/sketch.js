@@ -232,7 +232,7 @@ function panelGlobals(p, e, width, gfx) {
   return (e.mono ? `uint8_t buffer[${rows ? `${e.width} * ${pages}` : `${cls}::kBufferBytes`}];${note}\n` : rows ? `uint16_t buffer[${width} * ${rows}];${note}\n` : '')
     + busLine(p.bus)
     + (e.mono ? `${cls} panel(bus, buffer${rows ? `, /*bufferPages*/ ${pages}` : ''});\n`
-      : `${cls} panel(bus, /*rst*/ ${p.rst});\n${rows ? `TinyGFXTileCanvas canvas(panel, buffer, ${width} * ${rows});\n` : ''}`)
+      : `${cls} panel(bus, /*rst*/ ${p.rst});\n${rows ? 'TinyGFXBands bands(panel, buffer);\n' : ''}`)
     + `${gfx} lcd(panel);\n`;
 }
 
@@ -314,7 +314,7 @@ export function makeFiles(whole, ctx) {
 
   // Everything is global here, so no two may meet.
   const names = new Map();
-  const taken = ['bus', 'panel', 'lcd', 'buffer', 'canvas', 'setup', 'loop'];
+  const taken = ['bus', 'panel', 'lcd', 'buffer', 'bands', 'setup', 'loop'];
   const name = (kind, id) => {
     const made = makeName(calledIn(kind, id), kind, taken);
     taken.push(made, `${made}Size`);
@@ -378,7 +378,7 @@ export function makeFiles(whole, ctx) {
   const own = `// Your own display goes here, by these names:\n//   TinyGFXPanel... panel(bus, ...);\n//   ${gfx} lcd(panel);\n`;
   let head = `${settings(project, mono, ctx)}#include <TinyGFX.h>\n`;
   if (e) head += `#include <TinyGFX/${BUS[p.bus.type].header}.h>\n#include <TinyGFX/panels/${e.id}.h>\n`;
-  if (e && p.bandRows && !mono) head += '#include <TinyGFX/TileCanvas.h>\n';
+  if (e && p.bandRows && !mono) head += '#include <TinyGFX/Bands.h>\n';
   if (ctx.fonts.size) head += '#include <TinyGFX/FontCell.h>\n';
   if (ctx.images.size) head += '#include <TinyGFX/Image.h>\n';
   if (project.code.print) head += '#include <TinyGFX/Print.h>\n';
@@ -403,7 +403,7 @@ export function makeFiles(whole, ctx) {
   const place = (it) => placeOf(names.get(it), it.x, it.y, it.w, it.h);
 
   const sized = screens.some((x) => x.items.some((it) => it.size > 1));
-  const by = e && !mono ? 'canvas' : 'panel';
+  const by = e && !mono ? 'bands' : 'panel';
   const drawn = (x) => {
     const o = { ctx, names, sized, gfx, boxes: boxesIn(x, surface, ctx), held, by: bands ? by : '', send: send && ` ${send}`, again: resend && ` ${resend}` };
     return classes ? screenClass(x, objects.get(x), o) : screenFunction(x, names.get(`draw ${x.id}`), o);

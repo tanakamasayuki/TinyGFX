@@ -1,8 +1,7 @@
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftSPI.h>
 #include <TinyGFX/DriverST7789.h>
-#include <TinyGFX/MemoryTarget.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/FontCell.h>
 #include <tgfx_digits.h>
 
@@ -14,10 +13,9 @@ TinyGFX lcd(panel);
 
 static const uint16_t img[4] = {0, 1, 2, 3};
 static uint16_t band[240];
-TinyGFXTileCanvas canvas(panel, band, sizeof(band) / 2);
+TinyGFXBands bands(panel, band);
 
-static void scene(TinyGFX& g, void* ctx) {
-  (void)ctx;
+static void scene(TinyGFX& g) {
   g.fillRect(10, 10, 40, 40, TFT_RED);
   g.drawString("12345", 4, 4);
 }
@@ -42,8 +40,6 @@ void setup() {
   lcd.drawString("0123456789", 0, 100);
   lcd.pushImage(3, 3, 2, 2, img);
   lcd.pushImage(9, 9, 2, 2, img, 0);
-  canvas.begin();
-  canvas.gfx().setFont(&digitsFont);
-  canvas.render(scene);
+  bands.render(lcd, scene);
 }
 void loop() {}

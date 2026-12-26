@@ -355,7 +355,7 @@ async function unit() {
 
   // What is not used is not written.
   const bare = await sketchOf(model.newProject());
-  assert(!/FontCell|Image\.h|TileCanvas|extern|---- data/.test(bare));
+  assert(!/FontCell|Image\.h|Bands\.h|extern|---- data/.test(bare));
   const color = model.normalize(sample('ColorDisplay'));
   const free = { ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } };
   assert(!/TinyGFXBus|panels\/|^TinyGFX lcd/m.test(await sketchOf(free)), 'fonts and screens stand alone');
@@ -364,7 +364,7 @@ async function unit() {
   assert.equal(await ownPanel('direct'), await sketchOf(free));
   assert.equal(await ownPanel('sideways'), await sketchOf(free));
   assert.equal(await ownPanel('direct', { panel: { mono: true } }), await ownPanel('display', { panel: { mono: true } }));
-  assert(!/panel\.(display|render)|canvas/.test(await ownPanel('direct')));
+  assert(!/panel\.(display|render)|bands\./.test(await ownPanel('direct')));
   assert((await ownPanel('display')).includes('  drawMain(lcd);\n  panel.display();\n}') && (await ownPanel('display')).includes(';  // 52 wide: a shorter one leaves nothing behind\n  // panel.display();\n'));
   assert((await ownPanel('epaper')).includes('  drawMain(lcd);\n  panel.display();\n}') && (await ownPanel('epaper')).includes('leaves nothing behind\n  // panel.displayFast();\n'));
   assert((await ownPanel('render')).includes('  panel.render(lcd, drawMain);\n}') && (await ownPanel('render')).includes('  // panel.render(lcd, drawMain, 180, 6, 52, '));
@@ -389,7 +389,7 @@ async function unit() {
   const order = ['pinMode(7, OUTPUT)', 'setOffset(0, 80)', 'setRgbOrder(true)', 'setMirror(true, false)', 'lcd.begin()', 'setRotation(3)',
     'invertDisplay(false)', 'lcd.fillScreen', 'digitalWrite(9, LOW)'];
   for (const bandRows of [0, 4]) {
-    const names = bandRows ? order.map((x) => x.replace('lcd.fillScreen', 'canvas.render(lcd')) : order;
+    const names = bandRows ? order.map((x) => x.replace('lcd.fillScreen', 'bands.render(lcd')) : order;
     const made = await sketchOf({ ...tuned, panel: { ...tuned.panel, bandRows } });
     const at = names.map((x) => made.indexOf(x));
     assert(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), `${names[at.findIndex((x, i) => x < 0 || (i && x < at[i - 1]))]} is out of place`);
@@ -464,7 +464,7 @@ async function unit() {
   assert(printing.includes('#include <TinyGFX/Print.h>') && printing.includes('TinyGFXPrint lcd(panel);') && !/\(TinyGFX& g\)/.test(printing) && /void loop\(\) \{\n\}/.test(printing));
   const whole = await written(color, { example: 'all' });
   for (const x of ['  // lcd.drawRightString("-12.5", 200, 50, 132);', '  // lcd.drawCenterString("45.6%", 134, 108, 132);', '  // lcd.fillRect(graphX, graphY, graphW, graphH, 0x0000);']) assert(whole.includes(x), x);
-  assert((await written(color, { example: 'all' }, { bandRows: 4 })).includes('  // canvas.render(lcd, drawMain, graphX, graphY, graphW, graphH);'));
+  assert((await written(color, { example: 'all' }, { bandRows: 4 })).includes('  // bands.render(lcd, drawMain, graphX, graphY, graphW, graphH);'));
   // Places of the same name on two screens, and ones that would meet another name.
   const spots = structuredClone(color);
   spots.screens.push({ id: 'Two', background: 0, items: [area('graph', 1, 2, 3, 4), area('font', 5, 6, 7, 8)] });
@@ -483,7 +483,7 @@ async function unit() {
   const one = async (p, panel = {}, code = {}) => written(p, { form: 'class', ...code }, panel);
   const forms = await Promise.all([one(color), one(color, { bandRows: 4 }), one(mono), one(mono, { bandRows: 0 })]);
   for (const t of forms) assert(t.includes('\n  mainScreen.show();\n') && t.includes('  void temp(const char* text) {') && t.includes('char tempText[8] = "-12.5";') && !/void draw\w+\(TinyGFX& g\) \{\n\}/.test(t));
-  assert(forms[0].includes('&& shown == this) drawTemp(lcd);') && forms[1].includes('canvas.render(lcd, [this]') && forms[2].includes('panel.render(lcd, [this]') && forms[3].includes('&& shown == this) { drawTemp(lcd); panel.display(); }'));
+  assert(forms[0].includes('&& shown == this) drawTemp(lcd);') && forms[1].includes('bands.render(lcd, [this]') && forms[2].includes('panel.render(lcd, [this]') && forms[3].includes('&& shown == this) { drawTemp(lcd); panel.display(); }'));
   assert(forms[0].includes('  // mainScreen.battery("100%");  // up to 7 bytes') && (await one(color, {}, { example: 'all' })).includes('  // mainScreen.redraw(graphX, graphY, graphW, graphH);'));
   // All in the .ino, in one file beside it, or in one for each: the compiler is given the same screens.
   for (const p of [color, several(color), mono]) {
@@ -523,7 +523,7 @@ async function unit() {
   assert(beside.includes('char tempText[8] = "-12.5";\nvoid drawTemp(TinyGFX& g) {\n') && beside.includes('  drawTemp(g);\n') && beside.includes('  if (drawGraph) drawGraph(g);\n') && !beside.includes('tempX'));
   assert(top.includes('  // snprintf(batteryText, sizeof(batteryText), "100%%");  // up to 7 bytes\n  // drawBattery(lcd);\n') && top.includes('  // lcd.setClipRect(graphX, graphY, graphW, graphH);\n  // drawMain(lcd);\n  // lcd.clearClipRect();\n') && top.includes('  startDisplay();\n  drawMain(lcd);\n}'));
   [top, beside] = await apart(color, { bandRows: 4 });
-  assert(beside.includes('char tempText[8] = "-12.5";\nconst int16_t tempX = 68, tempY = 50, tempW = 132, tempH = ') && !beside.includes('drawTemp') && top.includes('  // canvas.render(lcd, drawMain, tempX, tempY, tempW, tempH);\n'));
+  assert(beside.includes('char tempText[8] = "-12.5";\nconst int16_t tempX = 68, tempY = 50, tempW = 132, tempH = ') && !beside.includes('drawTemp') && top.includes('  // bands.render(lcd, drawMain, tempX, tempY, tempW, tempH);\n'));
   [top, beside] = await apart(mono, { bandRows: 0 });
   assert(top.includes('  // drawTemp(lcd);\n  // panel.display();\n') && top.includes('  // panel.render(lcd, drawMain, graphX, graphY, graphW, graphH);\n'));
   const odd = several(color);

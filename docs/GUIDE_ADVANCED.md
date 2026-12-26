@@ -32,8 +32,8 @@ There are two kinds of bus, and **what you pass in** decides who owns it.
 
 | | You pass | Initialised by | Pins TinyGFX drives |
 | --- | --- | --- | --- |
-| `TinyGFXBusSPI` / `TinyGFXBusAsyncSPI` / `TinyGFXBusI2C` | The core's `SPI` / `Wire` | **Your sketch** | DC and CS only |
-| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusDmaSPI` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | Pin numbers | TinyGFX | Every pin you passed |
+| `TinyGFXBusSPI` / `TinyGFXBusI2C` | The core's `SPI` / `Wire` | **Your sketch** | DC and CS only |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | Pin numbers | TinyGFX | Every pin you passed |
 
 `TinyGFXBusSPI` doesn't care whether the `SPIClass` you give it is real hardware. A `SPI` that the
 core implements in software, or your own class derived from `SPIClass`, works the same way.
@@ -82,60 +82,45 @@ These nest. If you call `startWrite()` twice, call `endWrite()` twice.
 TinyGFX has no full-screen buffer, so "clear, then draw" flickers because you see the gap in
 between. A full-screen buffer for 240x240 is 115KB, which doesn't fit on a small MCU.
 
-`TinyGFXTileCanvas` splits the screen into horizontal bands and, for each band, **draws into a small
+`TinyGFXBands` splits the screen into horizontal bands and, for each band, **draws into a small
 RAM buffer the size of one band and then sends it in one go**. Only finished bands ever reach the
 screen, so nothing flickers.
 
 ```cpp
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 
-static uint16_t band[240 * 2];   // width × rows pixels (here 2 rows = 960 bytes)
-TinyGFXTileCanvas canvas(panel, band, sizeof(band) / sizeof(band[0]));
+uint16_t buffer[240 * 2];                      // width × rows pixels (here 2 rows = 960 bytes)
+TinyGFXBands bands(panel, buffer);
+TinyGFX lcd(panel);
+
+void drawMain(TinyGFX& g) {                    // called once per band
+  g.fillCircle(x, y, 16, TFT_CYAN);            // coordinates are full-screen
+}
 
 void setup() {
-  canvas.begin();                      // instead of lcd.begin()
-  canvas.setBackgroundColor(TFT_BLACK);
+  lcd.begin();                                 // rotation, font and colors are those of lcd, too
+  bands.render(lcd, drawMain);                 // all of it
 }
 
 void loop() {
-  canvas.render([&](TinyGFX& g) {      // called once per band
-    g.fillCircle(x, y, 16, TFT_CYAN);  // coordinates are full-screen
-  });
+  bands.render(lcd, drawMain, 180, 6, 52, 16); // only a part (x, y, width, height)
 }
 ```
 
-- Your drawing function is called once per band. Coordinates are full-screen;
-  `TinyGFXTileCanvas` handles band position and clipping. Do heavy calculations outside `render`.
+- Your drawing function is called once per band. Coordinates are full-screen; `TinyGFXBands` handles
+  band position and clipping. Do heavy calculations outside it.
+- Each band begins black. For another background, start the function with `fillScreen()`.
 - Changing the number of rows per band doesn't change a single pixel of the result. Only speed and
   RAM change.
-- You can pass your own `lcd`, so that direct drawing and bands share one font and color setting.
-
-  ```cpp
-  TinyGFX lcd(panel);                              // next to the canvas
-
-  lcd.begin();                                     // no canvas.begin()
-  canvas.render(lcd, drawMain);                    // all of it, in bands
-  canvas.render(lcd, drawMain, 180, 6, 52, 16);    // a part of it (x, y, width, height)
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);          // a value on a plain color: just write over it
-  lcd.drawRightString("23.5", 232, 6);
-  ```
-- With several rows to a band, `TINYGFX_TILE_FAST_FILL` speeds up filling. It is 0 on AVR and the
-  CH32V003 (about 200 B there) and 1 elsewhere.
+- Drawing straight to the panel with `lcd` still works beside it. For a value on a plain color that is
+  enough: `lcd.setTextColor(TFT_WHITE, TFT_BLACK); lcd.drawRightString("23.5", 232, 6);`
+- Instead of a function, a lambda will do: `bands.render(lcd, [&](TinyGFX& g) { ... });`
 
 | Rows (width 240) | RAM | Suits |
 | --- | --- | --- |
 | 1 | 480 B | CH32V003 (2KB RAM) |
 | 4 | 1,920 B | Tight on an Uno (2KB RAM) |
 | 16 | 7,680 B | ESP32 etc. Fewer transfers, faster |
-
-- Each band is cleared to the `setBackgroundColor()` colour before drawing. If you don't want that,
-  use `setAutoClear(false)`.
-- Set fonts and colours on the `TinyGFX&` returned by `canvas.gfx()`. They persist across `render`
-  calls.
-- Change rotation with `canvas.setRotation(r)`.
-- If the drawing is a function already, its name is enough: `canvas.render(drawMain)`
-  (`void drawMain(TinyGFX& g)`). There is also a form that takes a value along:
-  `canvas.render(fn, &ctx)` (`void fn(TinyGFX&, void*)`).
 
 It costs about +1,050 bytes of flash, plus RAM for the band buffer.
 
@@ -145,7 +130,7 @@ Write one `void draw(TinyGFX& g)`: what is in it is the same for every panel. On
 
 | Panel | Straight to it | All of it, in bands | A part, in bands | A buffer for the whole screen |
 | --- | --- | --- | --- | --- |
-| Color (ST7789 and so on) | `draw(lcd)` | `canvas.render(lcd, draw)` | `canvas.render(lcd, draw, x, y, w, h)` | — |
+| Color (ST7789 and so on) | `draw(lcd)` | `bands.render(lcd, draw)` | `bands.render(lcd, draw, x, y, w, h)` | — |
 | SSD1306 / SH1106 | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
 | CO5300 (AMOLED) | — | `panel.render(lcd, draw)` | `panel.render(lcd, draw, x, y, w, h)` | `draw(lcd); panel.display();` |
 | IT8951 (e-paper) | — | `panel.render(lcd, draw)` / `renderFast` | `panel.render(lcd, draw, x, y, w, h)` / `renderFast` | `draw(lcd); panel.display();` / `displayFast()` |
@@ -468,13 +453,11 @@ Ways to speed things up, easiest first:
 1. **Raise the SPI clock.** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
 2. **Batch with `startWrite()` / `endWrite()`** (§3).
 3. **Use more rows per band** (§4).
-4. **Two buffers and DMA.** `TinyGFXDmaCanvas` draws the next band while the last is sent. For a CH32
-   (the core of ch32-riscv-ug) and the ESP32 ([API](API.md#tinygfxdmacanvas-tinygfxdmacanvash)).
-5. **Set `TINYGFX_FILL_CHUNK`** (not on an ESP32). Fills become bulk writes with `SPI.transfer(buf, len)`. The value
+4. **Set `TINYGFX_FILL_CHUNK`** (not on an ESP32). Fills become bulk writes with `SPI.transfer(buf, len)`. The value
    is the number of pixels kept on the stack, using `value × 2` bytes of RAM. Around 8–16 suits a
    CH32V003. It has no effect if the core doesn't implement bulk writes efficiently.
    An ESP32 sends 64 bytes at a time without it.
-6. **Write your own bus** (§9).
+5. **Write your own bus** (§9).
 
 The table above was measured with 1.0.0. Since then an ESP32 sends 64 bytes at a time, and columns or rows that
 the panel was told last are not sent again; DC and CS are written through their registers. What that gains has not been measured on hardware yet.

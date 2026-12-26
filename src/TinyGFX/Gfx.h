@@ -40,7 +40,7 @@ class TinyGFX {
 
   /// Draw into `target` from here on, with the font and colours as they are.
   /// Returns where it drew before, to be put back. For something that draws on
-  /// behalf of a sketch, such as TinyGFXTileCanvas: the clip rectangle is left
+  /// behalf of a sketch, such as TinyGFXBands: the clip rectangle is left
   /// alone, and it must not be called between startWrite() and endWrite().
   TinyGFXTarget& setTarget(TinyGFXTarget& target) {
     TinyGFXTarget& was = *_panel;

@@ -2,13 +2,13 @@
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftSPI.h>
 #include <TinyGFX/panels/ST7789_240x240.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/FontCell.h>
 
 uint16_t buffer[240 * 7];  // 7 of the rows at a time
 TinyGFXBusSoftSPI bus(/*sck*/ 5, /*mosi*/ 6, /*dc*/ 3, /*cs*/ 4);
 TinyGFXPanelST7789_240x240 panel(bus, /*rst*/ 2);
-TinyGFXTileCanvas canvas(panel, buffer, 240 * 7);
+TinyGFXBands bands(panel, buffer);
 TinyGFX lcd(panel);
 
 // The data of these is at the end of this file.
@@ -42,12 +42,12 @@ void drawMain(TinyGFX& g) {
 
 void setup() {
   lcd.begin();
-  canvas.render(lcd, drawMain);
+  bands.render(lcd, drawMain);
 }
 
 void loop() {
   // When battery has changed, draw that part again:
-  // canvas.render(lcd, drawMain, 180, 6, 52, 16);
+  // bands.render(lcd, drawMain, 180, 6, 52, 16);
 }
 
 // ---- data ------------------------------------------------------------------

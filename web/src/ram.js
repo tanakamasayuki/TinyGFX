@@ -1,12 +1,13 @@
 // About how much RAM a sketch takes on the two small ones, where it is what runs
 // out first. The numbers are from 183 builds of 100 sketches with settings and
 // screens at random (2026-12-25): 9 in 10 came within 8 B, all within 20 B.
+// Those for bands are from TinyGFXBands since (2026-12-27).
 // tests/builder_size holds them to real builds. Flash is not told: what the
 // compiler folds together moves it by up to 700 B, which no such sum follows.
 const COST = {
   //           the bus and the core with it                             mono  bands  text  print  strings are in RAM
-  ch32v003: { spi: 136, softspi: 84, i2c: 222, softi2c: 90, mono: 16, bands: 80, text: 7, print: 20, strings: 0 },
-  uno: { spi: 125, softspi: 114, i2c: 330, softi2c: 116, mono: 32, bands: 83, text: 14, print: 22, strings: 1 },
+  ch32v003: { spi: 136, softspi: 84, i2c: 222, softi2c: 90, mono: 16, bands: 45, text: 7, print: 20, strings: 0 },
+  uno: { spi: 125, softspi: 114, i2c: 330, softi2c: 116, mono: 32, bands: 52, text: 14, print: 22, strings: 1 },
 };
 /** Both have 2,048 B. A CH32V003 keeps 512 of it for the stack, and from there on the Arduino IDE warns for an Uno. */
 export const ROOM = 1536;

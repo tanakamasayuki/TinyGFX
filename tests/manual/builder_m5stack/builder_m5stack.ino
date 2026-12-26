@@ -23,7 +23,7 @@
 #include <TinyGFX.h>
 #include <TinyGFX/BusSPI.h>
 #include <TinyGFX/panels/ILI9342_320x240.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/FontCell.h>
 #include <TinyGFX/Image.h>
 

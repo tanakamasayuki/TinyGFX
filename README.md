@@ -47,7 +47,7 @@ void loop() {}
 - Shapes: pixels, lines, rectangles, circles, rounded rectangles, triangles (outline and filled), clipping, rotation
 - Text: UTF-8 strings, any characters including Japanese, integer scaling, background colour, centre and right alignment, `print` / `printf`
 - Images: RGB565 arrays, 1bpp icons, compressed images made with the converter tool (with transparency)
-- Flicker-free drawing: `TinyGFXTileCanvas` draws the screen in strips
+- Flicker-free drawing: `TinyGFXBands` draws the screen in strips
 - Off-screen drawing: `TinyGFXMemoryTarget` draws into a RAM buffer, then copies it to the screen
 - Text-only mode: `TinyGFXText` puts text on a monochrome OLED with no buffer and no font to prepare (a built-in 5x8 font with special symbols; about +1.5 KB on a CH32V003). `TinyGFXText16` is the same at twice the height (7x16), and the two mix
 
@@ -93,7 +93,6 @@ There are drivers for these panels, too. You write the pins and the size yoursel
 | Software SPI | `TinyGFX/BusSoftSPI.h` | Any 4 pins you like. For cores without an SPI library |
 | I2C | `TinyGFX/BusI2C.h` | SSD1306 / SH1106 OLEDs. Pass the core's `Wire` |
 | Software I2C | `TinyGFX/BusSoftI2C.h` | Any 2 pins you like |
-| SPI sent by DMA | `TinyGFX/BusAsyncSPI.h` (CH32), `TinyGFX/BusDmaSPI.h` (ESP32) | [Bands with two buffers](docs/API.md#tinygfxdmacanvas-tinygfxdmacanvash), to draw the next while one is sent |
 | QSPI | `TinyGFX/BusQSPI.h` | AMOLED panels with four data lines. ESP32 only |
 | Software QSPI | `TinyGFX/BusSoftQSPI.h` | The same on every microcontroller |
 

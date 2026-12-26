@@ -16,13 +16,13 @@ TinyGFX の文書とコードで使う言葉の意味です。コードのクラ
 
 | 種類 | 渡すもの | 初期化するのは | クラス |
 | --- | --- | --- | --- |
-| **ペリフェラルバス** | コアの `SPIClass&` / `TwoWire&` | スケッチ | `TinyGFXBusSPI` / `TinyGFXBusAsyncSPI` / `TinyGFXBusI2C` |
-| **ピンバス** | ピン番号 | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusDmaSPI` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
+| **ペリフェラルバス** | コアの `SPIClass&` / `TwoWire&` | スケッチ | `TinyGFXBusSPI` / `TinyGFXBusI2C` |
+| **ピンバス** | ピン番号 | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
 
 - ペリフェラルバスは**スケッチのもの**です。TinyGFX は初期化せず、動かすのは DC と CS のピンだけです。
   同じバスをほかの機器と共有できます。
 - ピンバスは **TinyGFX のもの**です。渡したピンは TinyGFX が動かすので、
-  ほかの用途には使えません。`TinyGFXBusDmaSPI` と `TinyGFXBusQSPI` は、ESP32 の SPI の回路で動かします。
+  ほかの用途には使えません。`TinyGFXBusQSPI` だけは、ESP32 の SPI の回路で動かします。
 - `TinyGFXBusSoftSPI` の「Soft」は「TinyGFX 自身がピンを動かす」という意味です。
   `TinyGFXBusSPI` に渡す `SPI` がコアの中でソフトウェア実装されていても、
   ペリフェラルバスとして扱います。
@@ -46,7 +46,7 @@ TinyGFX の文書とコードで使う言葉の意味です。コードのクラ
 `TinyGFX lcd(x)` の `x` です。
 
 パネルはターゲットですが、RAM のバッファ（`TinyGFXMemoryTarget`）もターゲットです。
-帯描画（`TinyGFXTileCanvas`）は、RAM のターゲットをパネルの手前に挟む仕組みです。
+帯描画（`TinyGFXBands`）は、RAM のターゲットをパネルの手前に挟む仕組みです。
 
 ### プロトコル（Protocol）
 
@@ -147,7 +147,7 @@ TinyGFX の文書とコードで使う言葉の意味です。コードのクラ
 | 言葉 | 意味 |
 | --- | --- |
 | **描画（コア）** | `TinyGFX` クラス。仮想関数を持たない |
-| **帯描画** | `TinyGFXTileCanvas`。画面を横帯に分け、小さな RAM バッファに 1 帯ずつ描いて送る。ちらつき対策 |
+| **帯描画** | `TinyGFXBands`。画面を横帯に分け、小さな RAM バッファに 1 帯ずつ描いて送る。ちらつき対策 |
 | **値札** | ある API を使うと増えるフラッシュのバイト数。基準機での実測 |
 | **基準機** | CH32V003（フラッシュ 16KB / RAM 2KB）。大きさを判断するときの基準。コアは ch32-riscv-ug の ArduinoCore-CH32RV（`ch32-riscv-ug:ch32rv:CH32V003`、メニューは既定のまま） |
 | **CellFont** | TinyGFX が主に使うフォント形式。仕様は LGFXFontToolJs にある |

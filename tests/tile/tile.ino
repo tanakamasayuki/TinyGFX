@@ -3,6 +3,7 @@
 #include <TinyGFX.h>
 #include <TinyGFX/BusCapture.h>
 #include <TinyGFX/DriverST7789.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/MemoryTarget.h>
 #include <TinyGFX/TileCanvas.h>
 #include <tgfx_test.h>
@@ -145,19 +146,56 @@ void setup() {
     tgfxReport("toosmall_ok", tiny.render(scene) ? 1 : 0);
   }
 
-  // Its buffer given later, and one that could not be had
+  // TinyGFXBands: the same scene with the sketch's own lcd
   {
-    TinyGFXTileCanvas c(panel, nullptr, 0);
-    c.setBackgroundColor(BG);
-    tgfxReport("later_before", c.render(scene) ? 1 : 0);
-    c.setBuffer(nullptr, (uint32_t)(W * 4));
-    tgfxReport("later_none", c.render(scene) ? 1 : 0);
-    c.setBuffer(band, (uint32_t)(W * 4));
-    c.begin();
-    tgfxReport("later_rows", (long)c.tileRows());
+    auto draw = [](TinyGFX& g) { g.fillScreen(BG); scene(g, nullptr); };
+    for (uint8_t r = 0; r < 4; ++r) {
+      lcd.setRotation(r);
+      bus.fill(0);
+      draw(lcd);
+      snapshot();
+      long diff = 0;
+      for (unsigned i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); ++i) {
+        TinyGFXBands bands(panel, band, (uint32_t)(W * ROWS[i]));
+        bus.fill(0);
+        if (!bands.render(lcd, draw)) ++diff;
+        diff += diffFromSnapshot();
+      }
+      char key[16];
+      snprintf(key, sizeof(key), "bands%d", r);
+      tgfxReport2(key, "diff", diff);
+    }
+    lcd.setRotation(0);
     bus.fill(0);
-    tgfxReport("later_ok", c.render(scene) ? 1 : 0);
-    tgfxShot("later", gram, W, H);
+    draw(lcd);
+    snapshot();
+
+    // A part, half of it off the screen: nothing else is sent. The array tells its size.
+    TinyGFXBands bands(panel, band);
+    bus.resetCounters();
+    tgfxReport("part_ok", bands.render(lcd, draw, -4, 40, 12, 20) ? 1 : 0);
+    tgfxReport("part_pixels", (long)bus.pixelCount());
+    tgfxReport("part_outside", bands.render(lcd, draw, W, 0, 5, 5) ? 1 : 0);
+    tgfxReport("part_diff", diffFromSnapshot());
+    // It draws straight to the panel again, with nothing cut off, and on black.
+    bands.render(lcd, [](TinyGFX&) {});
+    long lit = 0;
+    for (int i = 0; i < W * H; ++i) if (gram[i]) ++lit;
+    tgfxReport("empty_lit", lit);
+    draw(lcd);
+    tgfxReport("after_diff", diffFromSnapshot());
+
+    // Its buffer given later, and one that could not be had
+    TinyGFXBands late(panel, nullptr, 0);
+    tgfxReport("later_before", late.render(lcd, draw) ? 1 : 0);
+    late.setBuffer(nullptr, (uint32_t)(W * 4));
+    tgfxReport("later_none", late.render(lcd, draw) ? 1 : 0);
+    late.setBuffer(band, (uint32_t)(W * 4));
+    bus.fill(0);
+    tgfxReport("later_ok", late.render(lcd, draw) ? 1 : 0);
+    tgfxReport("later_diff", diffFromSnapshot());
+    late.setBuffer(band, W - 1);
+    tgfxReport("later_small", late.render(lcd, draw) ? 1 : 0);
   }
 
   // With auto-clear off, the background is not repainted

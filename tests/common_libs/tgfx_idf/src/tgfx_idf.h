@@ -1,4 +1,4 @@
-// A stand-in for the SPI driver of ESP-IDF, so that TinyGFXBusQSPI and TinyGFXBusDmaSPI run on the host.
+// A stand-in for the SPI driver of ESP-IDF, so that TinyGFXBusQSPI runs on the host.
 //
 // Only what that bus calls, by the names and the rules of Espressif's reference
 // ("SPI Master Driver"). What it sends goes out on the pins with digitalWrite, for a
@@ -9,7 +9,7 @@
 // thing here, every time and not only now and then. Whatever breaks a rule of the
 // driver is counted in tgfxIdf.broken.
 //
-// Include it before the bus: it is what makes <driver/spi_master.h> be found.
+// Include it before BusQSPI.h: it is what makes <driver/spi_master.h> be found.
 #pragma once
 #include <Arduino.h>
 #include <stddef.h>
@@ -66,14 +66,6 @@ struct TgfxIdf {
   spi_transaction_t* going = nullptr;
   uint8_t was[8192];  // what the buffer held when the transfer started
 
-  // Those of spi_device_queue_trans(). Each is sent when its result is fetched, the latest it can be.
-  static const int kMost = 8;
-  spi_transaction_t* queued[kMost];
-  uint8_t* held[kMost];
-  int waiting = 0;
-  const void* beyond = nullptr;  // memory from here on, up to beyondEnd, is out of reach of DMA
-  const void* beyondEnd = nullptr;
-
   bool noDevice = false;  // let spi_bus_add_device() fail
   long overwritten = 0;  // buffers that changed on their way
   long broken = 0;
@@ -87,7 +79,7 @@ struct TgfxIdf {
 
   esp_err_t start(spi_transaction_t* t) {
     const size_t len = t->length / 8;
-    if (!added || !acquired || going != nullptr || waiting) return refuse();
+    if (!added || !acquired || going != nullptr) return refuse();
     if (len == 0 || (t->length & 7) || len > (size_t)bus.max_transfer_sz || len > sizeof(was)) return refuse();
     if ((t->flags & SPI_TRANS_USE_TXDATA) && len > 4) return refuse();
     if ((t->flags & SPI_TRANS_MODE_QIO) && !(dev.flags & SPI_DEVICE_HALFDUPLEX)) return refuse();
@@ -100,39 +92,8 @@ struct TgfxIdf {
   esp_err_t end() {
     if (going == nullptr) return refuse();
     const size_t len = going->length / 8;
-    if (memcmp(was, bytes(going), len)) ++overwritten;
-    clockOut(going);
-    going = nullptr;
-    return ESP_OK;
-  }
-
-  esp_err_t queue(spi_transaction_t* t) {
-    const size_t len = t->length / 8;
-    if (!added || !acquired || going != nullptr || waiting >= dev.queue_size || waiting >= kMost) return refuse();
-    if (len == 0 || (t->length & 7) || len > (size_t)bus.max_transfer_sz || len > 32768) return refuse();
-    if (!reach(bytes(t)) || ((uintptr_t)bytes(t) & 3)) return refuse();  // would be copied to memory it takes meanwhile
-    for (int i = 0; i < waiting; ++i) if (queued[i] == t) return refuse();
-    held[waiting] = new uint8_t[len];
-    memcpy(held[waiting], bytes(t), len);
-    queued[waiting++] = t;
-    ++transfers;
-    return ESP_OK;
-  }
-  esp_err_t result(spi_transaction_t** t) {
-    if (!waiting) return refuse();
-    *t = queued[0];
-    if (memcmp(held[0], bytes(*t), (*t)->length / 8)) ++overwritten;
-    clockOut(*t);
-    delete[] held[0];
-    --waiting;
-    for (int i = 0; i < waiting; ++i) { queued[i] = queued[i + 1]; held[i] = held[i + 1]; }
-    return ESP_OK;
-  }
-  bool reach(const void* p) const { return p < beyond || p >= beyondEnd; }
-
-  void clockOut(const spi_transaction_t* going) {
-    const size_t len = going->length / 8;
     const uint8_t* p = bytes(going);
+    if (memcmp(was, p, len)) ++overwritten;
     const int d[4] = {bus.data0_io_num, bus.data1_io_num, bus.data2_io_num, bus.data3_io_num};
     const bool four = going->flags & SPI_TRANS_MODE_QIO;
     for (size_t i = 0; i < len; ++i) {
@@ -142,6 +103,8 @@ struct TgfxIdf {
         digitalWrite((uint8_t)bus.sclk_io_num, LOW);
       }
     }
+    going = nullptr;
+    return ESP_OK;
   }
 };
 inline TgfxIdf tgfxIdf;
@@ -174,7 +137,7 @@ inline esp_err_t spi_device_acquire_bus(spi_device_handle_t dev, uint32_t) {
   return ESP_OK;
 }
 inline void spi_device_release_bus(spi_device_handle_t dev) {
-  if (!dev->acquired || dev->going != nullptr || dev->waiting) dev->refuse();
+  if (!dev->acquired || dev->going != nullptr) dev->refuse();
   dev->acquired = false;
 }
 inline esp_err_t spi_device_polling_start(spi_device_handle_t dev, spi_transaction_t* t, uint32_t) {
@@ -185,6 +148,3 @@ inline esp_err_t spi_device_polling_transmit(spi_device_handle_t dev, spi_transa
   const esp_err_t err = dev->start(t);
   return err == ESP_OK ? dev->end() : err;
 }
-inline esp_err_t spi_device_queue_trans(spi_device_handle_t dev, spi_transaction_t* t, uint32_t) { return dev->queue(t); }
-inline esp_err_t spi_device_get_trans_result(spi_device_handle_t dev, spi_transaction_t** t, uint32_t) { return dev->result(t); }
-inline bool esp_ptr_dma_capable(const void* p) { return tgfxIdf.reach(p); }

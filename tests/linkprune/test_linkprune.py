@@ -24,12 +24,12 @@ pytestmark = [
 # Names that must not appear, per construct (substring of the mangled name)
 FORBIDDEN = {
     "a": ["drawLine", "drawCircle", "fillRoundRect", "fillTriangle", "drawChar",
-          "tgfxDigits", "pushImage", "TileCanvas", "TinyGFXPrint"],
+          "tgfxDigits", "pushImage", "TinyGFXBands", "TinyGFXPrint"],
     "b": ["drawLine", "drawCircle", "fillRoundRect", "fillTriangle", "drawChar",
-          "tgfxDigits", "pushImage", "TileCanvas", "TinyGFXPrint"],
-    "c": ["drawChar", "tgfxDigits", "pushImage", "TileCanvas", "TinyGFXPrint"],
-    "d": ["pushImage", "TileCanvas", "TinyGFXPrint"],
-    "e": ["TileCanvas", "TinyGFXPrint"],
+          "tgfxDigits", "pushImage", "TinyGFXBands", "TinyGFXPrint"],
+    "c": ["drawChar", "tgfxDigits", "pushImage", "TinyGFXBands", "TinyGFXPrint"],
+    "d": ["pushImage", "TinyGFXBands", "TinyGFXPrint"],
+    "e": ["TinyGFXBands", "TinyGFXPrint"],
 }
 
 # Forbidden in every construct: absent from base, so appearing means TinyGFX did it

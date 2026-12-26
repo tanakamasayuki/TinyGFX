@@ -99,13 +99,13 @@ void loop() {
 | 描き方 | カラーの呼び方 | OLED の呼び方 | RAM | 向いているもの |
 | --- | --- | --- | --- | --- |
 | **直接描画** | `drawMain(lcd);` | （できません） | 0 B | 基本はこれ。いちばん小さく、値の上書きだけならほとんどちらつかない |
-| **全画面バッファ** | `canvas.render(lcd, drawMain);` | `drawMain(lcd);` と `panel.display();` | カラー: 幅 × 高さ × 2 B<br>OLED 128x64: 1,024 B | RAM に余裕があるとき。重なった絵やアニメーション |
-| **帯バッファ** | `canvas.render(lcd, drawMain);` | `panel.render(lcd, drawMain);` | カラー: 幅 × 行数 × 2 B<br>OLED: 128 B から | RAM が少なくて、重なったものを何度も描き直すとき |
+| **全画面バッファ** | `bands.render(lcd, drawMain);` | `drawMain(lcd);` と `panel.display();` | カラー: 幅 × 高さ × 2 B<br>OLED 128x64: 1,024 B | RAM に余裕があるとき。重なった絵やアニメーション |
+| **帯バッファ** | `bands.render(lcd, drawMain);` | `panel.render(lcd, drawMain);` | カラー: 幅 × 行数 × 2 B<br>OLED: 128 B から | RAM が少なくて、重なったものを何度も描き直すとき |
 
 - カラーの全画面バッファは大きく、240x240 で 115,200 B、320x240 で 153,600 B です。無印の ESP32 の普通の RAM には約 100 KB までしか入りません。
   ESP32-S3 なら 320x240 も入ります
 - 入らないときは、帯の行数で「3 回に分けて」などの大きな帯を選びます。320x240 なら 80 行で 51,200 B です。繰り返しが少ないので、全画面に近い使い方ができます
-- PSRAM にバッファを置く設定は、このページにはありません。使うときは、`canvas.setBuffer()` で自分で渡します（[API](API.ja.md#tinygfxtilecanvastinygfxtilecanvash)）。
+- PSRAM にバッファを置く設定は、このページにはありません。使うときは、`bands.setBuffer()` で自分で渡します（[API](API.ja.md#tinygfxbandstinygfxbandsh)）。
   PSRAM は普通の RAM より遅いので、まず大きな帯を試してください
 
 パネルを自分で用意するとき（AMOLED、電子ペーパーなど）は、選べるものが変わります（[例 13](#例-13-一覧に無いパネルに出すamoled電子ペーパー)）。
@@ -212,7 +212,7 @@ void loop() {
 }
 ```
 
-- `drawTemp(lcd)` のところは、描き方で変わります。帯なら `canvas.render(lcd, drawMain, tempX, tempY, tempW, tempH);` です。
+- `drawTemp(lcd)` のところは、描き方で変わります。帯なら `bands.render(lcd, drawMain, tempX, tempY, tempW, tempH);` です。
   使う行は、`loop()` にコメントで入っています
 - 関数は、呼ぶたびに描きます。同じ値のときに描かない、ほかの画面が出ているあいだは覚えるだけ、といったことまで任せるなら[クラス](#書き方を選ぶ)にします
 
@@ -423,7 +423,7 @@ void drawMain(TinyGFX& g) {
 }
 
 void showTemp() {                               // tempText を書き換えたあとに呼ぶ
-  canvas.render(lcd, drawMain, 68, 50, 132, 40);   // x, y, 幅, 高さ
+  bands.render(lcd, drawMain, 68, 50, 132, 40);   // x, y, 幅, 高さ
 }
 ```
 
@@ -463,7 +463,7 @@ void loop() {
 ```
 
 **注意:** 押しているあいだ何度も描かないように、**変わった瞬間だけ** `show()` を呼びます。
-切り替わりが上から順に見えるのが気になるときは、「描き方」を帯にして `canvas.render(lcd, drawSetup)` で出します。
+切り替わりが上から順に見えるのが気になるときは、「描き方」を帯にして `bands.render(lcd, drawSetup)` で出します。
 
 ### 例 7: ダイアログを出して閉じる
 
@@ -480,7 +480,7 @@ drawTemp(lcd, tempText);
 **帯のときは一緒に描く:** 帯は毎回まっさらな所から描くので、`drawAlert` だけを渡すと、ほかの所が黒くなります。
 
 ```cpp
-canvas.render(lcd, [](TinyGFX& g) { drawMain(g); drawAlert(g); });
+bands.render(lcd, [](TinyGFX& g) { drawMain(g); drawAlert(g); });
 ```
 
 出力にも、この形がコメントで入ります。
@@ -488,7 +488,7 @@ canvas.render(lcd, [](TinyGFX& g) { drawMain(g); drawAlert(g); });
 **閉じるのを軽くする:** ダイアログの場所だけを描き直します（x, y, 幅, 高さは、ダイアログの矩形と同じ）。
 
 ```cpp
-canvas.render(lcd, drawMain, 30, 70, 180, 100);
+bands.render(lcd, drawMain, 30, 70, 180, 100);
 ```
 
 ### 例 8: 空けておいた場所にグラフを描く
@@ -523,7 +523,7 @@ void drawGraph(TinyGFX& g) {
   }
 }
 
-canvas.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // グラフの場所だけ
+bands.render(lcd, drawGraph, graphX, graphY, graphW, graphH);   // グラフの場所だけ
 ```
 
 **[ファイルを分けた](#ファイルの分け方を選ぶ)とき**は、この `drawGraph` を `.ino` に書くだけです。名前は「`draw` + 予約の名前」です。

@@ -88,8 +88,8 @@ class TinyGFXDriverSH1106 : public TinyGFXDriverPaged {
   }
 
   /// Push only the pages that changed. Nothing reaches the screen until this
-  /// is called.
-  void display();
+  /// is called. Always true: e-paper has the same call, and may not answer.
+  bool display();
 
   /// Draw a whole frame and push it: `draw(gfx)` is called once per band (once
   /// with a whole-screen buffer), in whole-screen coordinates; whatever falls
@@ -102,7 +102,10 @@ class TinyGFXDriverSH1106 : public TinyGFXDriverPaged {
   /// every time; to send only what changed, use a whole-screen buffer, draw,
   /// and call display() yourself.
   template <class G, class F>
-  void render(G& gfx, F draw) { renderBands(*this, gfx, draw); }
+  bool render(G& gfx, F draw) {
+    renderBands(*this, gfx, draw);
+    return true;
+  }
 
   /// The same, over `pageCount` pages (8 rows each) from `firstPage` only. The
   /// pages outside are not touched, so text written there with TinyGFXText
@@ -122,7 +125,7 @@ class TinyGFXDriverSH1106 : public TinyGFXDriverPaged {
 
   /// The same, over a part of the screen given in pixels, with any buffer and
   /// at any rotation: the way to change a value without drawing the rest. On a
-  /// colour panel TinyGFXTileCanvas has the same call.
+  /// colour panel TinyGFXBands has the same call.
   ///
   ///   panel.render(lcd, drawMain, 68, 48, 60, 16);
   ///
@@ -183,8 +186,8 @@ inline void TinyGFXDriverSH1106::sendInit(TinyGFXBus& bus, uint8_t mux) {
   bus.endTransaction();
 }
 
-inline void TinyGFXDriverSH1106::display() {
-  if (_dirtyHi < _dirtyLo) return;  // nothing changed
+inline bool TinyGFXDriverSH1106::display() {
+  if (_dirtyHi < _dirtyLo) return true;  // nothing changed
   // Dirty pages are tracked in buffer space; the screen may be further down.
   const int16_t base = (_bandPages != 0) ? _pageFirst : 0;
   _bus->beginTransaction();
@@ -195,4 +198,5 @@ inline void TinyGFXDriverSH1106::display() {
   _bus->endTransaction();
   _dirtyLo = 32767;
   _dirtyHi = -1;
+  return true;
 }

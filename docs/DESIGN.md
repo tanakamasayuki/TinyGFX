@@ -65,7 +65,7 @@ their measured cost published.
 | --- | --- | --- |
 | `print` / `println` | `TinyGFX/Print.h` | Inheriting `Print` costs a vtable even if unused |
 | Wrapping at the right edge | `TINYGFX_TEXT_WRAP=1` | Wrapping needs the width before drawing, adding +160 B to every print |
-| Tiled drawing | `TinyGFX/TileCanvas.h` | |
+| Tiled drawing | `TinyGFX/Bands.h` | |
 | Each image format | Only the decoders for formats you use are linked | |
 
 Conversely, **features that would make non-users pay are left out.**
@@ -220,7 +220,7 @@ decoder, so baselines line up even when chained fonts differ in height.
 
 ## 9. Flicker is handled by "putting a target in between"
 
-Tiled drawing (`TinyGFXTileCanvas`) is built without touching how shapes and text are drawn. It places
+Tiled drawing (`TinyGFXBands`) is built without touching how shapes and text are drawn. It places
 a RAM buffer as a target in front of the panel and calls the same drawing function for each band with a
 different offset and clip. All the core has for it is `setTarget()`, which swaps where drawing goes. With
 that, the `lcd` used for direct drawing serves for the bands too, and there is one font and color setting,
@@ -239,7 +239,7 @@ on a `TinyGFXMemoryTarget` does the same job.
 The Arduino APIs used are `pinMode` `digitalWrite` `digitalRead` `delay` `delayMicroseconds`, plus
 `SPI` / `Wire` only when included. That is enough to run on any board.
 Only AVR's PROGMEM reads and a few buses branch by chip, and in a bus only what was measured to be worth its size: blocks
-on an ESP32, the pin registers in `FastPin.h`, and `BusQSPI.h` and `BusDmaSPI.h`, which are for the ESP32 only. The drawing core doesn't even reference `Arduino.h`.
+on an ESP32, the pin registers in `FastPin.h`, and `BusQSPI.h`, which is for the ESP32 only. The drawing core doesn't even reference `Arduino.h`.
 
 The price is that it's slower than libraries that use DMA (a full-screen 320x240 fill takes 178ms on
 M5Stack). If you need speed, write your own bus and swap it in without changing any drawing code.

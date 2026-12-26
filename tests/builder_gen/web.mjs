@@ -178,7 +178,7 @@ try {
   await page.locator('[data-k=set-ascii]').check();
   await stats('95 文字');
   h = await sketch();
-  assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('\nconst TinyGFXFontRef fontBody') && h.text.includes('TinyGFXPanelILI9342_320x240 panel(') && !h.text.includes('TileCanvas'));
+  assert(h.text.includes('pinMode(32, OUTPUT)') && h.text.includes('\nconst TinyGFXFontRef fontBody') && h.text.includes('TinyGFXPanelILI9342_320x240 panel(') && !h.text.includes('Bands.h'));
 
   // A picture.
   await tab('画像・ファイル');

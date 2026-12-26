@@ -68,11 +68,11 @@ export function makingCard(app, files) {
     { ...manner[by], facts: models ? [...manner[by].facts, [L('対応するパネル', 'Panels'), models]] : manner[by].facts });
 
   // What the lines are for this way of drawing: a screen shown, and a value changed on it.
-  const how = e ? (mono ? (bands ? 'render' : 'mono') : inBands(p) ? 'canvas' : 'direct') : p.send;
+  const how = e ? (mono ? (bands ? 'render' : 'mono') : inBands(p) ? 'bands' : 'direct') : p.send;
   const over = 'lcd.setFont(&…);\nlcd.setTextColor(…, …);\nlcd.drawString(text, x, y, w);';
   const [shows, changes] = {
     direct: [`${draw}(lcd);`, over],
-    canvas: [`canvas.render(lcd, ${draw});`, `canvas.render(lcd, ${draw}, x, y, w, h);`],
+    bands: [`bands.render(lcd, ${draw});`, `bands.render(lcd, ${draw}, x, y, w, h);`],
     render: [`panel.render(lcd, ${draw});`, `panel.render(lcd, ${draw}, x, y, w, h);`],
     mono: [`${draw}(lcd);\npanel.display();`, `panel.render(lcd, ${draw}, x, y, w, h);`],
     display: [`${draw}(lcd);\npanel.display();`, `${over}\npanel.display();`],

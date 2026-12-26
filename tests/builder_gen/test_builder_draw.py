@@ -18,7 +18,7 @@ import tinygfx_build as tb
 
 MAIN = """
 #include <stdio.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/MemoryTarget.h>
 static uint16_t whole[W * H], banded[W * H], band[W * 7];
 static void ppm(const char* name) {
@@ -38,11 +38,11 @@ static bool same(void (*draw)(TinyGFX&), const char* name) {
   draw(g);
   ppm(name);
   TinyGFXMemoryTarget b(banded, W, H);
-  TinyGFXTileCanvas canvas(b, band, W * 7);
+  TinyGFXBands bands(b, band);
   TinyGFX lcd(b);
   lcd.begin();
-  canvas.render(lcd, draw);
-  canvas.render(lcd, draw, W / 4, H / 4, W / 2, H / 2);  // a part again changes nothing
+  bands.render(lcd, draw);
+  bands.render(lcd, draw, W / 4, H / 4, W / 2, H / 2);  // a part again changes nothing
   for (int i = 0; i < W * H; ++i) if (whole[i] != banded[i]) return false;
   return true;
 }
@@ -106,7 +106,7 @@ def test_sketch_draws_what_the_page_shows(sample, patch, change, tmp_path):
 CLASS_PANEL = """#pragma once
 #include <stdio.h>
 #include <string.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/MemoryTarget.h>
 static uint16_t shot[W * H], band[W * 7];
 #ifdef WAITS  // nothing is seen before it is sent
@@ -122,8 +122,8 @@ struct Panel : TinyGFXMemoryTarget {
   void displayFast() { show(); }
   template <class F> void render(TinyGFX& g, F draw, int16_t x = 0, int16_t y = 0, int16_t w = W, int16_t h = H);
 } panel;
-TinyGFXTileCanvas canvas(panel, band, W * 7);
-template <class F> void Panel::render(TinyGFX& g, F draw, int16_t x, int16_t y, int16_t w, int16_t h) { canvas.render(g, draw, x, y, w, h); show(); }
+TinyGFXBands bands(panel, band);
+template <class F> void Panel::render(TinyGFX& g, F draw, int16_t x, int16_t y, int16_t w, int16_t h) { bands.render(g, draw, x, y, w, h); show(); }
 TinyGFX lcd(panel);
 static void ppm(const char* name) {
   FILE* f = fopen(name, "wb");

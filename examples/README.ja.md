@@ -127,17 +127,19 @@ lcd.clearClipRect();                     // 戻し忘れると、以後の描画
 
 ![枠の中の円](../docs/images/examples/FlickerFree.png)
 
-直接描くと「消す → 描く」の途中がパネルに見えます。`TinyGFXTileCanvas` は画面を横長の帯に分け、
+直接描くと「消す → 描く」の途中がパネルに見えます。`TinyGFXBands` は画面を横長の帯に分け、
 **RAM の中で 1 帯ぶんを描き終えてから**送るので、途中が見えません。
 
 ```cpp
-static uint16_t band[WIDTH * BAND_ROWS];
-TinyGFXTileCanvas canvas(panel, band, sizeof(band) / sizeof(band[0]));   // バイト数でなく画素数
+uint16_t buffer[WIDTH * BAND_ROWS];
+TinyGFXBands bands(panel, buffer);
 
-canvas.render([&](TinyGFX& g) {          // 帯の数だけ呼ばれる
+void drawScene(TinyGFX& g) {             // 帯の数だけ呼ばれる
   g.drawRect(0, 0, WIDTH, HEIGHT, TFT_DARKGREY);
   g.fillCircle(ball.x, ball.y, 16, TFT_CYAN);
-});
+}
+
+bands.render(lcd, drawScene);
 ```
 
 - 座標は**いつも画面全体**で考えます。どの帯を描いているかは気にしません。
@@ -156,13 +158,8 @@ canvas.render([&](TinyGFX& g) {          // 帯の数だけ呼ばれる
 前の位置も入る 39x39 で足ります。送る量は 115,200 バイトから 3,042 バイトに減ります。
 
 ```cpp
-static void drawScene(TinyGFX& g) {      // 描く内容は全体のときと同じ
-  g.drawRect(0, 0, WIDTH, HEIGHT, TFT_DARKGREY);
-  g.fillCircle(ball.x, ball.y, 16, TFT_CYAN);
-}
-
-canvas.render(drawScene);                                      // setup() で 1 回、全体を描く
-canvas.render(drawScene, ball.x - 19, ball.y - 19, 39, 39);    // loop() では円のまわりだけ
+bands.render(lcd, drawScene);                                  // setup() で 1 回、全体を描く
+bands.render(lcd, drawScene, ball.x - 19, ball.y - 19, 39, 39); // loop() では円のまわりだけ
 ```
 
 文字や数値が変わるだけの画面なら、帯は要りません。[HelloWorld](#helloworld) のように背景色つきで
@@ -230,11 +227,6 @@ panel.display();                         // この文字は 1 段に収まるの
 ```cpp
 static uint8_t band[128];
 TinyGFXPanelSSD1306_128x64 panel(bus, band, /*bufferPages*/ 1);
-
-static void drawScene(TinyGFX& g) {      // 毎回、画面の全部を描く
-  g.drawRect(0, 0, WIDTH, HEIGHT, TFT_WHITE);
-  g.drawString("12:34", 12, 40);
-}
 
 panel.render(lcd, drawScene);
 ```

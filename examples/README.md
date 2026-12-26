@@ -128,18 +128,20 @@ again every time, yet it does not flicker.
 
 ![A circle inside a frame](../docs/images/examples/FlickerFree.png)
 
-When you draw straight to the panel, the moment between clearing and drawing can be seen. `TinyGFXTileCanvas` splits
+When you draw straight to the panel, the moment between clearing and drawing can be seen. `TinyGFXBands` splits
 the screen into horizontal bands and sends each one **after it has been finished in RAM**, so there is nothing
 half-done to see.
 
 ```cpp
-static uint16_t band[WIDTH * BAND_ROWS];
-TinyGFXTileCanvas canvas(panel, band, sizeof(band) / sizeof(band[0]));   // pixels, not bytes
+uint16_t buffer[WIDTH * BAND_ROWS];
+TinyGFXBands bands(panel, buffer);
 
-canvas.render([&](TinyGFX& g) {          // called once per band
+void drawScene(TinyGFX& g) {             // called once per band
   g.drawRect(0, 0, WIDTH, HEIGHT, TFT_DARKGREY);
   g.fillCircle(ball.x, ball.y, 16, TFT_CYAN);
-});
+}
+
+bands.render(lcd, drawScene);
 ```
 
 - Coordinates are **always those of the whole screen**. You never need to know which band is being drawn.
@@ -157,13 +159,8 @@ canvas.render([&](TinyGFX& g) {          // called once per band
 39x39 also covers where it was. That is 3,042 bytes to send instead of 115,200.
 
 ```cpp
-static void drawScene(TinyGFX& g) {      // the same drawing as for the whole screen
-  g.drawRect(0, 0, WIDTH, HEIGHT, TFT_DARKGREY);
-  g.fillCircle(ball.x, ball.y, 16, TFT_CYAN);
-}
-
-canvas.render(drawScene);                                      // once in setup(), the whole screen
-canvas.render(drawScene, ball.x - 19, ball.y - 19, 39, 39);    // in loop(), only around the circle
+bands.render(lcd, drawScene);                                  // once in setup(), the whole screen
+bands.render(lcd, drawScene, ball.x - 19, ball.y - 19, 39, 39); // in loop(), only around the circle
 ```
 
 If only text and numbers change, you don't need bands. Overwriting with a background colour, as in
@@ -231,11 +228,6 @@ function, which is called once per page. `display()` is not needed.
 ```cpp
 static uint8_t band[128];
 TinyGFXPanelSSD1306_128x64 panel(bus, band, /*bufferPages*/ 1);
-
-static void drawScene(TinyGFX& g) {      // draws the whole screen, every time
-  g.drawRect(0, 0, WIDTH, HEIGHT, TFT_WHITE);
-  g.drawString("12:34", 12, 40);
-}
 
 panel.render(lcd, drawScene);
 ```

@@ -4,7 +4,7 @@
 #include <TinyGFX.h>
 #include <TinyGFX/BusSPI.h>
 #include <TinyGFX/panels/ILI9342_320x240.h>
-#include <TinyGFX/TileCanvas.h>
+#include <TinyGFX/Bands.h>
 #include <TinyGFX/FontCell.h>
 #include <TinyGFX/Image.h>
 // The fonts, pictures and files of the screens, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
@@ -627,7 +627,7 @@ const TinyGFXImageRef imageBall = {&checkColor_ball, &tinygfxImageRle565Ops};
 uint16_t buffer[320 * 8];  // 8 of the rows at a time
 TinyGFXBusSPI bus(SPI, /*dc*/ 27, /*cs*/ 14, /*freq*/ 24000000UL);
 TinyGFXPanelILI9342_320x240 panel(bus, /*rst*/ 33);
-TinyGFXTileCanvas canvas(panel, buffer, 320 * 8);
+TinyGFXBands bands(panel, buffer);
 TinyGFX lcd(panel);
 
 // Call this first in setup().
@@ -657,7 +657,7 @@ bool keep(char* to, const char* from, uint16_t room) {
   return changed;
 }
 
-// TinyGFXBuilder 6a655095
+// TinyGFXBuilder f598d7e8
 // The screen "Main", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // Places left free for your own drawing. Write the function in the .ino, and it is called whenever the place is drawn.
@@ -686,7 +686,7 @@ class MainScreen {
   // Draws a part again, if this screen is on the display.
   void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
     if (shown != this) return;
-    canvas.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
+    bands.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);
   }
 
   void draw(TinyGFX& g) {
@@ -723,7 +723,7 @@ class MainScreen {
 };
 MainScreen mainScreen;
 
-// TinyGFXBuilder 5c1c793a
+// TinyGFXBuilder f0d21924
 // The screen "Alert", made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 
 // Goes over mainScreen.
@@ -737,7 +737,7 @@ class AlertScreen {
   // Draws a part again, if this screen is on the display.
   void redraw(int16_t x, int16_t y, int16_t w, int16_t h) {
     if (shown != this) return;
-    canvas.render(lcd, [this](TinyGFX& g) { mainScreen.draw(g); draw(g); }, x, y, w, h);
+    bands.render(lcd, [this](TinyGFX& g) { mainScreen.draw(g); draw(g); }, x, y, w, h);
   }
 
   void draw(TinyGFX& g) {
@@ -756,7 +756,7 @@ class AlertScreen {
 };
 AlertScreen alertScreen;
 
-// TinyGFXBuilder 44474e72
+// TinyGFXBuilder 80d54e92
 
 // TinyGFXBuilder 109ffc6d
 

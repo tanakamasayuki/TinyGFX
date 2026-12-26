@@ -222,7 +222,7 @@ class TinyGFXBusSPI : public TinyGFXBus {
 
   void writePixels(const uint16_t* data, uint32_t count) override {
 #if TINYGFX_FILL_CHUNK > 0
-    // Tiled rendering (TileCanvas) and pushImage both come through here.
+    // Tiled rendering (Bands.h) and pushImage both come through here.
     // The wire format is big endian, so swap while packing.
     if (count >= TINYGFX_FILL_CHUNK) {
       uint8_t buf[TINYGFX_FILL_CHUNK * 2];

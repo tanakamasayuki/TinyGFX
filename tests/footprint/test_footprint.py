@@ -28,7 +28,7 @@ BUDGET = {
     "c": (5200, 96),    # + every primitive
     "d": (6400, 96),    # + text (including 384 B of font data)
     "e": (7200, 96),    # + pushImage
-    "t": (8400, 700),   # + TileCanvas (including a 480 B band of 240px x 1 row)
+    "t": (8400, 700),   # + TinyGFXBands (including a 480 B band of 240px x 1 row)
 }
 
 # Outside the budget. Recorded, not enforced.
