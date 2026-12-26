@@ -75,6 +75,10 @@ def test_tile(dut):
     assert r["toosmall_rows"] == 0, "a band was formed from less than one row"
     assert r["toosmall_ok"] == 0, "render succeeded with less than one row"
 
+    # --- a buffer that is given later ----------------------------------------
+    assert [r[f"later_{k}"] for k in ("before", "none", "rows", "ok")] == [0, 0, 4, 1]
+    assert ImageChops.difference(direct, tc.image(SKETCH, "later")).getbbox() is None
+
     # --- turning auto-clear off changes the picture (proof it is off) -------
     noac = tc.image(SKETCH, "noautoclear")
     assert ImageChops.difference(direct, noac).getbbox() is not None, (

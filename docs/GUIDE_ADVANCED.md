@@ -32,8 +32,8 @@ There are two kinds of bus, and **what you pass in** decides who owns it.
 
 | | You pass | Initialised by | Pins TinyGFX drives |
 | --- | --- | --- | --- |
-| `TinyGFXBusSPI` / `TinyGFXBusI2C` | The core's `SPI` / `Wire` | **Your sketch** | DC and CS only |
-| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | Pin numbers | TinyGFX | Every pin you passed |
+| `TinyGFXBusSPI` / `TinyGFXBusAsyncSPI` / `TinyGFXBusI2C` | The core's `SPI` / `Wire` | **Your sketch** | DC and CS only |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusDmaSPI` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | Pin numbers | TinyGFX | Every pin you passed |
 
 `TinyGFXBusSPI` doesn't care whether the `SPIClass` you give it is real hardware. A `SPI` that the
 core implements in software, or your own class derived from `SPIClass`, works the same way.
@@ -450,7 +450,7 @@ The Arduino IDE makes build options awkward to pass, so when you use `#define`, 
 
 ## 8. Going faster
 
-TinyGFX uses only the standard Arduino API (`digitalWrite` and `SPI.transfer`), so it isn't as fast
+TinyGFX uses only the standard Arduino API (`digitalWrite` and `SPI.transfer`), so by itself it isn't as fast
 as libraries that use DMA. Measured on an M5Stack (ESP32, SPI 24MHz):
 
 | | |
@@ -467,12 +467,17 @@ Ways to speed things up, easiest first:
 
 1. **Raise the SPI clock.** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
 2. **Batch with `startWrite()` / `endWrite()`** (§3).
-3. **Set `TINYGFX_FILL_CHUNK`.** Fills become bulk writes with `SPI.transfer(buf, len)`. The value
-   is the number of pixels kept on the stack, using `value × 2` bytes of RAM. Around 32–64 suits
-   ESP32 and 8–16 suits CH32V003. It has no effect if the core doesn't implement bulk writes
-   efficiently.
-4. **Use more rows per band** (§4).
-5. **Write your own bus** (§9).
+3. **Use more rows per band** (§4).
+4. **Two buffers and DMA.** `TinyGFXDmaCanvas` draws the next band while the last is sent. For a CH32
+   (the core of ch32-riscv-ug) and the ESP32 ([API](API.md#tinygfxdmacanvas-tinygfxdmacanvash)).
+5. **Set `TINYGFX_FILL_CHUNK`** (not on an ESP32). Fills become bulk writes with `SPI.transfer(buf, len)`. The value
+   is the number of pixels kept on the stack, using `value × 2` bytes of RAM. Around 8–16 suits a
+   CH32V003. It has no effect if the core doesn't implement bulk writes efficiently.
+   An ESP32 sends 64 bytes at a time without it.
+6. **Write your own bus** (§9).
+
+The table above was measured with 1.0.0. Since then an ESP32 sends 64 bytes at a time, and columns or rows that
+the panel was told last are not sent again; DC and CS are written through their registers. What that gains has not been measured on hardware yet.
 
 ## 9. Writing your own bus
 

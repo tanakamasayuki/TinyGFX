@@ -54,17 +54,18 @@ def test_image_fmt(dut):
     # **3,072 commands**, 13 bytes a pixel. One window a row brought it to 96
     # (docs/IMAGES.md).
     #
-    # A window is three commands: CASET, RASET, RAMWR.
+    # A window is three commands: CASET, RASET, RAMWR. The columns are the same
+    # in every row, so CASET goes out once (TINYGFX_WINDOW_CACHE) and 65 are left.
     assert r["photo_pixels"] == W * H, (
         f"a 64x64 drawn into 32x32 sent {r['photo_pixels']} pixels; want {W*H}")
-    assert r["photo_cmds"] == 3 * H, (
-        f"{r['photo_cmds'] / 3:.0f} windows opened; it must equal the {H} rows")
+    assert r["photo_cmds"] == 1 + 2 * H, (
+        f"{r['photo_cmds']} commands; want one CASET, and RASET + RAMWR for each of the {H} rows")
 
     # The same hanging off the top left. This path clips itself, so what matters
     # is **not writing off screen** and the pixel count staying put.
     assert r["photo_off_pixels"] == W * H, (
         f"hanging off the edge sent {r['photo_off_pixels']} pixels; want {W*H}")
-    assert r["photo_off_cmds"] == 3 * H
+    assert r["photo_off_cmds"] == 2 * H  # the columns are still those of the last one
 
     # Inside the clip must not differ by a pixel from no clip; outside it, not
     # one pixel may be touched.
@@ -74,7 +75,7 @@ def test_image_fmt(dut):
         f"{r['photo_clip_out_lit']} pixels drawn outside the clip")
     assert r["photo_clip_pixels"] == 16 * 16, (
         f"a 16x16 clip sent {r['photo_clip_pixels']} pixels")
-    assert r["photo_clip_cmds"] == 3 * 16
+    assert r["photo_clip_cmds"] == 1 + 2 * 16
 
     # Extreme coordinates must send nothing. If `clipX0 - x` overflows and c0
     # goes negative, it **reads in front of the image data** and puts that on

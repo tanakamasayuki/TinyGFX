@@ -128,7 +128,8 @@ void setup() {
   // A photograph has runs of one, so a fillRect per run means **a window per
   // pixel** (CASET + RASET + RAMWR is 11 bytes; a pixel is 2). Drawing a 64x64
   // photograph into a 32x32 screen leaves 32 rows visible, so there must be
-  // **one window a row: 96 commands**.
+  // **one window a row**: 96 commands, or 65 when the columns, the same in
+  // every row, are sent once (TINYGFX_WINDOW_CACHE).
   reset();
   lcd.drawImage(&img_photo64Ref, 0, 0);
   tgfxReport("photo_cmds", (long)bus.commandCount());

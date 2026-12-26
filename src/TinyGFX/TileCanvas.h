@@ -17,13 +17,16 @@
 #include "Target.h"
 #include "MemoryTarget.h"
 
-class TinyGFXTileCanvas {
+/// `Self` is the class that is used, and how it sends a band: TinyGFXTileCanvas below,
+/// or TinyGFXDmaCanvas. By its type and not by a virtual function, which would cost RAM.
+template <class Self>
+class TinyGFXTileCanvasOf {
  public:
   /// The drawing callback. Runs once per band, in whole-screen coordinates.
   typedef void (*DrawFn)(TinyGFX& gfx, void* ctx);
 
   /// `buffer` holds bufferPixels pixels. The band height follows from the width.
-  TinyGFXTileCanvas(TinyGFXTarget& target, uint16_t* buffer, uint32_t bufferPixels)
+  TinyGFXTileCanvasOf(TinyGFXTarget& target, uint16_t* buffer, uint32_t bufferPixels)
       : _target(&target),
         _mem(buffer, target.width(), target.height()),
         _gfx(_mem),
@@ -44,6 +47,18 @@ class TinyGFXTileCanvas {
 
   void setBackgroundColor(uint16_t color) { _bg = color; }
   void setAutoClear(bool on) { _autoClear = on; }
+
+  /// Give it its buffer later than the constructor: memory that is only there
+  /// once setup() runs, such as the PSRAM of an ESP32. Until then, or with
+  /// nullptr, render() draws nothing and returns false.
+  ///
+  ///     TinyGFXTileCanvas canvas(panel, nullptr, 0);
+  ///     canvas.setBuffer((uint16_t*)ps_malloc(320UL * 240 * 2), 320UL * 240);   // in setup()
+  void setBuffer(uint16_t* buffer, uint32_t bufferPixels) {
+    _mem.setBuffer(buffer);
+    _bufPixels = buffer ? bufferPixels : 0;
+    recalc();
+  }
 
   /// Rows in one band, or 0 when the buffer cannot even hold a single row.
   int16_t tileRows() const { return _rows; }
@@ -108,6 +123,20 @@ class TinyGFXTileCanvas {
     return ok;
   }
 
+ protected:
+  void window(int16_t x, int16_t y, int16_t w, int16_t rows) {
+    _target->setWindow((uint16_t)x, (uint16_t)y, (uint16_t)(x + w - 1), (uint16_t)(y + rows - 1));
+  }
+  /// Send the band that was drawn. The next one goes into _mem.buffer() again.
+  void send(int16_t x, int16_t y, int16_t w, int16_t rows) {
+    window(x, y, w, rows);
+    _target->writePixels(_mem.buffer(), (uint32_t)(uint16_t)w * (uint32_t)(uint16_t)rows);
+  }
+  void done() {}  // the last band is out
+
+  TinyGFXTarget* _target;
+  TinyGFXMemoryTarget _mem;  // must be constructed before _gfx
+
  private:
   template <class F>
   static void callThrough(TinyGFX& g, void* ctx) { (*static_cast<F*>(ctx))(g); }
@@ -147,11 +176,11 @@ class TinyGFXTileCanvas {
       if (_autoClear) _mem.fillBuffer(_bg);
       gfx.setClipRect(x, y, w, rows);
       draw(gfx, ctx);
-      _target->setWindow((uint16_t)x, (uint16_t)y, (uint16_t)(x + w - 1), (uint16_t)(y + rows - 1));
-      _target->writePixels(_mem.buffer(), (uint32_t)(uint16_t)w * (uint32_t)(uint16_t)rows);
+      static_cast<Self*>(this)->send(x, y, w, rows);
       y = (int16_t)(y + rows);
       h = (int16_t)(h - rows);
     }
+    static_cast<Self*>(this)->done();
     _target->endTransaction();
     gfx.resetClipRect();
     return true;
@@ -170,11 +199,16 @@ class TinyGFXTileCanvas {
     return _rows > 0;
   }
 
-  TinyGFXTarget* _target;
-  TinyGFXMemoryTarget _mem;  // must be constructed before _gfx
   TinyGFX _gfx;
   uint32_t _bufPixels;
   int16_t _rows = 0;
   uint16_t _bg = 0;
   bool _autoClear = true;
+};
+
+class TinyGFXTileCanvas : public TinyGFXTileCanvasOf<TinyGFXTileCanvas> {
+  friend class TinyGFXTileCanvasOf<TinyGFXTileCanvas>;
+
+ public:
+  using TinyGFXTileCanvasOf<TinyGFXTileCanvas>::TinyGFXTileCanvasOf;
 };

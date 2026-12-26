@@ -221,6 +221,7 @@ Draws and sends one band at a time, to avoid flicker (+944 B, plus RAM for the b
 | | |
 | --- | --- |
 | `TinyGFXTileCanvas(TinyGFXTarget& panel, uint16_t* buffer, uint32_t bufferPixels)` | The buffer holds width × rows pixels |
+| `setBuffer(uint16_t* buffer, uint32_t bufferPixels)` | Gives it the buffer later, for memory that is taken in `setup()`, such as the PSRAM of an ESP32. With `nullptr`, `render()` draws nothing and returns `false` |
 | `bool begin()` / `setRotation(r)` | Panel initialization and rotation go through here too |
 | `TinyGFX& gfx()` | Set fonts and colors here. They persist across `render` calls |
 | `render(callable)` | Calls anything callable as `void(TinyGFX&)` (a lambda, etc.) once per band |
@@ -229,6 +230,25 @@ Draws and sends one band at a time, to avoid flicker (+944 B, plus RAM for the b
 | `render(lcd, callable)` / `render(lcd, callable, x, y, w, h)` | Draws into the bands with your own `lcd` (`TinyGFX`, `TinyGFXPrint`), sharing its font and colors with direct drawing. Start the panel with `lcd.begin()`; `canvas.begin()` is not needed |
 | `setBackgroundColor(c)` / `setAutoClear(bool)` | Color to clear each band with before drawing / whether to clear |
 | `int16_t tileRows()` | Rows per band. 0 if the buffer can't hold one row |
+
+### `TinyGFXDmaCanvas` (`TinyGFX/DmaCanvas.h`)
+
+Bands with two buffers: the next band is drawn into one while DMA sends the other. `render()` and the rest are as in `TinyGFXTileCanvas`.
+
+```cpp
+#include <TinyGFX/BusAsyncSPI.h>     // CH32 (the core of ch32-riscv-ug)
+#include <TinyGFX/DmaCanvas.h>
+TinyGFXBusAsyncSPI bus(SPI, /*dc*/ 3, /*cs*/ 4);
+TinyGFXPanelST7789_240x240 panel(bus, /*rst*/ 2);
+uint16_t buffer[240 * 1 * 2];        // two bands of one row: 960 bytes
+TinyGFXDmaCanvas canvas(panel, bus, buffer, 240 * 1 * 2);
+```
+
+- `bufferPixels` is both of them together. The same RAM holds half as many rows as with `TinyGFXTileCanvas`
+- On an ESP32 the bus is `TinyGFXBusDmaSPI bus(/*sck*/ 18, /*mosi*/ 23, /*dc*/ 27, /*cs*/ 14);`
+- With one band for the whole screen there is nothing to draw while it is sent, and the second buffer is wasted
+- With `setAutoClear(false)` the drawing function has to fill all of a band: it begins with what was left of another one
+- The buffer goes in ordinary RAM. The PSRAM of an ESP32 works, but is copied first, which is no faster
 
 ### `TinyGFXText<Panel>` (`TinyGFX/Text.h`)
 
@@ -497,6 +517,8 @@ The buffer is `width × rows × 2` bytes. At 468x468:
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
 | `TinyGFXBusQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs, uint32_t freq = 40000000, host)`. ESP32 only. For panels with four data lines and no DC |
 | `TinyGFXBusSoftQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)`. The same on every microcontroller, slowly |
+| `TinyGFXBusAsyncSPI` | `(SPI, int16_t dc, int16_t cs = -1, uint32_t freq = 24000000)`. `TinyGFXBusSPI` that can also send while the sketch draws, for `TinyGFXDmaCanvas`. For a core whose `SPI` has `transferAsync()`; checked with that of ch32-riscv-ug |
+| `TinyGFXBusDmaSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1, uint32_t freq = 40000000, host)`. ESP32 only, for `TinyGFXDmaCanvas`. **Not where an SD card or the like is on the same wires** (M5Stack Core). Cannot read back. Its SPI controller is chosen as for `TinyGFXBusQSPI` |
 | `TinyGFXBusCapture` | For tests. Rebuilds the image from the commands and data sent to it |
 
 Pin numbers are `int16_t`; `-1` means "not connected".
@@ -528,8 +550,10 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
-| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack) | Speed only |
+| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack). No effect on an ESP32, which always sends 64 bytes at a time | Speed only |
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: pixels `TinyGFXBusQSPI` sends at a time (n × 4 B of RAM) | — |
+| `TINYGFX_WINDOW_CACHE` | 0 on AVR and the CH32V003, 1 elsewhere | 1: a color panel is not told again the columns or rows it was told last (8 B of RAM) | — |
+| `TINYGFX_DMA_CHUNK` | 512 | n: pixels in each of the two buffers `TinyGFXBusDmaSPI` has of its own (n × 4 B of RAM) | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | How long to wait for BUSY of e-paper, in milliseconds | 0 B |
 | `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Their init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |

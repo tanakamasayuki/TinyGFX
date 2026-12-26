@@ -39,7 +39,7 @@ void loop() {}
 | **No framebuffer needed** | Drawing goes straight to the screen. A small strip buffer is there only for when you want to get rid of flicker |
 | **No dynamic allocation** | No `malloc`, `new` or `String`. Your sketch supplies the buffers |
 | **Never initialises the bus for you** | It calls neither `SPI.begin()` nor `Wire.begin()`. The pins and speed you set are left alone, and the bus can be shared with an SD card or other devices |
-| **Standard Arduino API only** | No vendor SDKs and no register access, so it works on most boards that run Arduino |
+| **Needs only the standard Arduino API** | Code for one chip is found in a few buses, where it makes them faster. Every other board gets the standard API, so it works on most boards that run Arduino |
 | **Panels are presets** | Include the one header for the panel you bought, and its size and offsets are already set |
 
 ## What it can do
@@ -91,14 +91,15 @@ There are drivers for these panels, too. You write the pins and the size yoursel
 | --- | --- | --- |
 | Hardware SPI | `TinyGFX/BusSPI.h` | The usual choice. Pass the core's `SPI` |
 | Software SPI | `TinyGFX/BusSoftSPI.h` | Any 4 pins you like. For cores without an SPI library |
-| I2C | `TinyGFX/BusI2C.h` | Monochrome OLEDs. Pass the core's `Wire` |
+| I2C | `TinyGFX/BusI2C.h` | SSD1306 / SH1106 OLEDs. Pass the core's `Wire` |
 | Software I2C | `TinyGFX/BusSoftI2C.h` | Any 2 pins you like |
+| SPI sent by DMA | `TinyGFX/BusAsyncSPI.h` (CH32), `TinyGFX/BusDmaSPI.h` (ESP32) | [Bands with two buffers](docs/API.md#tinygfxdmacanvas-tinygfxdmacanvash), to draw the next while one is sent |
 | QSPI | `TinyGFX/BusQSPI.h` | AMOLED panels with four data lines. ESP32 only |
 | Software QSPI | `TinyGFX/BusSoftQSPI.h` | The same on every microcontroller |
 
 ### Boards
 
-The library declares `architectures=*` and uses only the standard Arduino API.
+The library declares `architectures=*` and needs only the standard Arduino API.
 
 | What has been checked | Boards |
 | --- | --- |

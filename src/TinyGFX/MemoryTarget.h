@@ -61,6 +61,8 @@ class TinyGFXMemoryTarget : public TinyGFXTarget {
   int16_t bufferRows() const { return _bufRows; }
   const uint16_t* buffer() const { return _buf; }
   uint16_t* buffer() { return _buf; }
+  /// Another place to draw in, of the same size. nullptr: none, and init() is false.
+  void setBuffer(uint16_t* buffer) { _buf = buffer; }
 
   /// Fill the whole buffer with one colour.
   void fillBuffer(uint16_t color) {

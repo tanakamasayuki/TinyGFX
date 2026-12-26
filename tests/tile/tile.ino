@@ -145,6 +145,21 @@ void setup() {
     tgfxReport("toosmall_ok", tiny.render(scene) ? 1 : 0);
   }
 
+  // Its buffer given later, and one that could not be had
+  {
+    TinyGFXTileCanvas c(panel, nullptr, 0);
+    c.setBackgroundColor(BG);
+    tgfxReport("later_before", c.render(scene) ? 1 : 0);
+    c.setBuffer(nullptr, (uint32_t)(W * 4));
+    tgfxReport("later_none", c.render(scene) ? 1 : 0);
+    c.setBuffer(band, (uint32_t)(W * 4));
+    c.begin();
+    tgfxReport("later_rows", (long)c.tileRows());
+    bus.fill(0);
+    tgfxReport("later_ok", c.render(scene) ? 1 : 0);
+    tgfxShot("later", gram, W, H);
+  }
+
   // With auto-clear off, the background is not repainted
   {
     TinyGFXTileCanvas c(panel, band, (uint32_t)(W * 4));

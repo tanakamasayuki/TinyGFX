@@ -1,6 +1,7 @@
 // TinyGFX - software (bit-banged) SPI bus
 //
-// Runs on nothing but pinMode and digitalWrite, so it works on cores that
+// Needs nothing but pinMode and digitalWrite (on an AVR and on a CH32 of up to
+// 48 MHz it writes the pins' registers: FastPin.h), so it works on cores that
 // ship no SPI library at all, or where SPI will not link for the target
 // variant (the CH32V003 cores, for instance). It is slow, but it is the one
 // bus that works on every Arduino core.
@@ -18,6 +19,7 @@
 #include <Arduino.h>
 
 #include "Bus.h"
+#include "FastPin.h"
 
 class TinyGFXBusSoftSPI : public TinyGFXBus {
  public:
@@ -29,6 +31,7 @@ class TinyGFXBusSoftSPI : public TinyGFXBus {
     pinMode(_mosi, OUTPUT);
     pinMode(_dc, OUTPUT);
     digitalWrite(_sck, LOW);
+    digitalWrite(_mosi, LOW);
     digitalWrite(_dc, HIGH);
     if (_cs >= 0) {
       pinMode(_cs, OUTPUT);
@@ -58,37 +61,50 @@ class TinyGFXBusSoftSPI : public TinyGFXBus {
 
   void writeCommand(uint8_t cmd) override {
     digitalWrite(_dc, LOW);
-    shiftOutByte(cmd);
+    Wires(*this).send(cmd);
     digitalWrite(_dc, HIGH);
   }
 
   void writeData(const uint8_t* data, size_t len) override {
-    while (len--) shiftOutByte(*data++);
+    const Wires w(*this);
+    while (len--) w.send(*data++);
   }
 
   void writeColor(uint16_t color, uint32_t count) override {
     const uint8_t hi = (uint8_t)(color >> 8);
     const uint8_t lo = (uint8_t)color;
-    while (count--) { shiftOutByte(hi); shiftOutByte(lo); }
+    const Wires w(*this);
+    while (count--) { w.send(hi); w.send(lo); }
   }
 
   void writePixels(const uint16_t* data, uint32_t count) override {
+    const Wires w(*this);
     while (count--) {
       const uint16_t c = *data++;
-      shiftOutByte((uint8_t)(c >> 8));
-      shiftOutByte((uint8_t)c);
+      w.send((uint8_t)(c >> 8));
+      w.send((uint8_t)c);
     }
   }
 
  private:
-  void shiftOutByte(uint8_t b) {
-    for (uint8_t i = 0; i < 8; ++i) {
-      digitalWrite(_mosi, (b & 0x80) ? HIGH : LOW);
-      digitalWrite(_sck, HIGH);
-      b = (uint8_t)(b << 1);
-      digitalWrite(_sck, LOW);
+  /// Clock and data, looked up once for a whole run of bytes.
+  struct Wires {
+    explicit Wires(const TinyGFXBusSoftSPI& bus) : sck(bus._sck), mosi(bus._mosi) {}
+    void send(uint8_t b) const {
+      // The bit changes as the clock falls; the work of the loop is done while
+      // it is high, which makes that long enough without a wait.
+      for (uint8_t i = 0; i < 8; ++i) {
+        sck.low();
+        if (b & 0x80) mosi.high();
+        else mosi.low();
+        sck.high();
+        b = (uint8_t)(b << 1);
+      }
+      sck.low();
     }
-  }
+    TinyGFXFastPin sck;
+    TinyGFXFastPin mosi;
+  };
 
   int16_t _sck;
   int16_t _mosi;

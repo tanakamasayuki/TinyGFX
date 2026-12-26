@@ -39,7 +39,7 @@ void loop() {}
 | **フレームバッファ不要** | 画面へ直接描きます。ちらつきを消したいときだけ、小さな帯バッファを使えます |
 | **動的確保なし** | `malloc` / `new` / `String` を使いません。バッファはスケッチが渡します |
 | **バスを勝手に初期化しない** | `SPI.begin()` も `Wire.begin()` も呼びません。あなたが設定したピンや速度を上書きせず、SD カードなどと同じバスを共有できます |
-| **標準の Arduino API だけ** | ベンダ SDK もレジスタ操作も使わないので、Arduino が動くボードならたいてい動きます |
+| **標準の Arduino API だけで動く** | チップ専用の処理は、速くするためのバスの一部だけです。ほかのボードでは標準の API で動くので、Arduino が動くボードならたいてい動きます |
 | **パネルはプリセット** | 買ったパネルのヘッダを 1 つ include すれば、寸法やオフセットは設定済みです |
 
 ## できること
@@ -91,14 +91,15 @@ void loop() {}
 | --- | --- | --- |
 | ハードウェア SPI | `TinyGFX/BusSPI.h` | 普通はこれ。コアの `SPI` を渡す |
 | ソフト SPI | `TinyGFX/BusSoftSPI.h` | 好きなピン 4 本で。コアに SPI ライブラリが無いとき |
-| I2C | `TinyGFX/BusI2C.h` | モノクロ OLED。コアの `Wire` を渡す |
+| I2C | `TinyGFX/BusI2C.h` | SSD1306 / SH1106 の OLED。コアの `Wire` を渡す |
 | ソフト I2C | `TinyGFX/BusSoftI2C.h` | 好きなピン 2 本で |
+| DMA で送る SPI | `TinyGFX/BusAsyncSPI.h`（CH32）、`TinyGFX/BusDmaSPI.h`（ESP32） | [バッファ 2 枚の帯描画](docs/API.ja.md#tinygfxdmacanvastinygfxdmacanvash)で、送りながら次を描くとき |
 | QSPI | `TinyGFX/BusQSPI.h` | データ線が 4 本の AMOLED。ESP32 専用 |
 | ソフト QSPI | `TinyGFX/BusSoftQSPI.h` | 同じものを、どのマイコンでも |
 
 ### ボード
 
-`architectures=*` で、標準の Arduino API しか使いません。
+`architectures=*` で、標準の Arduino API だけで動きます。
 
 | 確かめたこと | ボード |
 | --- | --- |

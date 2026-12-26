@@ -237,8 +237,9 @@ on a `TinyGFXMemoryTarget` does the same job.
 ## 10. Portability over speed
 
 The Arduino APIs used are `pinMode` `digitalWrite` `digitalRead` `delay` `delayMicroseconds`, plus
-`SPI` / `Wire` only when included. No vendor SDKs, no register access, no per-board `#ifdef`
-(only AVR's PROGMEM reads branch). The drawing core doesn't even reference `Arduino.h`.
+`SPI` / `Wire` only when included. That is enough to run on any board.
+Only AVR's PROGMEM reads and a few buses branch by chip, and in a bus only what was measured to be worth its size: blocks
+on an ESP32, the pin registers in `FastPin.h`, and `BusQSPI.h` and `BusDmaSPI.h`, which are for the ESP32 only. The drawing core doesn't even reference `Arduino.h`.
 
 The price is that it's slower than libraries that use DMA (a full-screen 320x240 fill takes 178ms on
 M5Stack). If you need speed, write your own bus and swap it in without changing any drawing code.

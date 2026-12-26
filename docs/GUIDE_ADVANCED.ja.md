@@ -31,8 +31,8 @@ TinyGFX（描画）  fillRect・drawString など。画素の窓を作って渡�
 
 | | 渡すもの | 初期化 | TinyGFX が動かすピン |
 | --- | --- | --- | --- |
-| `TinyGFXBusSPI` / `TinyGFXBusI2C` | コアの `SPI` / `Wire` | **スケッチ** | DC と CS だけ |
-| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | ピン番号 | TinyGFX | 渡したピン全部 |
+| `TinyGFXBusSPI` / `TinyGFXBusAsyncSPI` / `TinyGFXBusI2C` | コアの `SPI` / `Wire` | **スケッチ** | DC と CS だけ |
+| `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusDmaSPI` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` | ピン番号 | TinyGFX | 渡したピン全部 |
 
 `TinyGFXBusSPI` は、渡された `SPIClass` が本物のハードウェアかどうかを気にしません。
 コアがソフトウェアで実装した `SPI` でも、`SPIClass` を継承した独自の実装でも同じように使えます。
@@ -459,12 +459,17 @@ DMA を使うライブラリほど速くはありません。M5Stack（ESP32、S
 
 1. **SPI のクロックを上げる。** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
 2. **`startWrite()` / `endWrite()` でまとめる**（§3）。
-3. **`TINYGFX_FILL_CHUNK` を設定する。** 塗りつぶしを `SPI.transfer(buf, len)` の
+3. **帯描画の行数を増やす**（§4）。
+4. **バッファを 2 枚にして DMA で送る。** `TinyGFXDmaCanvas` は、送っているあいだに次の帯を描きます。
+   CH32（ch32-riscv-ug のコア）と ESP32 で使えます（[API](API.ja.md#tinygfxdmacanvastinygfxdmacanvash)）。
+5. **`TINYGFX_FILL_CHUNK` を設定する**（ESP32 以外）。塗りつぶしを `SPI.transfer(buf, len)` の
    まとめ書きにします。値はスタックに置く画素数で、RAM は `値 × 2` バイト使います。
-   ESP32 なら 32〜64、CH32V003 なら 8〜16 が目安です。コアがまとめ書きを速く
-   実装していない場合は効果がありません。
-4. **帯描画の行数を増やす**（§4）。
-5. **バスを自分で書く**（§9）。
+   CH32V003 なら 8〜16 が目安です。コアがまとめ書きを速く実装していない場合は効果がありません。
+   ESP32 では、設定しなくても 64 バイトずつ送ります。
+6. **バスを自分で書く**（§9）。
+
+上の表は 1.0.0 で測ったものです。そのあと ESP32 では 64 バイトずつ送るようになり、直前と同じ列や行の範囲も
+送り直さなくなりました。DC と CS も、`digitalWrite()` ではなくレジスタで動かします。どれだけ速くなったかは、実機ではまだ測っていません。
 
 ## 9. 独自のバスを作る
 

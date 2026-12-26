@@ -13,6 +13,7 @@
 #include <SPI.h>
 
 #include "Bus.h"
+#include "FastPin.h"
 
 // Block-write size in pixels; 0 disables it.
 //
@@ -27,6 +28,7 @@
 #define TINYGFX_READ_AGREE_MAX 8
 #endif
 
+// Not used on an ESP32, which always sends in blocks of 64 bytes.
 // This only helps on cores that actually implement a block transfer; elsewhere
 // it is a wash or marginally slower. 32 means 64 bytes; on a CH32V003 (2 KB of
 // RAM) 8 to 16 is about the ceiling.
@@ -54,11 +56,11 @@ class TinyGFXBusSPI : public TinyGFXBus {
   void beginTransaction() override {
     if (_rdActive) endRead();  // hand the line back to the peripheral first
     _spi->beginTransaction(SPISettings(_freq, MSBFIRST, SPI_MODE0));
-    if (_cs >= 0) digitalWrite(_cs, LOW);
+    if (_cs >= 0) tinygfxSetPin(_cs, LOW);
   }
 
   void endTransaction() override {
-    if (_cs >= 0) digitalWrite(_cs, HIGH);
+    if (_cs >= 0) tinygfxSetPin(_cs, HIGH);
     _spi->endTransaction();
   }
 
@@ -150,15 +152,52 @@ class TinyGFXBusSPI : public TinyGFXBus {
   }
 
   void writeCommand(uint8_t cmd) override {
-    digitalWrite(_dc, LOW);
+    tinygfxSetPin(_dc, LOW);
+#if defined(ARDUINO_ARCH_ESP32)
+    _spi->write(cmd);
+#else
     _spi->transfer(cmd);
-    digitalWrite(_dc, HIGH);
+#endif
+    tinygfxSetPin(_dc, HIGH);
   }
 
   void writeData(const uint8_t* data, size_t len) override {
+#if defined(ARDUINO_ARCH_ESP32)
+    // A window is four bytes: one transfer instead of four.
+    for (; len >= 4; len -= 4, data += 4) {
+      _spi->write32((uint32_t)data[0] << 24 | (uint32_t)data[1] << 16 | (uint32_t)data[2] << 8 | data[3]);
+    }
+#endif
     while (len--) _spi->transfer(*data++);
   }
 
+#if defined(ARDUINO_ARCH_ESP32)
+  // The core fills the 64 bytes the controller holds and sends them in one go.
+  void writeColor(uint16_t color, uint32_t count) override {
+    if (count < 2) {
+      if (count) _spi->write16(color);
+      return;
+    }
+    const uint32_t two = (uint32_t)(uint16_t)((color >> 8) | (color << 8)) * 0x10001UL;
+    uint32_t buf[16];
+    const uint8_t most = count < 32 ? (uint8_t)((count + 1) >> 1) : 16;
+    for (uint8_t i = 0; i < most; ++i) buf[i] = two;
+    while (count > 0) {
+      const uint32_t n = count < 32 ? count : 32;
+      _spi->writeBytes((const uint8_t*)buf, n * 2);
+      count -= n;
+    }
+  }
+  void writePixels(const uint16_t* data, uint32_t count) override {
+    if (count > 0 && ((uintptr_t)data & 2)) {  // it reads four bytes at a time
+      _spi->write16(*data++);
+      --count;
+    }
+    if (count & 1) _spi->writePixels(data, (count - 1) * 2);  // and not past the end
+    else if (count > 0) _spi->writePixels(data, count * 2);
+    if (count & 1) _spi->write16(data[count - 1]);
+  }
+#else
   void writeColor(uint16_t color, uint32_t count) override {
     const uint8_t hi = (uint8_t)(color >> 8);
     const uint8_t lo = (uint8_t)color;
@@ -205,6 +244,7 @@ class TinyGFXBusSPI : public TinyGFXBus {
       _spi->transfer((uint8_t)c);
     }
   }
+#endif
 
  private:
   // Hand-clocked, and deliberately tight. Inserting so much as a

@@ -219,6 +219,7 @@ lcd.println(123);
 | | |
 | --- | --- |
 | `TinyGFXTileCanvas(TinyGFXTarget& panel, uint16_t* buffer, uint32_t bufferPixels)` | バッファは幅 × 行数ぶんの画素 |
+| `setBuffer(uint16_t* buffer, uint32_t bufferPixels)` | バッファをあとから渡す。ESP32 の PSRAM など、`setup()` に入ってから確保するもの用。`nullptr` なら `render()` は何も描かず `false` を返す |
 | `bool begin()` / `setRotation(r)` | パネルの初期化と回転もここで |
 | `TinyGFX& gfx()` | フォントや色の設定はここに。`render` をまたいで残る |
 | `render(callable)` | `void(TinyGFX&)` で呼べるもの（ラムダなど）を帯の数だけ呼ぶ |
@@ -227,6 +228,25 @@ lcd.println(123);
 | `render(lcd, callable)` / `render(lcd, callable, x, y, w, h)` | 自分の `lcd`（`TinyGFX` や `TinyGFXPrint`）で帯に描く。フォントと色は直接描画と共通。パネルは `lcd.begin()` で始め、`canvas.begin()` は要らない |
 | `setBackgroundColor(c)` / `setAutoClear(bool)` | 各帯を描く前に消す色／消すかどうか |
 | `int16_t tileRows()` | 1 帯の行数。バッファが 1 行に足りなければ 0 |
+
+### `TinyGFXDmaCanvas`（`TinyGFX/DmaCanvas.h`）
+
+バッファを 2 枚持つ帯の描画。片方を DMA で送っているあいだに、もう片方へ次の帯を描く。`render()` などは `TinyGFXTileCanvas` と同じ。
+
+```cpp
+#include <TinyGFX/BusAsyncSPI.h>     // CH32（ch32-riscv-ug のコア）
+#include <TinyGFX/DmaCanvas.h>
+TinyGFXBusAsyncSPI bus(SPI, /*dc*/ 3, /*cs*/ 4);
+TinyGFXPanelST7789_240x240 panel(bus, /*rst*/ 2);
+uint16_t buffer[240 * 1 * 2];        // 1 行の帯を 2 枚で 960 バイト
+TinyGFXDmaCanvas canvas(panel, bus, buffer, 240 * 1 * 2);
+```
+
+- `bufferPixels` は 2 枚の合計です。RAM が同じなら、1 帯の行数は `TinyGFXTileCanvas` の半分になります
+- ESP32 では `TinyGFXBusDmaSPI bus(/*sck*/ 18, /*mosi*/ 23, /*dc*/ 27, /*cs*/ 14);` を使います
+- 全画面を 1 帯にすると、送っているあいだに描くものが無いので、2 枚目が無駄になります
+- `setAutoClear(false)` のときは、描く関数で帯の全部を塗ります。前に描いた別の帯が残っているためです
+- バッファは普通の RAM に置きます。ESP32 の PSRAM でも動きますが、写してから送るので速くなりません
 
 ### `TinyGFXText<Panel>`（`TinyGFX/Text.h`）
 
@@ -493,6 +513,8 @@ void loop() {}
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
 | `TinyGFXBusQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs, uint32_t freq = 40000000, host)`。ESP32 専用。データ線が 4 本で DC の無いパネル用 |
 | `TinyGFXBusSoftQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)`。同じものをどのマイコンでも。遅い |
+| `TinyGFXBusAsyncSPI` | `(SPI, int16_t dc, int16_t cs = -1, uint32_t freq = 24000000)`。`TinyGFXBusSPI` に、送りながら描く機能（`TinyGFXDmaCanvas` 用）を足したもの。`SPI` に `transferAsync()` があるコア用。ch32-riscv-ug のコアで確認 |
+| `TinyGFXBusDmaSPI` | `(int16_t sck, int16_t mosi, int16_t dc, int16_t cs = -1, uint32_t freq = 40000000, host)`。ESP32 専用。`TinyGFXDmaCanvas` 用。**同じ配線に SD カードなどがあるときは使えない**（M5Stack Core など）。読み出しもできない。SPI の回路は `TinyGFXBusQSPI` と同じ選び方 |
 | `TinyGFXBusCapture` | テスト用。送られたコマンドとデータから画像を組み立て直す |
 
 ピン番号は `int16_t` で、`-1` は「つながっていない」です。
@@ -523,8 +545,10 @@ esp_lcd のように ESP-IDF のドライバを使うものが先に取ってい
 | `TINYGFX_MONO_BUFFER_PAGES` | なし | SSD1306 / SH1106 に渡す `bufferPages` と同じ数（画面全体なら 0）。ほかの大きさのための処理を省く。数が合わないと `begin()` が `false` を返す | −80〜−128 B |
 | `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
-| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B） | 速さのみ |
+| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B）。ESP32 では効かない（いつも 64 バイトずつ送る） | 速さのみ |
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: `TinyGFXBusQSPI` が 1 回に送る画素の数（RAM n × 4 B） | — |
+| `TINYGFX_WINDOW_CACHE` | AVR と CH32V003 は 0、ほかは 1 | 1: カラーパネルに、直前と同じ列や行の範囲を送り直さない（RAM 8 B） | — |
+| `TINYGFX_DMA_CHUNK` | 512 | n: `TinyGFXBusDmaSPI` が自分で持つバッファの画素の数（RAM n × 4 B） | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | 電子ペーパーの BUSY を待つ時間の上限（ミリ秒） | 0 B |
 | `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | その初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |
