@@ -13,6 +13,8 @@ dependencies = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+# "output" は作業用の写し（tinygfx_build.py の STAGE）。残りは pytest の既定値
+norecursedirs = ["output", "*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}"]
 markers = [
     "slow: arduino-cli のビルドを伴うテスト（Tier 0）",
     "hardware: 実機が要るテスト（Tier 3）。.env を渡さなければ skip される",
