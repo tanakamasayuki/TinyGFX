@@ -480,11 +480,11 @@ The buffer is `width × rows × 2` bytes. At 468x468:
 | A band of 16 rows (16 as `bufferRows`) | 14,976 bytes | `render()`; `draw` is called 30 times for a screen. Two rows (1,872 bytes) are enough |
 | The whole screen (no `bufferRows`) | 438,048 bytes | `display()` as well. On an ESP32 it goes in PSRAM |
 
-- The bus is `TinyGFXBusQSPI` on an ESP32 and `TinyGFXBusSoftQSPI` elsewhere ([Buses](#buses)). The second is slow, and for small screens
+- The bus is `TinyGFXBusQSPI`, for the ESP32 family only ([Buses](#buses))
 - Sending a whole screen alone takes about 22 ms at 40 MHz (calculated). The time of `draw` comes on top
 - With `-1` as `rst` it is reset by a command. On a board where RST or the power hangs on an I2C chip (StopWatch), switch it on and let go of the reset through that chip before `begin()`
 - Nothing is read back from this panel, so `begin()` is `true` even with nothing connected. `false` means a buffer or a size that does not fit, such as an odd one
-- Size: about 18.6 KB more on an ESP32-S3 than an ST7789 on plain SPI, most of it for QSPI. On a CH32V003 with `TinyGFXBusSoftQSPI`, about 1.5 KB more than an ST7789 on `TinyGFXBusSoftSPI`. `TinyGFXBusQSPI` takes about 4 KB of RAM beside the band
+- Size: about 18.6 KB more on an ESP32-S3 than an ST7789 on plain SPI, most of it for QSPI. `TinyGFXBusQSPI` takes about 4 KB of RAM beside the band
 
 ### Common
 
@@ -503,7 +503,6 @@ The buffer is `width × rows × 2` bytes. At 468x468:
 | `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = TINYGFX_I2C_CHUNK)`. `chunk` is the number of bytes packed into one I2C transmission. The default is the core's `Wire` buffer minus 1 (16 when the core does not say) |
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
 | `TinyGFXBusQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs, uint32_t freq = 40000000, host)`. ESP32 only. For panels with four data lines and no DC |
-| `TinyGFXBusSoftQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)`. The same on every microcontroller, slowly |
 | `TinyGFXBusCapture` | For tests. Rebuilds the image from the commands and data sent to it |
 
 Pin numbers are `int16_t`; `-1` means "not connected".
@@ -532,8 +531,6 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_FONT_SPARSE` | 1 | 0: CellFonts with a sparse index can't be drawn | Depends on the font |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width CellFonts can't be drawn | Depends on the font |
 | `TINYGFX_MONO_FAST_FILL` | 1 | 0: fills on an SSD1306 / SH1106 go pixel by pixel | −192 B |
-| `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
-| `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
 | `TINYGFX_FILL_CHUNK` | 32 on an ESP32, 0 elsewhere | n: `TinyGFXBusSPI` sends pixels n at a time (n × 2 B of stack). 0: a byte at a time (about 900 B less flash on an ESP32) | Speed only |
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: pixels `TinyGFXBusQSPI` sends at a time (n × 4 B of RAM) | — |

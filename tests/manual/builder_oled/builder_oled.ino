@@ -31,12 +31,9 @@
 #define TinyGFXPanelSSD1306_128x64 TinyGFXPanelSH1106_128x64
 #endif
 
-// Both sizes of buffer are used here, so the setting each file makes for less
-// code comes too late to count: what it is for is included above.
 namespace whole {
 #include "Whole.h"
 }
-#undef TINYGFX_MONO_BUFFER_PAGES
 namespace bands {
 #include "Bands.h"
 }

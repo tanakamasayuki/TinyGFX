@@ -90,30 +90,6 @@ def test_every_decoder_is_covered():
     assert DECODERS <= got, f"no case draws {sorted(DECODERS - got)}"
 
 
-def test_committed_images_are_current():
-    """**The comparison is only as good as the files it compares.**
-
-    `images.h` is committed so the suite runs without the converter installed -
-    and so a change in what the converter emits would otherwise go unnoticed,
-    the test still passing against yesterday's answer.
-
-    **Nothing is installed to run it**: `regen_images.py` fetches the pinned
-    release through npx, so the version cannot drift and a machine with no npx
-    or no network simply skips.
-    """
-    import subprocess
-    import sys
-    from pathlib import Path
-    tests = Path(__file__).resolve().parent.parent
-    sys.path.insert(0, str(tests))
-    import regen_images
-    r = subprocess.run([sys.executable, str(tests / "regen_images.py"),
-                        "image_oracle", "--check"], capture_output=True, text=True)
-    if r.returncode == regen_images.UNAVAILABLE:
-        pytest.skip(r.stderr.strip().splitlines()[0])
-    assert r.returncode == 0, r.stdout + r.stderr
-
-
 @pytest.mark.skipif(not CASES, reason="images.h is empty; run regen_images.py")
 def test_image_oracle(dut):
     dut.expect("TEST start image_oracle", timeout=60)
@@ -142,3 +118,29 @@ def test_image_oracle(dut):
                 f"expected {want[i]:#06x}, got {cut[i]:#06x}")
 
     assert not problems, "conversion and drawing disagree:\n  " + "\n  ".join(problems)
+
+
+# After the one that connects: the sketch is started before the first test of the file
+# and does not wait for ever, and this takes ten seconds or more.
+def test_committed_images_are_current():
+    """**The comparison is only as good as the files it compares.**
+
+    `images.h` is committed so the suite runs without the converter installed -
+    and so a change in what the converter emits would otherwise go unnoticed,
+    the test still passing against yesterday's answer.
+
+    **Nothing is installed to run it**: `regen_images.py` fetches the pinned
+    release through npx, so the version cannot drift and a machine with no npx
+    or no network simply skips.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+    tests = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(tests))
+    import regen_images
+    r = subprocess.run([sys.executable, str(tests / "regen_images.py"),
+                        "image_oracle", "--check"], capture_output=True, text=True)
+    if r.returncode == regen_images.UNAVAILABLE:
+        pytest.skip(r.stderr.strip().splitlines()[0])
+    assert r.returncode == 0, r.stdout + r.stderr

@@ -41,21 +41,15 @@
 #include <stdint.h>
 
 #include "Bus.h"
-#include "Gfx.h"
-#include "Target.h"
+#include "DriverBuffered.h"
 
-class TinyGFXDriverCO5300 : public TinyGFXTarget {
+class TinyGFXDriverCO5300 : public TinyGFXDriverBuffered {
  public:
   /// `buffer` is `w * h` pixels for the whole screen. With less, give the rows it
   /// holds as `bufferRows`, 2 or more, and draw with render(). `w` and `h` are even.
   TinyGFXDriverCO5300(TinyGFXBus& bus, uint16_t* buffer, int16_t w, int16_t h, int16_t rst = -1,
                       int16_t bufferRows = 0)
-      : _bus(&bus), _buf(buffer), _natW(w), _natH(h), _rst(rst) {
-    _width = w;
-    _height = h;
-    _bufRows = (bufferRows > 0 && bufferRows < h) ? bufferRows : h;
-    home();
-  }
+      : TinyGFXDriverBuffered(w, h, bufferRows), _bus(&bus), _buf(buffer), _rst(rst) {}
 
   /// Where the glass begins in the controller's memory, which is 480 wide. Even
   /// numbers. Before begin().
@@ -99,21 +93,8 @@ class TinyGFXDriverCO5300 : public TinyGFXTarget {
     return true;
   }
 
-  void setRotation(uint8_t r) override {
-    _rotation = (uint8_t)(r & 3);
-    if (_rotation & 1) { _width = _natH; _height = _natW; }
-    else               { _width = _natW; _height = _natH; }
-  }
-
   // ---- drawing, into the buffer -----------------------------------------
 
-  void setWindow(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye) override {
-    _xs = xs; _xe = xe;
-    _cx = xs; _cy = ys;
-    Rect r = onGlass((int16_t)xs, (int16_t)ys, (int16_t)xe, (int16_t)ye);
-    if (cut(r)) touch(r);
-    locate();
-  }
   void writeColor(uint16_t color, uint32_t count) override {
     while (count--) put(color);
   }
@@ -124,20 +105,16 @@ class TinyGFXDriverCO5300 : public TinyGFXTarget {
     fill(onGlass((int16_t)x, (int16_t)y, (int16_t)(x + w - 1), (int16_t)(y + h - 1)), color);
   }
 
-  // Nothing goes out while drawing, so there is no transaction to open.
-  void beginTransaction() override {}
-  void endTransaction() override {}
-
   // ---- showing it -------------------------------------------------------
 
   /// Send what has been drawn since the last time. False when the buffer is only a
   /// band: use render().
   bool display() {
-    if (_bufRows != _natH) return false;
+    if (!whole()) return false;
     Rect r = _changed;
     _changed = nothing();
-    if (r.x0 > r.x1) return true;
-    r.roundOut();
+    if (r.empty()) return true;
+    roundOut(r);
     send(r);
     return true;
   }
@@ -182,155 +159,40 @@ class TinyGFXDriverCO5300 : public TinyGFXTarget {
   }
 
  private:
-  /// Both corners included, in pixels of the glass.
-  struct Rect {
-    int16_t x0, y0, x1, y1;
-    /// To whole pairs. The offset is even, so they are pairs for the controller too.
-    void roundOut() {
-      x0 = (int16_t)(x0 & ~1); x1 = (int16_t)(x1 | 1);
-      y0 = (int16_t)(y0 & ~1); y1 = (int16_t)(y1 | 1);
-    }
-  };
-
-  template <class G, class F>
-  struct Call {
-    G* gfx;
-    F* draw;
-    static void go(void* self) { Call& c = *static_cast<Call*>(self); (*c.draw)(*c.gfx); }
-  };
-
-  // ---- the buffer -------------------------------------------------------
-
-  /// Two corners as drawn, turned into the same rectangle on the glass. Rotation
-  /// 1 is a quarter turn clockwise, as on the other panels.
-  Rect onGlass(int16_t xs, int16_t ys, int16_t xe, int16_t ye) const {
-    const int16_t right = (int16_t)(_natW - 1);
-    const int16_t bottom = (int16_t)(_natH - 1);
-    switch (_rotation) {
-      case 1:  return {(int16_t)(right - ye), xs, (int16_t)(right - ys), xe};
-      case 2:  return {(int16_t)(right - xe), (int16_t)(bottom - ye), (int16_t)(right - xs), (int16_t)(bottom - ys)};
-      case 3:  return {ys, (int16_t)(bottom - xe), ye, (int16_t)(bottom - xs)};
-      default: return {xs, ys, xe, ye};
-    }
-  }
-  /// And back, for the clipping of what is drawn into a band.
-  Rect asDrawn(const Rect& r) const {
-    const int16_t right = (int16_t)(_natW - 1);
-    const int16_t bottom = (int16_t)(_natH - 1);
-    switch (_rotation) {
-      case 1:  return {r.y0, (int16_t)(right - r.x1), r.y1, (int16_t)(right - r.x0)};
-      case 2:  return {(int16_t)(right - r.x1), (int16_t)(bottom - r.y1), (int16_t)(right - r.x0), (int16_t)(bottom - r.y0)};
-      case 3:  return {(int16_t)(bottom - r.y1), r.x0, (int16_t)(bottom - r.y0), r.x1};
-      default: return r;
-    }
-  }
-
-  uint16_t* at(int16_t x, int16_t y) const {
-    return _buf + (size_t)(y - _originY) * (size_t)_stride + (size_t)(x - _originX);
-  }
-
-  /// Leave what the buffer holds of it. False when that is nothing.
-  bool cut(Rect& r) const {
-    if (r.x0 < _clip.x0) r.x0 = _clip.x0;
-    if (r.y0 < _clip.y0) r.y0 = _clip.y0;
-    if (r.x1 > _clip.x1) r.x1 = _clip.x1;
-    if (r.y1 > _clip.y1) r.y1 = _clip.y1;
-    return r.x0 <= r.x1 && r.y0 <= r.y1;
+  /// To whole pairs. The offset is even, so they are pairs for the controller too.
+  static void roundOut(Rect& r) {
+    r.x0 = (int16_t)(r.x0 & ~1); r.x1 = (int16_t)(r.x1 | 1);
+    r.y0 = (int16_t)(r.y0 & ~1); r.y1 = (int16_t)(r.y1 | 1);
   }
 
   void fill(Rect r, uint16_t color) {
     if (!cut(r)) return;
     touch(r);
-    const uint16_t w = (uint16_t)(r.x1 - r.x0 + 1);
-    uint16_t* row = at(r.x0, r.y0);
+    const int16_t w = r.width();
+    uint16_t* row = _buf + at(r.x0, r.y0);
     for (int16_t y = r.y0; y <= r.y1; ++y, row += _stride) {
-      for (uint16_t i = 0; i < w; ++i) row[i] = color;
+      for (int16_t i = 0; i < w; ++i) row[i] = color;
     }
   }
-
-  /// The next pixel of the window. Along a row it is one step on the glass, in one
-  /// of four directions.
   void put(uint16_t color) {
-    if (_gx >= _clip.x0 && _gx <= _clip.x1 && _gy >= _clip.y0 && _gy <= _clip.y1) *at(_gx, _gy) = color;
-    if (_cx >= _xe) {
-      _cx = _xs;
-      ++_cy;
-      locate();
-      return;
-    }
-    ++_cx;
-    const int8_t step = (_rotation & 2) ? -1 : 1;
-    if (_rotation & 1) _gy = (int16_t)(_gy + step);
-    else               _gx = (int16_t)(_gx + step);
-  }
-  void locate() {
-    const Rect r = onGlass((int16_t)_cx, (int16_t)_cy, (int16_t)_cx, (int16_t)_cy);
-    _gx = r.x0;
-    _gy = r.y0;
+    if (inBuffer()) _buf[at(_gx, _gy)] = color;
+    step();
   }
 
-  void touch(const Rect& r) {
-    if (r.x0 < _changed.x0) _changed.x0 = r.x0;
-    if (r.y0 < _changed.y0) _changed.y0 = r.y0;
-    if (r.x1 > _changed.x1) _changed.x1 = r.x1;
-    if (r.y1 > _changed.y1) _changed.y1 = r.y1;
-  }
-
-  Rect glass() const { return {0, 0, (int16_t)(_natW - 1), (int16_t)(_natH - 1)}; }
-  static Rect nothing() { return {INT16_MAX, INT16_MAX, -1, -1}; }
-
-  /// The buffer as begin() leaves it: its rows are the first of the glass.
-  void home() {
-    _originX = _originY = 0;
-    _stride = _natW;
-    _clip = {0, 0, (int16_t)(_natW - 1), (int16_t)(_bufRows - 1)};
-  }
-
-  /// One loop however many drawing functions the sketch has.
   bool showPart(TinyGFX& gfx, void (*draw)(void*), void* ctx, int16_t x, int16_t y, int16_t w, int16_t h) {
-    if (x < 0) { w = (int16_t)(w + x); x = 0; }
-    if (y < 0) { h = (int16_t)(h + y); y = 0; }
-    if (w > (int16_t)(_width - x)) w = (int16_t)(_width - x);
-    if (h > (int16_t)(_height - y)) h = (int16_t)(_height - y);
-    if (w <= 0 || h <= 0) return true;  // nothing of it is on the screen
-    Rect part = onGlass(x, y, (int16_t)(x + w - 1), (int16_t)(y + h - 1));
-    part.roundOut();
-
-    const bool whole = _bufRows == _natH;
-    const int16_t wide = (int16_t)(part.x1 - part.x0 + 1);
-    // A narrow part gets more rows out of the same buffer.
-    int32_t rows = _natH;
-    if (!whole) rows = ((int32_t)_bufRows * _natW / wide) & ~1;
-    const Rect before = _changed;
-    for (int32_t top = part.y0; top <= part.y1; top += rows) {
-      Rect band = part;
-      band.y0 = (int16_t)top;
-      if (top + rows <= part.y1) band.y1 = (int16_t)(top + rows - 1);
-      _clip = band;
-      if (!whole) {
-        _originX = band.x0;
-        _originY = band.y0;
-        _stride = wide;
-      }
-      fill(band, 0);
-      const Rect d = asDrawn(band);
-      gfx.setClipRect(d.x0, d.y0, (int16_t)(d.x1 - d.x0 + 1), (int16_t)(d.y1 - d.y0 + 1));
-      draw(ctx);
-      send(band);
-    }
-    gfx.resetClipRect();
-    home();
-    _changed = before;  // the part itself has been sent
-    return true;
+    Rect part = partOf(x, y, w, h);
+    if (part.empty()) return true;  // nothing of it is on the screen
+    roundOut(part);
+    return eachBand(gfx, draw, ctx, part, 0x0000, 2, [this](const Rect& band) { send(band); return true; });
   }
 
   // ---- the wire ---------------------------------------------------------
 
   void send(const Rect& r) {
-    const uint16_t w = (uint16_t)(r.x1 - r.x0 + 1);
-    const uint16_t h = (uint16_t)(r.y1 - r.y0 + 1);
+    const uint16_t w = (uint16_t)r.width();
+    const uint16_t h = (uint16_t)r.height();
     window(r);
-    const uint16_t* row = at(r.x0, r.y0);
+    const uint16_t* row = _buf + at(r.x0, r.y0);
     if (w == (uint16_t)_stride) {
       _bus->writePixels(row, (uint32_t)w * h);
     } else {
@@ -365,26 +227,10 @@ class TinyGFXDriverCO5300 : public TinyGFXTarget {
 
   TinyGFXBus* _bus;
   uint16_t* _buf;
-  int16_t _natW;
-  int16_t _natH;
-  int16_t _bufRows;  // of the whole width
   int16_t _rst;
   int16_t _offX = 0;
   int16_t _offY = 0;
-  // Where the first pixel of the buffer is on the glass, and what is drawn.
-  int16_t _originX;
-  int16_t _originY;
-  int16_t _stride;
-  Rect _clip;
-  Rect _changed = nothing();  // since the last display()
-  uint16_t _xs = 0;
-  uint16_t _xe = 0;
-  uint16_t _cx = 0;
-  uint16_t _cy = 0;
-  int16_t _gx = 0;  // the same pixel, on the glass
-  int16_t _gy = 0;
   uint32_t _sleptAt = 0;
-  uint8_t _rotation = 0;
   uint8_t _brightness = 128;
   bool _bgr = false;
 };

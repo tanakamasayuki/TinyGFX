@@ -94,7 +94,6 @@ There are drivers for these panels, too. You write the pins and the size yoursel
 | I2C | `TinyGFX/BusI2C.h` | SSD1306 / SH1106 OLEDs. Pass the core's `Wire` |
 | Software I2C | `TinyGFX/BusSoftI2C.h` | Any 2 pins you like |
 | QSPI | `TinyGFX/BusQSPI.h` | AMOLED panels with four data lines. ESP32 only |
-| Software QSPI | `TinyGFX/BusSoftQSPI.h` | The same on every microcontroller |
 
 ### Boards
 

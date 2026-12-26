@@ -476,11 +476,11 @@ void loop() {}
 | 16 行の帯（`bufferRows` に 16） | 14,976 バイト | `render()`。`draw` は 1 画面で 30 回呼ばれる。2 行（1,872 バイト）から使える |
 | 画面全体（`bufferRows` を省く） | 438,048 バイト | 上に加えて `display()`。ESP32 では PSRAM に置く |
 
-- バスは、ESP32 なら `TinyGFXBusQSPI`、ほかは `TinyGFXBusSoftQSPI` です（[バス](#バス)）。後ろのほうは遅く、小さい画面向きです
+- バスは、ESP32 専用の `TinyGFXBusQSPI` です（[バス](#バス)）
 - 1 画面分を送るだけで、40 MHz のとき約 22 ミリ秒かかります（計算値）。`draw` の時間はこれに加わります
 - `rst` が `-1` なら、命令でリセットします。RST や電源が I2C のチップにつながるボード（StopWatch）では、`begin()` より前に、そのチップで電源を入れてリセットを解きます
 - このパネルからは何も読み返さないので、つながっていなくても `begin()` は `true` です。`false` は、バッファの大きさや、奇数の寸法が原因です
-- 大きさ: ESP32-S3 では、普通の SPI の ST7789 より約 18.6 KB 増えます。大半は QSPI の処理です。CH32V003 の `TinyGFXBusSoftQSPI` では、`TinyGFXBusSoftSPI` の ST7789 より約 1.5 KB 増えます。帯のほかに、`TinyGFXBusQSPI` が RAM を約 4 KB 使います
+- 大きさ: ESP32-S3 では、普通の SPI の ST7789 より約 18.6 KB 増えます。大半は QSPI の処理です。帯のほかに、`TinyGFXBusQSPI` が RAM を約 4 KB 使います
 
 ### 共通
 
@@ -499,7 +499,6 @@ void loop() {}
 | `TinyGFXBusI2C` | `(TwoWire& wire, uint8_t address = 0x3C, uint8_t chunk = TINYGFX_I2C_CHUNK)`。`chunk` は 1 回の I2C 送信に詰めるバイト数。既定はコアの `Wire` のバッファ − 1（分からなければ 16） |
 | `TinyGFXBusSoftI2C` | `(int16_t sda, int16_t scl, uint8_t address = 0x3C)` |
 | `TinyGFXBusQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs, uint32_t freq = 40000000, host)`。ESP32 専用。データ線が 4 本で DC の無いパネル用 |
-| `TinyGFXBusSoftQSPI` | `(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)`。同じものをどのマイコンでも。遅い |
 | `TinyGFXBusCapture` | テスト用。送られたコマンドとデータから画像を組み立て直す |
 
 ピン番号は `int16_t` で、`-1` は「つながっていない」です。
@@ -527,8 +526,6 @@ esp_lcd のように ESP-IDF のドライバを使うものが先に取ってい
 | `TINYGFX_FONT_SPARSE` | 1 | 0: 疎索引の CellFont が描けない | フォント次第 |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: 可変幅の CellFont が描けない | フォント次第 |
 | `TINYGFX_MONO_FAST_FILL` | 1 | 0: SSD1306 / SH1106 の塗りを 1 画素ずつにする | −192 B |
-| `TINYGFX_MONO_BUFFER_PAGES` | なし | SSD1306 / SH1106 に渡す `bufferPages` と同じ数（画面全体なら 0）。ほかの大きさのための処理を省く。数が合わないと `begin()` が `false` を返す | −80〜−128 B |
-| `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
 | `TINYGFX_FILL_CHUNK` | ESP32 は 32、ほかは 0 | n: `TinyGFXBusSPI` が画素を n 個ずつまとめて送る（スタック n × 2 B）。0: 1 バイトずつ送る（ESP32 でフラッシュ約 900 B 減） | 速さのみ |
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: `TinyGFXBusQSPI` が 1 回に送る画素の数（RAM n × 4 B） | — |

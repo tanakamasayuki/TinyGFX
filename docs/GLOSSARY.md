@@ -17,7 +17,7 @@ Buses are divided not by "hardware or software" but by **what you pass in**.
 | Kind | What you pass | Who initializes it | Classes |
 | --- | --- | --- | --- |
 | **Peripheral bus** | The core's `SPIClass&` / `TwoWire&` | The sketch | `TinyGFXBusSPI` / `TinyGFXBusI2C` |
-| **Pin bus** | Pin numbers | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
+| **Pin bus** | Pin numbers | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` |
 
 - A peripheral bus **belongs to the sketch**. TinyGFX doesn't initialize it and drives only the
   DC and CS pins. The same bus can be shared with other devices.

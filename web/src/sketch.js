@@ -264,7 +264,6 @@ function settings({ panel: p, code, screens }, mono, ctx) {
   let s = '';
   const say = (name, value, why) => { s += `#define TINYGFX_${name} ${value}  // ${why}\n`; };
   const known = p.id !== 'custom';
-  if (known && mono) say('MONO_BUFFER_PAGES', p.bandRows >> 3, `${p.bandRows ? 'the same as the panel below is given' : '0: the whole screen, as below'}; for less code`);
   const fills = fillsOf(p, mono);
   if (fills === 'mono' && code.fill === 'small') say('MONO_FAST_FILL', 0, 'fills are slower, for less code');
   if (fills === 'bands' && code.fill === 'fast') say('TILE_FAST_FILL', 1, 'fills are faster, for a little more code');

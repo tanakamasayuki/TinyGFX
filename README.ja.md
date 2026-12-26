@@ -94,7 +94,6 @@ void loop() {}
 | I2C | `TinyGFX/BusI2C.h` | SSD1306 / SH1106 の OLED。コアの `Wire` を渡す |
 | ソフト I2C | `TinyGFX/BusSoftI2C.h` | 好きなピン 2 本で |
 | QSPI | `TinyGFX/BusQSPI.h` | データ線が 4 本の AMOLED。ESP32 専用 |
-| ソフト QSPI | `TinyGFX/BusSoftQSPI.h` | 同じものを、どのマイコンでも |
 
 ### ボード
 

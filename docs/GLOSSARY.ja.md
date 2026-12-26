@@ -17,7 +17,7 @@ TinyGFX の文書とコードで使う言葉の意味です。コードのクラ
 | 種類 | 渡すもの | 初期化するのは | クラス |
 | --- | --- | --- | --- |
 | **ペリフェラルバス** | コアの `SPIClass&` / `TwoWire&` | スケッチ | `TinyGFXBusSPI` / `TinyGFXBusI2C` |
-| **ピンバス** | ピン番号 | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` / `TinyGFXBusSoftQSPI` |
+| **ピンバス** | ピン番号 | TinyGFX | `TinyGFXBusSoftSPI` / `TinyGFXBusSoftI2C` / `TinyGFXBusQSPI` |
 
 - ペリフェラルバスは**スケッチのもの**です。TinyGFX は初期化せず、動かすのは DC と CS のピンだけです。
   同じバスをほかの機器と共有できます。

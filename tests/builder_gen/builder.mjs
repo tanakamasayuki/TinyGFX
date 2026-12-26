@@ -449,9 +449,9 @@ async function unit() {
   const spi = { bus: { type: 'spi', dc: 1, cs: 2, freq: 4e7 } };
   for (const [p, code, panel, want] of [
     [color, {}, {}, {}], [color, { fill: 'fast' }, {}, {}], [color, { fill: 'fast' }, spi, { FILL_CHUNK: 32 }], [color, { fill: 'small' }, spi, {}],
-    [color, { fill: 'fast' }, { bandRows: 1 }, { TILE_FAST_FILL: 1 }], [mono, { fill: 'fast' }, {}, { MONO_BUFFER_PAGES: 1 }],
-    [mono, { fill: 'small' }, { bandRows: 0 }, { MONO_BUFFER_PAGES: 0, MONO_FAST_FILL: 0 }], [color, { trim: true }, {}, { FONT_SCALE: 0 }],
-    [mono, { trim: true }, {}, { MONO_BUFFER_PAGES: 1, FONT_SCALE: 0, FONT_RECORDS: 0 }], [every, { trim: true }, {}, {}],
+    [color, { fill: 'fast' }, { bandRows: 1 }, { TILE_FAST_FILL: 1 }], [mono, { fill: 'fast' }, {}, {}],
+    [mono, { fill: 'small' }, { bandRows: 0 }, { MONO_FAST_FILL: 0 }], [color, { trim: true }, {}, { FONT_SCALE: 0 }],
+    [mono, { trim: true }, {}, { FONT_SCALE: 0, FONT_RECORDS: 0 }], [every, { trim: true }, {}, {}],
     [{ ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } }, { fill: 'fast' }, {}, {}]]) assert.deepEqual(defines(await written(p, code, panel)), want);
   // Digits alone, with nothing behind them: straight to the panel they are written over on a colour, in bands they are not.
   const digits = structuredClone(color);

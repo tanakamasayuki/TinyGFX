@@ -17,10 +17,10 @@
 // it uses, and the two disturb each other.
 //
 // Pixels go out by DMA from two small buffers in turn: one is filled while the
-// other is sent. Elsewhere than on an ESP32 use TinyGFXBusSoftQSPI.
+// other is sent.
 #pragma once
 #if !defined(ARDUINO_ARCH_ESP32)
-#error "TinyGFXBusQSPI is for the ESP32 family. TinyGFXBusSoftQSPI works on every board."
+#error "TinyGFXBusQSPI is for the ESP32 family"
 #endif
 #include <Arduino.h>
 #include <driver/spi_master.h>

@@ -1,6 +1,5 @@
 // The display, 128x64, and what the screens share, made with TinyGFXBuilder and written again by it. Your own code goes into the .ino.
 #pragma once
-#define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>
@@ -32,4 +31,4 @@ bool keep(char* to, const char* from, uint16_t room) {
   return changed;
 }
 
-// TinyGFXBuilder 47c0c122
+// TinyGFXBuilder e9c56ce2

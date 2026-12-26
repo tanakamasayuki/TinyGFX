@@ -115,8 +115,6 @@ With a panel you set up yourself (AMOLED, e-paper and so on) there are other cho
   Of the 2,048 B both have, 512 B are left for the stack that functions use, so keep within 1,536 B.
   To see the flash it takes, build it in the IDE
 - "OLED" here is an SSD1306 or SH1106. One byte of it is 8 dots, one above the other, so its bands come in steps of 8 rows
-- `#define TINYGFX_MONO_BUFFER_PAGES`, at the top for an OLED, leaves out code that is not needed.
-  When you change the size of the buffer, change it together with the number given to `panel(...)`. If they differ, nothing appears
 
 ### Choosing the form
 
@@ -829,7 +827,6 @@ One project is for one panel. For another panel, copy the file, choose the panel
 | It flickers | The whole screen is drawn again and again. Write only the value (example 1), or use bands ([example 5](#example-5-change-a-value-on-a-picture)) |
 | Everything around a dialog turns black | With bands, draw the screen below as well ([example 7](#example-7-open-and-close-a-dialog)) |
 | Nothing I draw on the OLED appears | It was not drawn through `panel.render(...)`, or, with a whole-screen buffer, `panel.display()` was not called ([example 10](#example-10-change-a-value-on-an-oled)) |
-| The OLED went blank when I changed its buffer | Make `TINYGFX_MONO_BUFFER_PAGES` at the top the same number as `panel(...)` is given |
 | Out of RAM on an Uno | Fewer rows to a band. The buffer is width × rows × 2 B |
 | Text does not get larger, has no colour behind it, or shows wrong characters | A `#define TINYGFX_FONT_… 0` is still at the top. Delete it ([Choosing what goes into the sketch](#choosing-what-goes-into-the-sketch)) |
 | A decimal comes out as `?` | `snprintf` on an Uno and the like does not know `%f` ([example 3](#example-3-turn-a-number-into-text)) |

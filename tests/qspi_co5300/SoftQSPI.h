@@ -1,11 +1,6 @@
-// TinyGFX - software (bit-banged) QSPI bus (four data lines and no DC)
-//
-// The same bytes on the wire as TinyGFXBusQSPI, from nothing but pinMode and
-// digitalWrite: slow, but it works on every Arduino core. A pin bus: all six pins
-// are TinyGFX's.
-//
-//   #include <TinyGFX/BusSoftQSPI.h>
-//   TinyGFXBusSoftQSPI bus(/*sck*/ 2, /*d0*/ 3, /*d1*/ 4, /*d2*/ 5, /*d3*/ 6, /*cs*/ 7);
+// A QSPI bus from nothing but pinMode() and digitalWrite(), for this test: what it
+// puts on the pins is plain to see, so it checks the driver and the model of the
+// controller before TinyGFXBusQSPI has its turn.
 //
 // Without a DC line, every transfer opens with four bytes that say what it is:
 // 02h and a command, whose arguments follow on D0 alone, or 32h and the command
@@ -13,11 +8,11 @@
 #pragma once
 #include <Arduino.h>
 
-#include "Bus.h"
+#include <TinyGFX/Bus.h>
 
-class TinyGFXBusSoftQSPI : public TinyGFXBus {
+class SoftQSPI : public TinyGFXBus {
  public:
-  TinyGFXBusSoftQSPI(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)
+  SoftQSPI(int16_t sck, int16_t d0, int16_t d1, int16_t d2, int16_t d3, int16_t cs)
       : _sck(sck), _cs(cs) {
     _d[0] = d0; _d[1] = d1; _d[2] = d2; _d[3] = d3;
   }

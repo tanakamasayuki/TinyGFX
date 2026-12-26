@@ -65,7 +65,6 @@ namespace oledgraph {
 #include <../examples/OledTextGraph/OledTextGraph.ino>
 }
 namespace screens {
-#undef TINYGFX_MONO_BUFFER_PAGES
 #include <../examples/BuilderScreens/BuilderScreens.ino>
 }
 

@@ -1,5 +1,4 @@
 // MonoDisplay, 128x64 - made with TinyGFXBuilder. It is yours now: change what you like.
-#define TINYGFX_MONO_BUFFER_PAGES 1  // the same as the panel below is given; for less code
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>

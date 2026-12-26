@@ -15,11 +15,10 @@
 // What is on the glass is compared with the same scene drawn into RGB565 memory,
 // over the whole screen: what lies outside a part has to be what it was.
 //
-// Everything goes through TinyGFXBusSoftQSPI first. The bands then go through
+// Everything goes through SoftQSPI.h first. The bands then go through
 // TinyGFXBusQSPI too, the one for an ESP32, on a stand-in for ESP-IDF's driver
 // (common_libs/tgfx_idf) that sends a buffer as it is at the end of the transfer.
 #include <TinyGFX.h>
-#include <TinyGFX/BusSoftQSPI.h>
 #include <TinyGFX/DriverCO5300.h>
 #include <TinyGFX/FontCell.h>
 #include <TinyGFX/MemoryTarget.h>
@@ -27,6 +26,8 @@
 #include <tgfx_host_probe.h>
 #include <tgfx_idf.h>
 #include <tgfx_test.h>
+
+#include "SoftQSPI.h"
 
 // Not a divisor of a row or a band, so that the transfers end anywhere.
 #define TINYGFX_QSPI_CHUNK 100
@@ -233,7 +234,7 @@ static void shot(const char* name) {
 }
 
 static uint16_t buffer[W * H + 1];
-static TinyGFXBusSoftQSPI bus(SCK_, D0_, D1_, D2_, D3_, CS_);
+static SoftQSPI bus(SCK_, D0_, D1_, D2_, D3_, CS_);
 static TinyGFXBusQSPI dma(SCK_, D0_, D1_, D2_, D3_, CS_);
 
 static void wholeBuffer() {
