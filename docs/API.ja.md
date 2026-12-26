@@ -280,6 +280,26 @@ RAM の RGB565 バッファをパネルとして見せます。
 | `TinyGFXMemoryTarget(uint16_t* buffer, int16_t w, int16_t h)` | |
 | `fillBuffer(color)` | 全体を塗る |
 | `uint16_t readPixel(x, y)` | 描いた画素を読む |
+| `buffer()` | 渡したバッファ |
+| `setBufferRegion(y0, rows)` / `setBufferColumns(x0, cols)` | 画面のうち、バッファが受け持つ行と列。はじめは全部。外に描いたものは捨てられる。独自の帯描画を書くとき用 |
+| `bufferY0()` / `bufferRows()` | 今受け持っている行 |
+| `setSize(w, h)` | 画面の大きさ。ほかのターゲットに合わせるとき用 |
+
+ふだん使っている `lcd` で描くには、`TinyGFX::setTarget(target)` で描く先を替えます。フォントと色はそのまま使え、戻り値は前の描く先です。
+`startWrite()` と `endWrite()` の間では呼べません。クリップ矩形は変わらないので、大きさの違うものに替えたら `resetClipRect()` を呼びます。
+
+```cpp
+uint16_t box[32 * 16];
+TinyGFXMemoryTarget mem(box, 32, 16);
+
+TinyGFXTarget& was = lcd.setTarget(mem);   // ここから RAM に描く
+lcd.resetClipRect();
+lcd.fillScreen(TFT_BLACK);
+lcd.drawString("12", 0, 0);
+lcd.setTarget(was);                        // パネルに戻す
+lcd.resetClipRect();
+lcd.pushImage(100, 50, 32, 16, box);
+```
 
 ## パネル
 

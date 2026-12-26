@@ -316,6 +316,10 @@ class TinyGFXDriverEpdOf : public TinyGFXDriverEpd {
   }
 
   /// One loop however many drawing functions the sketch has.
+  ///
+  /// `gfx` is not told which band it is, so what lies outside is worked out and
+  /// then dropped in fillRect(). A clip rectangle for it was measured: 192 B on a
+  /// CH32V003 and 356 B on AVR, for 17% less time in a page of text at 200x200.
   bool showBands(void (*draw)(void*), void* ctx, bool full) {
     if (!waitIdle()) return false;
     if (!_known) full = true;

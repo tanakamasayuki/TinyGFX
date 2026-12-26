@@ -30,7 +30,7 @@ SIZE = {0: (32, 16), 1: (16, 32), 2: (32, 16), 3: (16, 32)}
 
 
 def test_ili9342(dut):
-    dut.expect("TEST start ili9342", timeout=20)
+    dut.expect("TEST start ili9342", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

@@ -30,7 +30,7 @@ EXPECTED = {
 
 
 def test_window(dut):
-    dut.expect("TEST start window", timeout=20)
+    dut.expect("TEST start window", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

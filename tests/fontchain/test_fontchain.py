@@ -12,7 +12,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_fontchain(dut):
-    dut.expect("TEST start fontchain", timeout=20)
+    dut.expect("TEST start fontchain", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

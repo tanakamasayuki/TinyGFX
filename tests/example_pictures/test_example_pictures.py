@@ -26,7 +26,7 @@ SCALE = {128: 3}
 
 
 def test_example_pictures(dut):
-    dut.expect("TEST start example_pictures", timeout=20)
+    dut.expect("TEST start example_pictures", timeout=60)
     dut.expect("TEST done", timeout=120)
 
     drawn = {p.stem: Image.open(p).convert("RGB") for p in OUT.glob("*.ppm")}

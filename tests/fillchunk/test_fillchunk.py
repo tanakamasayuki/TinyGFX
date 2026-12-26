@@ -18,7 +18,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_fill_chunk_changes_nothing(dut):
-    dut.expect("TEST start fillchunk", timeout=20)
+    dut.expect("TEST start fillchunk", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

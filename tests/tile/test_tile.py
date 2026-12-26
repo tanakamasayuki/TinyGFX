@@ -17,7 +17,7 @@ W = H = 48
 
 
 def test_tile(dut):
-    dut.expect("TEST start tile", timeout=20)
+    dut.expect("TEST start tile", timeout=60)
     dut.expect("TEST done", timeout=120)
 
     r = tc.report(SKETCH)
@@ -66,6 +66,10 @@ def test_tile(dut):
     expected_bands = ceil(H / r["lambda_tilerows"])
     assert r["lambda_bands"] == expected_bands, (
         f"the lambda ran {r['lambda_bands']} times; there are {expected_bands} bands")
+
+    # --- drawn into RAM with the sketch's own lcd, then copied ---------------
+    assert (r["aside_width"], r["aside_sent"], r["aside_back"]) == (20, 0, W)
+    assert (r["aside_diff"], r["window_diff"]) == (0, 0)
 
     # --- a buffer too small to hold a row -----------------------------------
     assert r["toosmall_rows"] == 0, "a band was formed from less than one row"

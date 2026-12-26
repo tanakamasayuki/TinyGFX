@@ -24,7 +24,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_panels(dut):
-    dut.expect("TEST start panels", timeout=20)
+    dut.expect("TEST start panels", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

@@ -93,6 +93,50 @@ void setup() {
     tgfxReport("lambda_tilerows", (long)c2.tileRows());
   }
 
+  // The sketch's own lcd drawn into RAM for a while (docs/API.md, TinyGFXMemoryTarget):
+  // its settings go along, the panel gets nothing, and the copy looks as drawn at once.
+  {
+    auto stamp = [](TinyGFX& g, int16_t x, int16_t y) {
+      g.fillRect(x, y, 20, 12, BG);
+      g.fillCircle((int16_t)(x + 9), (int16_t)(y + 5), 5, 0xF800);
+      g.drawRect(x, y, 20, 12, 0xFFE0);
+    };
+    bus.fill(0);
+    stamp(lcd, 13, 17);
+    snapshot();
+    bus.fill(0);
+    bus.resetCounters();
+    static uint16_t box[20 * 12];
+    TinyGFXMemoryTarget mem(box, 20, 12);
+    TinyGFXTarget& was = lcd.setTarget(mem);
+    lcd.resetClipRect();
+    stamp(lcd, 0, 0);
+    tgfxReport("aside_width", lcd.width());
+    tgfxReport("aside_sent", (long)bus.pixelCount());
+    lcd.setTarget(was);
+    lcd.resetClipRect();
+    lcd.pushImage(13, 17, 20, 12, box);
+    tgfxReport("aside_diff", diffFromSnapshot());
+    tgfxReport("aside_back", lcd.width());
+
+    // A window of the screen: what is drawn outside it is dropped.
+    mem.setSize(W, H);
+    mem.setBufferRegion(17, 12);
+    mem.setBufferColumns(13, 20);
+    mem.fillBuffer(0);
+    lcd.setTarget(mem);
+    lcd.resetClipRect();
+    stamp(lcd, 13, 17);
+    lcd.fillRect(0, 0, W, 17, 0x07E0);
+    lcd.fillRect(33, 0, 15, H, 0x07E0);
+    lcd.drawLine(0, 29, W - 1, 47, 0x07E0);
+    lcd.setTarget(was);
+    lcd.resetClipRect();
+    bus.fill(0);
+    lcd.pushImage(13, 17, 20, 12, mem.buffer());
+    tgfxReport("window_diff", diffFromSnapshot());
+  }
+
   // A buffer too small for even one row cannot draw
   {
     TinyGFXTileCanvas tiny(panel, band, 4);

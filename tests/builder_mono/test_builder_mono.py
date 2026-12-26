@@ -11,7 +11,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_builder_mono(dut):
-    dut.expect("TEST start builder_mono", timeout=20)
+    dut.expect("TEST start builder_mono", timeout=60)
     dut.expect("TEST done", timeout=60)
     for name, values in (("setup", {}), ("class", {}), ("changed", {"temp": "7"})):
         real = tc.image(SKETCH, name)

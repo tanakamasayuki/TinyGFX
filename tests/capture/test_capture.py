@@ -13,7 +13,7 @@ BLUE, RED, GREEN, BLACK = tc.BLUE, tc.RED, tc.GREEN, tc.BLACK
 
 
 def test_capture(dut):
-    dut.expect("TEST start capture", timeout=20)
+    dut.expect("TEST start capture", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

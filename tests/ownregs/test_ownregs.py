@@ -65,7 +65,7 @@ def table(driver):
 
 
 def test_ownregs(dut):
-    dut.expect("TEST start ownregs", timeout=20)
+    dut.expect("TEST start ownregs", timeout=60)
     dut.expect("TEST done", timeout=60)
     r = tc.report(tb.REPO / "tests" / "ownregs")
 

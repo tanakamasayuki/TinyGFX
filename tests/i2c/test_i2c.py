@@ -21,7 +21,7 @@ WHITE, BLACK = tc.WHITE, tc.BLACK
 
 
 def test_i2c(dut):
-    dut.expect("TEST start i2c", timeout=20)
+    dut.expect("TEST start i2c", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

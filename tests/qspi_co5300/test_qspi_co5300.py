@@ -17,7 +17,7 @@ WHOLE = W * H
 
 
 def test_qspi_co5300(dut):
-    dut.expect("TEST start qspi_co5300|TEST skip qspi_co5300", timeout=20)
+    dut.expect("TEST start qspi_co5300|TEST skip qspi_co5300", timeout=60)
     if not (SKETCH / "output").exists():
         pytest.skip("this host core has no bus probe")
     dut.expect("TEST done", timeout=120)

@@ -44,6 +44,7 @@
 #include <stdint.h>
 
 #include "DriverEpd.h"  // TINYGFX_EPD_TIMEOUT
+#include "Gfx.h"
 #include "Target.h"
 
 class TinyGFXDriverIT8951 : public TinyGFXTarget {
@@ -136,12 +137,12 @@ class TinyGFXDriverIT8951 : public TinyGFXTarget {
   template <class G, class F>
   bool render(G& gfx, F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
     Call<G, F> call = {&gfx, &draw};
-    return showPart(&Call<G, F>::go, &call, x, y, w, h, GC16);
+    return showPart(gfx, &Call<G, F>::go, &call, x, y, w, h, GC16);
   }
   template <class G, class F>
   bool renderFast(G& gfx, F draw, int16_t x, int16_t y, int16_t w, int16_t h) {
     Call<G, F> call = {&gfx, &draw};
-    return showPart(&Call<G, F>::go, &call, x, y, w, h, DU);
+    return showPart(gfx, &Call<G, F>::go, &call, x, y, w, h, DU);
   }
 
   /// Is the panel still refreshing? display() may be called all the same; it
@@ -219,6 +220,17 @@ class TinyGFXDriverIT8951 : public TinyGFXTarget {
       case 2:  return {(int16_t)(right - xe), (int16_t)(bottom - ye), (int16_t)(right - xs), (int16_t)(bottom - ys)};
       case 3:  return {ys, (int16_t)(bottom - xe), ye, (int16_t)(bottom - xs)};
       default: return {xs, ys, xe, ye};
+    }
+  }
+  /// And back, for the clipping of what is drawn into a band.
+  Rect asDrawn(const Rect& r) const {
+    const int16_t right = (int16_t)(_natW - 1);
+    const int16_t bottom = (int16_t)(_natH - 1);
+    switch (_rotation) {
+      case 1:  return {r.y0, (int16_t)(right - r.x1), r.y1, (int16_t)(right - r.x0)};
+      case 2:  return {(int16_t)(right - r.x1), (int16_t)(bottom - r.y1), (int16_t)(right - r.x0), (int16_t)(bottom - r.y0)};
+      case 3:  return {(int16_t)(bottom - r.y1), r.x0, (int16_t)(bottom - r.y0), r.x1};
+      default: return r;
     }
   }
 
@@ -324,7 +336,7 @@ class TinyGFXDriverIT8951 : public TinyGFXTarget {
   }
 
   /// One loop however many drawing functions the sketch has.
-  bool showPart(void (*draw)(void*), void* ctx, int16_t x, int16_t y, int16_t w, int16_t h, Mode mode) {
+  bool showPart(TinyGFX& gfx, void (*draw)(void*), void* ctx, int16_t x, int16_t y, int16_t w, int16_t h, Mode mode) {
     if (x < 0) { w = (int16_t)(w + x); x = 0; }
     if (y < 0) { h = (int16_t)(h + y); y = 0; }
     if (w > (int16_t)(_width - x)) w = (int16_t)(_width - x);
@@ -346,9 +358,12 @@ class TinyGFXDriverIT8951 : public TinyGFXTarget {
       if (top + rows <= part.y1) band.y1 = (int16_t)(top + rows - 1);
       aim(band);
       clearBuffer();
+      const Rect d = asDrawn(band);
+      gfx.setClipRect(d.x0, d.y0, (int16_t)(d.x1 - d.x0 + 1), (int16_t)(d.y1 - d.y0 + 1));
       draw(ctx);
       ok = load(band, mode);
     }
+    gfx.resetClipRect();
     home();
     if (!ok || !refresh(part, mode)) return false;
     _changed = before;  // the part itself has been sent

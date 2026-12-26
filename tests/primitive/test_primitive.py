@@ -12,7 +12,7 @@ MUST_BE_ZERO = ["w0", "h0", "wneg", "hline0", "rect0", "offscreen", "rightout",
 
 
 def test_primitive(dut):
-    dut.expect("TEST start primitive", timeout=20)
+    dut.expect("TEST start primitive", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

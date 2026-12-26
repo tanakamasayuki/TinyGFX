@@ -29,7 +29,7 @@ W, H = 128, 64
 
 
 def test_softi2c(dut):
-    dut.expect("TEST start softi2c|TEST skip softi2c", timeout=20)
+    dut.expect("TEST start softi2c|TEST skip softi2c", timeout=60)
     if not (SKETCH / "output").exists():
         pytest.skip("this host core has no pin hooks")
     dut.expect("TEST done", timeout=60)

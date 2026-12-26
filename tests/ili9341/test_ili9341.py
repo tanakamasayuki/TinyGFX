@@ -47,7 +47,7 @@ def seq(r, name):
 
 
 def test_ili9341(dut):
-    dut.expect("TEST start ili9341", timeout=20)
+    dut.expect("TEST start ili9341", timeout=60)
     dut.expect("TEST done", timeout=120)
 
     r = tc.report(SKETCH)

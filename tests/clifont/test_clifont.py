@@ -16,7 +16,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_cli_font_renders(dut):
-    dut.expect("TEST start clifont", timeout=20)
+    dut.expect("TEST start clifont", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

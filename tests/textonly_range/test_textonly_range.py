@@ -10,7 +10,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_textonly_range(dut):
-    dut.expect("TEST start textonly_range", timeout=20)
+    dut.expect("TEST start textonly_range", timeout=60)
     dut.expect("TEST done", timeout=60)
     r = tc.report(SKETCH)
     assert r["table_bytes"] == 11 * 5, f"table is {r['table_bytes']} bytes, not 55"

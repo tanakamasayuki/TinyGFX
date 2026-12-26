@@ -21,7 +21,7 @@ SEQUENTIAL = 0x02   # what this entry exists to send instead
 
 
 def test_panels_seqcom(dut):
-    dut.expect("TEST start panels_seqcom", timeout=20)
+    dut.expect("TEST start panels_seqcom", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

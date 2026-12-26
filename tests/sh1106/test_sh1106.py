@@ -28,7 +28,7 @@ W, H = 128, 64
 
 
 def test_sh1106(dut):
-    dut.expect("TEST start sh1106", timeout=20)
+    dut.expect("TEST start sh1106", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

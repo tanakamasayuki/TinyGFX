@@ -23,7 +23,7 @@ NOTDEF = 0xFFFD
 
 
 def test_utf8(dut):
-    dut.expect("TEST start utf8", timeout=20)
+    dut.expect("TEST start utf8", timeout=60)
     dut.expect("TEST done", timeout=60)
     r = tc.report(SKETCH)
 

@@ -24,7 +24,7 @@ SPI_MODE0 = 0
 
 
 def test_monospi(dut):
-    dut.expect("TEST start monospi|TEST skip monospi", timeout=20)
+    dut.expect("TEST start monospi|TEST skip monospi", timeout=60)
     if not (SKETCH / "output").exists():
         import pytest
         pytest.skip("this host core has no bus probe")

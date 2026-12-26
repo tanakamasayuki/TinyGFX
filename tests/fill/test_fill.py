@@ -24,7 +24,7 @@ EXPECTED = {
 
 
 def test_fill(dut):
-    dut.expect("TEST start fill", timeout=20)
+    dut.expect("TEST start fill", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

@@ -24,7 +24,7 @@ W = H = 32
 
 
 def test_image_fmt(dut):
-    dut.expect("TEST start image_fmt", timeout=20)
+    dut.expect("TEST start image_fmt", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

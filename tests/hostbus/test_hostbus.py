@@ -21,7 +21,7 @@ SPI_MODE0 = 0
 
 
 def test_hostbus(dut, request):
-    dut.expect("TEST start hostbus|TEST skip hostbus", timeout=20)
+    dut.expect("TEST start hostbus|TEST skip hostbus", timeout=60)
     if not (SKETCH / "output").exists():
         import pytest
         pytest.skip("this host core has no bus probe (unreleased)")

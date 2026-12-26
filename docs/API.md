@@ -282,6 +282,27 @@ Presents an RGB565 buffer in RAM as a panel.
 | `TinyGFXMemoryTarget(uint16_t* buffer, int16_t w, int16_t h)` | |
 | `fillBuffer(color)` | Fills the whole buffer |
 | `uint16_t readPixel(x, y)` | Reads back a drawn pixel |
+| `buffer()` | The buffer passed in |
+| `setBufferRegion(y0, rows)` / `setBufferColumns(x0, cols)` | The rows and columns of the screen that the buffer stands for: all of them to begin with. What is drawn outside is dropped. For writing your own band rendering |
+| `bufferY0()` / `bufferRows()` | The rows it stands for now |
+| `setSize(w, h)` | The size of the screen, to follow another target |
+
+To draw into it with the `lcd` you already have, change where that draws with `TinyGFX::setTarget(target)`. Font and colors stay as they
+are, and it returns where it drew before. Not between `startWrite()` and `endWrite()`. The clip rectangle is left alone, so call
+`resetClipRect()` when the size is another one.
+
+```cpp
+uint16_t box[32 * 16];
+TinyGFXMemoryTarget mem(box, 32, 16);
+
+TinyGFXTarget& was = lcd.setTarget(mem);   // into RAM from here on
+lcd.resetClipRect();
+lcd.fillScreen(TFT_BLACK);
+lcd.drawString("12", 0, 0);
+lcd.setTarget(was);                        // back to the panel
+lcd.resetClipRect();
+lcd.pushImage(100, 50, 32, 16, box);
+```
 
 ## Panels
 

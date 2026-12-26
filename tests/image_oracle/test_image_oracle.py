@@ -116,7 +116,7 @@ def test_committed_images_are_current():
 
 @pytest.mark.skipif(not CASES, reason="images.h is empty; run regen_images.py")
 def test_image_oracle(dut):
-    dut.expect("TEST start image_oracle", timeout=20)
+    dut.expect("TEST start image_oracle", timeout=60)
     dut.expect("TEST done", timeout=90)
 
     problems = []

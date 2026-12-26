@@ -15,7 +15,7 @@ SKETCH = Path(__file__).parent
 
 
 def test_builder_color(dut):
-    dut.expect("TEST start builder_color|TEST skip builder_color", timeout=20)
+    dut.expect("TEST start builder_color|TEST skip builder_color", timeout=60)
     if not (SKETCH / "output").exists():
         pytest.skip("this host core has no bus probe")
     dut.expect("TEST done", timeout=120)

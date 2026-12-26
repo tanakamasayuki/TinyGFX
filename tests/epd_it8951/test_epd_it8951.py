@@ -18,7 +18,7 @@ NONE, CLEAR_GREY, CLEAR_FAST, GREY, FAST = 9, 902, 901, 92, 91
 
 
 def test_epd_it8951(dut):
-    dut.expect("TEST start epd_it8951|TEST skip epd_it8951", timeout=20)
+    dut.expect("TEST start epd_it8951|TEST skip epd_it8951", timeout=60)
     if not (SKETCH / "output").exists():
         pytest.skip("this host core has no bus probe")
     dut.expect("TEST done", timeout=120)

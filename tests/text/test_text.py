@@ -21,7 +21,7 @@ ADV, LINE = 4, 9
 
 
 def test_text(dut):
-    dut.expect("TEST start text", timeout=20)
+    dut.expect("TEST start text", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

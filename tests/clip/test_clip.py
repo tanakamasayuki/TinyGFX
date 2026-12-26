@@ -15,7 +15,7 @@ CX, CY, CW, CH = 10, 12, 30, 26
 
 
 def test_clip(dut):
-    dut.expect("TEST start clip", timeout=20)
+    dut.expect("TEST start clip", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

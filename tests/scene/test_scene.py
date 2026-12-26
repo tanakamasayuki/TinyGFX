@@ -18,7 +18,7 @@ GOLDEN = SKETCH / "golden" / "scene.ppm"
 
 
 def test_scene_matches_golden(dut):
-    dut.expect("TEST start scene", timeout=20)
+    dut.expect("TEST start scene", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

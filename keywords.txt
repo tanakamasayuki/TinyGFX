@@ -211,3 +211,11 @@ setCursorPixel	KEYWORD2
 setFlip	KEYWORD2
 render	KEYWORD2
 writeFillRect	KEYWORD2
+ready	KEYWORD2
+busy	KEYWORD2
+isE	KEYWORD2
+setTextWrap	KEYWORD2
+getTextWrap	KEYWORD2
+buffer	KEYWORD2
+setBufferColumns	KEYWORD2
+setSize	KEYWORD2

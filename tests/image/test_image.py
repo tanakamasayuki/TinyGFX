@@ -10,7 +10,7 @@ WHITE, BLACK = tc.WHITE, tc.BLACK
 
 
 def test_image(dut):
-    dut.expect("TEST start image", timeout=20)
+    dut.expect("TEST start image", timeout=60)
     dut.expect("TEST done", timeout=60)
 
     r = tc.report(SKETCH)

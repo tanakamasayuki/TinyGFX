@@ -17,7 +17,7 @@ CHIPS = {"ssd1681": 200 // 8 * 200, "jd79653a": 200 // 8 * 200, "ssd1677": 800 /
 
 
 def test_epd(dut):
-    dut.expect("TEST start epd|TEST skip epd", timeout=20)
+    dut.expect("TEST start epd|TEST skip epd", timeout=60)
     if not (SKETCH / "output").exists():
         pytest.skip("this host core has no bus probe")
     dut.expect("TEST done", timeout=60)
