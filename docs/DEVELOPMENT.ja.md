@@ -132,8 +132,8 @@ dict(driver="SSD1306", w=128, h=64, suffix="MyModule", com_pins=SEQUENTIAL,
 | --- | --- |
 | `driver` / `w` / `h` | 必須 |
 | `suffix` | なし（同じドライバ・同じ寸法で中身が違うときに付ける。`SeqCom`・`Offset24` など） |
-| `com_pins`（モノクロ） | `0x12` |
-| `col0`（モノクロ） | ガラスがメモリの中央にあるとして計算 |
+| `com_pins`（SSD1306 / SH1106） | `0x12` |
+| `col0`（SSD1306 / SH1106） | ガラスがメモリの中央にあるとして計算 |
 | `gram` / `offset`（カラー） | パネルの寸法と同じ / `(0, 0)` |
 | `rgb` / `invert`（カラー） | ドライバの既定（`True` で RGB の並び／反転あり） |
 | `note` | ヘッダの説明 |

@@ -135,8 +135,8 @@ dict(driver="SSD1306", w=128, h=64, suffix="MyModule", com_pins=SEQUENTIAL,
 | --- | --- |
 | `driver` / `w` / `h` | Required |
 | `suffix` | None (add one when the same driver and dimensions differ inside, e.g. `SeqCom`, `Offset24`) |
-| `com_pins` (monochrome) | `0x12` |
-| `col0` (monochrome) | Computed assuming the glass is centered in memory |
+| `com_pins` (SSD1306 / SH1106) | `0x12` |
+| `col0` (SSD1306 / SH1106) | Computed assuming the glass is centered in memory |
 | `gram` / `offset` (color) | Same as the panel dimensions / `(0, 0)` |
 | `rgb` / `invert` (color) | The driver's default (`True` for RGB order / inversion on) |
 | `note` | Description in the header |

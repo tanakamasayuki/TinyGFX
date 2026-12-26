@@ -187,7 +187,7 @@ void loop() {}
 
 ### Monochrome OLED (I2C)
 
-Monochrome panels have two rules that colour panels don't.
+An SSD1306 / SH1106 has two rules that colour panels don't.
 
 1. **You provide a framebuffer.** For 128x64 it is 1,024 bytes. Write the size as
    `PanelClass::kBufferBytes` and you can't get it wrong.
@@ -381,7 +381,7 @@ Whether `printf` is available depends on the board's core.
 
 | Symptom | Check first |
 | --- | --- |
-| Nothing appears | With a hardware bus: did you call `SPI.begin()` / `Wire.begin()`? With monochrome: did you call `panel.display()`? |
+| Nothing appears | With a hardware bus: did you call `SPI.begin()` / `Wire.begin()`? With an SSD1306 / SH1106: did you call `panel.display()`? |
 | Nothing appears | Did `lcd.begin()` return `true`? (`false` means the buffer was given wrongly) |
 | Nothing appears (I2C) | The address (`0x3C` / `0x3D`) and the pull-ups |
 | Nothing appears (SPI) | The DC, CS and RST pin numbers, and power to the backlight |

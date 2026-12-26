@@ -89,13 +89,13 @@ as the pixel count (150KB for 240x320). Fills, images and text all end up going 
 ### `fillRect` at the core
 
 Pixels, horizontal lines, rectangles, filled circles and 1bpp runs all funnel into `fillRect`.
-Panels can override `fillRect`, so monochrome panels fill their buffer byte by byte without
+Panels can override `fillRect`, so an SSD1306 / SH1106 and e-paper fill their buffer byte by byte without
 opening a window.
 
 ### Colors are RGB565 only
 
 Abstracting color depth would put conversion branches on every path. All supported color panels
-are RGB565, so colors stay as `uint16_t`. Monochrome panels take them as "0 is off, anything else is on".
+are RGB565, so colors stay as `uint16_t`. An SSD1306 / SH1106 takes them as "0 is off, anything else is on", e-paper by how bright they are.
 
 ### Coordinates are `int16_t`, transfer lengths `uint32_t`
 
@@ -105,7 +105,7 @@ pixels, which doesn't fit in 16 bits, so pixel counts for transfers are 32-bit.
 ### Rotation is done by the panel controller
 
 Color panels rotate with MADCTL (`0x36`); coordinates are not transformed in software.
-Monochrome panels rotate through buffer indexing.
+Panels that are drawn into a buffer rotate through its indexing.
 
 ### Clipping is always on
 

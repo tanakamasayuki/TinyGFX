@@ -602,9 +602,11 @@ void setup() {
 
 **Mind:** read the card before drawing, not inside a drawing function. In bands that function is called several times, and the SPI bus stays in use while they are drawn.
 
+<a id="own-panel"></a>
+
 ### Example 13: use a panel that is not in the list (AMOLED, e-paper)
 
-Choose "None (I set up lcd myself)" as the panel and enter its width and height. Then choose what suits it under "Drawing" in "How it is made".
+Choose "None (I set up lcd myself)" as the panel and enter its width and height. Choose what suits it under "Drawing", right below (it can be changed later, too, in "How it is made" on the Code tab).
 Both the line that shows a screen and the lines that change a value come out to match.
 
 | Drawing | Panels | To show a screen | To change a value |
@@ -619,7 +621,7 @@ Both the line that shows a screen and the lines that change a value come out to 
 `panel` and `lcd` you write yourself: in `OwnDisplay.h` with the [files divided](#choosing-the-files), or else in the `.ino`, where it says
 `// Your own display goes here` (what is in `startDisplay()` then goes into `setup()`).
 
-**AMOLED (CO5300, 468x468)**: width 468, height 468, "In bands"
+**AMOLED (CO5300, 468x468)**: width 468, height 468, "Round" (where the glass is, as on M5Stack's StopWatch), "In bands"
 
 ```cpp
 #include <TinyGFX/BusQSPI.h>
@@ -654,7 +656,7 @@ void startDisplay() {
 }
 ```
 
-- For black on white paper, make the background of the screen white and the text black. To begin with it is the other way round
+- A screen made after choosing "E-paper" begins as black on white. In one made before, and with an IT8951 drawn "In bands", make the background white and the text black
 - With `displayFast()` again and again, faint traces of old pictures build up on e-paper. Every 10 to 20 times use `panel.display()`, or `mainScreen.show()` with a class
 - What the constructors take is in [API.md](API.md#e-paper). **None of these panels has been checked on hardware yet**
 
@@ -770,7 +772,7 @@ signals on one pin. The item has a ⚠ in the list, and the reason stands in the
 bottom of the page always tells how many there are, such as "⚠ 2 to check": press it for the list, and "Go there" to get to
 the place (straight away when there is only one). You can save the sketch all the same.
 
-On a **round panel** (GC9A01), the four corners that cannot be seen are grey. Text that reaches into them gets a ⚠.
+On a **round panel** (GC9A01, or your own with "Round" ticked), the four corners that cannot be seen are grey. Text that reaches into them gets a ⚠.
 
 The panel is shown as large as fits. "−" and "＋" change that, and "Fit" goes back to it.
 Below the screen, **showing the grid** and **snapping** (to the grid / to items and the screen) are switched separately.

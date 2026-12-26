@@ -65,6 +65,7 @@ function gallery(app, p, choose) {
       h('li', {}, L('一覧に無いときは、同じドライバで画素数の近いものでは正しく映りません。「使わない」を選び、lcd はスケッチで用意します。', 'If yours is not here, one with the same driver and a similar size will not do. Choose "None" and set up lcd in the sketch.'))), { class: 'plain' }),
     groups, !groups.length && h('p', { class: 'dim' }, L('見つかりません。', 'Nothing found.')),
     h('h3', { style: 'margin-top:14px' }, L('その他', 'Other')),
+    h('p', { class: 'dim' }, L('一覧に無いパネル、電子ペーパー、AMOLED はこちらです。大きさと描き方を選び、lcd はスケッチに自分で書きます。', 'For a panel that is not in the list, e-paper and AMOLED. Choose its size and how it is drawn, and write lcd into the sketch yourself.')),
     button(L('使わない（lcd は自分で用意）', 'None (I set up lcd myself)'), () => choose('custom'), { 'data-k': 'panel-custom', 'aria-pressed': String(p.id === 'custom') }));
 }
 
@@ -96,9 +97,9 @@ export function panelView(app) {
 
   const choose = (id) => {
     app.edit((q) => {
-      const { width, height, mono } = surfaceOf(q);
+      const { width, height, mono, round } = surfaceOf(q);
       const preset = BOARDS.find((x) => `board:${x.id}` === id)?.panel;
-      q.panel = normalize({ ...newProject(), panel: id === 'custom' ? { id, width, height, mono } : preset ?? panelDefaults(id) }).panel;
+      q.panel = normalize({ ...newProject(), panel: id === 'custom' ? { id, width, height, mono, round } : preset ?? panelDefaults(id) }).panel;
     });
     ui.choosing = false;
     document.getElementById('view').scrollTop = 0;
@@ -112,7 +113,10 @@ export function panelView(app) {
       h('div', { class: 'fields' },
         e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
         !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
-          checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v, send: undefined }))]),
+          checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v, send: ['epaper', 'render'].includes(p.send) ? p.send : undefined })),
+          p.width === p.height && checkField(L('丸い', 'Round'), 'c-round', p.round, (v) => set({ round: v })),
+          selectField(L('描き方', 'Drawing'), 'c-send', p.send, [!p.mono && ['direct', L('直接描く', 'Straight to the panel')], ['display', L('画面全体をためる', 'The whole screen in RAM')], ['epaper', L('電子ペーパー', 'E-paper')], ['render', L('帯に分けて描く', 'In bands')]].filter(Boolean), (v) => set({ send: v }))]),
+      !e && h('p', { class: 'dim', style: 'margin:12px 0 0' }, L('電子ペーパー（SSD1681、SSD1677、JD79653A、IT8951）と AMOLED（CO5300）の lcd の書き方: ', 'How to write lcd for e-paper (SSD1681, SSD1677, JD79653A, IT8951) and AMOLED (CO5300): '), docLink('BUILDER', L('説明の例 13', 'example 13 of the guide'), 'own-panel')),
       !ui.choosing && h('p', { style: 'margin:12px 0 0' }, button(L('ほかのパネルを選ぶ', 'Choose another panel'), () => { ui.choosing = true; app.render(); }, { 'data-k': 'panel-change' }))));
 
   const help = guide('panel', L('使い方', 'How to'), L('使うパネルと、つないだピンを決めます。', 'Say which panel you use, and which pins it is on.'), [

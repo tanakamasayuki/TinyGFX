@@ -73,10 +73,13 @@ export function newProject() {
 /** Whether the drawing functions are called once for each band. */
 export const inBands = (p) => (p.id === 'custom' ? p.send === 'render' : p.bandRows > 0);
 
+/** E-paper: ink on white, where any other panel is light on black. */
+export const onPaper = (p) => p.id === 'custom' && p.send === 'epaper';
+
 /** The size as drawn on (rotation applied), and whether it is monochrome. */
 export function surfaceOf(project) {
   const p = project.panel;
-  if (p.id === 'custom') return { width: p.width, height: p.height, mono: !!p.mono, round: false };
+  if (p.id === 'custom') return { width: p.width, height: p.height, mono: !!p.mono, round: !!p.round };
   const e = PANELS.find((x) => x.id === p.id);
   return p.rotation & 1
     ? { width: e.height, height: e.width, mono: e.mono, round: !!e.round }
@@ -126,6 +129,9 @@ export const screenNamesTaken = (project, except) =>
   project.screens.filter((s) => s !== except).map((s) => s.id);
 export const itemNamesTaken = (screen, except) => screen.items.filter((i) => i !== except && i.id).map((i) => i.id);
 
+export const newScreen = (project, name) =>
+  ({ id: makeName(name, name, screenNamesTaken(project)), background: onPaper(project.panel) ? 0xffff : 0, items: [] });
+
 // ---- items ---------------------------------------------------------------
 
 export const ITEM_TYPES = ['rect', 'circle', 'line', 'text', 'value', 'image', 'area'];
@@ -135,7 +141,9 @@ export function newItem(type, project, screen) {
   const { width: W, height: H, mono } = surfaceOf(project);
   const cx = W >> 1;
   const cy = H >> 1;
-  const fg = 0xffff;
+  // One that shows on what it is put on: half as bright as white is where black begins to stand out.
+  const back = screen.background ?? (onPaper(project.panel) ? 0xffff : 0);
+  const fg = (back >> 11) + ((back >> 5) & 63) + (back & 31) >= 63 ? 0 : 0xffff;
   const font = project.fonts[0]?.id ?? null;
   switch (type) {
     case 'rect': return { type, x: cx - 30, y: cy - 15, w: 60, h: 30, r: 0, fill: false, color: fg };
@@ -210,7 +218,8 @@ function normalizePanel(p = {}) {
   if (p.id === 'custom') {
     const mono = !!p.mono;
     // How what is drawn gets to a display of the user's own: at once, or by one of these of its panel.
-    return { id: 'custom', width: int(p.width, 240, 1, 2048), height: int(p.height, 240, 1, 2048), mono,
+    const width = int(p.width, 240, 1, 2048), height = int(p.height, 240, 1, 2048);
+    return { id: 'custom', width, height, mono, ...(p.round === true && width === height ? { round: true } : {}),
       send: oneOf(p.send, mono ? ['display', 'epaper', 'render'] : ['direct', 'display', 'epaper', 'render'], mono ? 'display' : 'direct') };
   }
   const e = PANELS.find((x) => x.id === p.id);

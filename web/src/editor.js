@@ -1,6 +1,6 @@
 // The "Screens" tab: a list, the panel at a whole-number zoom, and the settings
 // of what is selected. Everything ends up as fixed coordinates.
-import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, screenNamesTaken, surfaceOf, toHex } from './model.js';
+import { ITEM_TYPES, NAMED, itemNamesTaken, makeName, newItem, newScreen, onPaper, screenNamesTaken, surfaceOf, toHex } from './model.js';
 import { Surface, drawScreen } from './raster.js';
 import { boxOf } from './check.js';
 import { ALL, NEW, aiPrompt, readReply } from './ai.js';
@@ -204,6 +204,7 @@ export function editorView(app) {
   const { project, ctx } = app;
   const askAi = button(L('AI に頼む', 'Ask an AI'), () => { ui.target = project.screens[ui.screen]?.id ?? ALL; app.go('ai'); }, { 'data-k': 'ai', class: 'ai' });
   const { width: W, height: H, mono, round } = surfaceOf(project);
+  const tones = mono && onPaper(project.panel) ? 'paper' : mono;
   const help = guide('screens', L('使い方', 'How to'), L('文字や図形を、パネルと同じ画素で並べます。', 'Arrange text and shapes, pixel for pixel as on the panel.'), [
     L('上の「＋」のボタンで部品を足し、ドラッグで動かします。角の印で大きさが変わります。', 'Add items with the "＋" buttons and drag them into place. The mark at the corner changes the size.'),
     L('動いている間に変わる文字（温度、時刻など）は「値の文字」にします。スケッチでは、その 1 行の "…" を自分の変数に置き換えます。', 'For text that changes while running (a temperature, the time) use "Value". In the sketch, put your own variable in place of the "…" in its line.'),
@@ -214,7 +215,7 @@ export function editorView(app) {
       h('h2', {}, L('画面はまだありません', 'No screens yet')),
       h('div', { class: 'ways' },
         h('div', {}, h('h3', {}, L('自分で並べる', 'Arrange it yourself')), h('p', { class: 'dim' }, L('空の画面を作り、文字や図形を置いていきます。', 'Begin with an empty screen, and put text and shapes on it.')),
-          button(L('画面を追加', 'Add a screen'), () => app.edit((p) => { p.screens.push({ id: makeName('Main', 'Main', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = 0; ui.item = -1; }), { class: 'primary' })),
+          button(L('画面を追加', 'Add a screen'), () => app.edit((p) => { p.screens.push(newScreen(p, 'Main')); ui.screen = 0; ui.item = -1; }), { class: 'primary' })),
         h('div', {}, h('h3', {}, L('AI に作ってもらう', 'Have an AI make it')), h('p', { class: 'dim' }, L('ほしい画面を言葉で書いて、チャットの返事を貼ります。フォントも選んでくれます。', 'Describe it, and paste the reply from a chat. It chooses the fonts, too.')), askAi),
         h('div', {}, h('h3', {}, L('作らない', 'Do without')), h('p', { class: 'dim' }, L('画面を作らなくても、パネルの初期化とフォントだけで使えます。', 'You do not need one: the panel setup and the fonts work on their own.')), button(L('コードへ進む', 'Go to the code'), () => app.go('code')))),
       !project.fonts.length && h('p', { class: 'dim', style: 'margin:12px 0 0' }, L('文字を置くには、先に「フォント」で 1 つ選びます。', 'To place text, choose a font under "Fonts" first.'))));
@@ -402,7 +403,7 @@ export function editorView(app) {
     h('ul', { class: 'list' }, project.screens.map((s, i) => h('li', {},
       h('button', { type: 'button', 'aria-current': i === ui.screen ? 'true' : undefined, onclick: () => { ui.screen = i; ui.item = -1; app.render(); } }, s.id)))),
     h('div', { class: 'row' },
-      button('＋', () => app.edit((p) => { p.screens.push({ id: makeName('Screen', 'Screen', screenNamesTaken(p)), background: 0, items: [] }); ui.screen = p.screens.length - 1; ui.item = -1; }), { title: L('画面を追加', 'Add a screen') }),
+      button('＋', () => app.edit((p) => { p.screens.push(newScreen(p, 'Screen')); ui.screen = p.screens.length - 1; ui.item = -1; }), { title: L('画面を追加', 'Add a screen') }),
       button(L('複製', 'Duplicate'), () => app.edit((p) => { const s = structuredClone(p.screens[ui.screen]); s.id = makeName(s.id, 'Screen', screenNamesTaken(p)); p.screens.push(s); ui.screen = p.screens.length - 1; })),
       button(L('削除', 'Delete'), () => app.edit((p) => { p.screens.splice(ui.screen, 1); ui.item = -1; })),
       ),
@@ -412,7 +413,7 @@ export function editorView(app) {
       textField(L('名前', 'Name'), 'screen-name', screen.id, (v) => app.edit((p) => { const s = p.screens[ui.screen]; s.id = makeName(v, 'Screen', screenNamesTaken(p, s)); }), { class: 'wide' }),
       h('div', { class: 'wide' }, checkField(L('背景を塗る', 'Fill the background'), 'screen-fill', screen.background !== null, (v) => editScreen({ background: v ? 0 : null }))),
       screen.background === null ? h('p', { class: 'dim wide', style: 'margin:0' }, L('今の表示の上に重ねて描きます（ダイアログなど）。閉じるときは、下の画面を描き直します。', 'Drawn over what is on the display (a dialog, say). To close it, draw the screen below again.'))
-        : h('div', { class: 'wide' }, colorField(L('背景の色', 'Background'), 'screen-bg', screen.background, mono, (v) => editScreen({ background: v }))),
+        : h('div', { class: 'wide' }, colorField(L('背景の色', 'Background'), 'screen-bg', screen.background, tones, (v) => editScreen({ background: v }))),
       textField(L('メモ（コードと AI にも伝わる）', 'Note (also in the code, and for the AI)'), 'screen-note', screen.note, (v) => editScreen({ note: v || undefined }), { class: 'wide' })),
     h('h3', {}, L('部品（下が手前）', 'Items (last is on top)')),
     h('ul', { class: 'list' }, screen.items.map((it, i) => h('li', {},
@@ -486,9 +487,9 @@ export function editorView(app) {
           const b = boxOf(selected, ctx);
           editItem({ valign: v === 'top' ? undefined : v, y: v === 'top' ? b.y : v === 'middle' ? b.y + (b.h >> 1) : b.y + b.h });
         })),
-      'color' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('色', 'Colour'), 'item-color', selected.color, mono, (v) => editItem({ color: v }))),
+      'color' in selected && h('div', { style: 'margin-top:8px' }, colorField(L('色', 'Colour'), 'item-color', selected.color, tones, (v) => editItem({ color: v }))),
       'bg' in selected && h('div', { style: 'margin-top:8px' }, checkField(L('文字の背景を塗る', 'Paint behind the text'), 'item-bg-on', selected.bg !== null, (v) => editItem({ bg: v ? screen.background ?? 0 : null })),
-        selected.bg !== null && colorField(L('背景の色', 'Colour behind it'), 'item-bg', selected.bg, mono, (v) => editItem({ bg: v }))),
+        selected.bg !== null && colorField(L('背景の色', 'Colour behind it'), 'item-bg', selected.bg, tones, (v) => editItem({ bg: v }))),
       'fill' in selected && h('p', { style: 'margin-top:8px' }, checkField(L('塗りつぶす', 'Filled'), 'item-fill', selected.fill, (v) => editItem({ fill: v }))),
       h('p', { style: 'margin-top:8px' }, checkField(L('隠す（出力しない）', 'Hide (left out of the sketch)'), 'item-hidden', selected.hidden, (v) => editItem({ hidden: v || undefined }))),
       textField(L('メモ', 'Note'), 'item-note', selected.note, (v) => editItem({ note: v || undefined })),

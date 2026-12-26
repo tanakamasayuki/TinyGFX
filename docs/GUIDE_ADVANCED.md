@@ -155,7 +155,7 @@ On e-paper `render()` and `display()` refresh all of it with a flash; `renderFas
 
 ## 5. Monochrome OLEDs with less RAM
 
-Monochrome panels normally hold a full-screen buffer (1,024 bytes for 128x64), and `display()`
+An SSD1306 / SH1106 normally has a full-screen buffer (1,024 bytes for 128x64), and `display()`
 sends **only the pages (8-row units) that changed**.
 
 If RAM is short, you can draw with **a buffer of a few pages**. Redraw the whole scene for each page
@@ -189,7 +189,7 @@ As a rule of thumb: use the full buffer when you update only part of the screen 
 bands when you redraw everything each time or are short of RAM. At I2C 400kHz, 128 bytes take
 about 3ms and 1,024 bytes about 23ms.
 
-Monochrome panels also have these methods.
+The SSD1306 / SH1106 panels also have these methods.
 
 | | |
 | --- | --- |
@@ -434,7 +434,7 @@ option. If you define nothing, the defaults apply.
 | `TINYGFX_FONT_CHAIN` | 1 | 0: only the first font in a chain is searched | 0 B |
 | `TINYGFX_FONT_SPARSE` | 1 | 0: fonts with gaps in their characters (sparse index) can't be drawn | Depends on font |
 | `TINYGFX_FONT_RECORDS` | 1 | 0: variable-width fonts can't be drawn | Depends on font |
-| `TINYGFX_MONO_FAST_FILL` | 1 | 0: monochrome fills go pixel by pixel | −192 B |
+| `TINYGFX_MONO_FAST_FILL` | 1 | 0: fills on an SSD1306 / SH1106 go pixel by pixel | −192 B |
 | `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
@@ -602,7 +602,7 @@ SPI.begin(/*sck*/ 6, /*miso*/ -1, /*mosi*/ 5, /*ss*/ -1);
 bus.setReadPins(/*sck*/ 6, /*sda*/ 5, /*miso*/ -1);
 ```
 
-Monochrome I2C OLEDs are write-only and can't be read.
+An SSD1306 / SH1106 on I2C is write-only and can't be read.
 
 ## 12. Text handling
 

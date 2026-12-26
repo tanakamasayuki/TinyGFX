@@ -1,7 +1,7 @@
 // Laying out screens with an AI chat: one text to paste there, and reading
 // what comes back. The rules are written down in web/AI_SCREENS.md and nowhere
 // else; this tool sends nothing anywhere.
-import { fromHex, normalizeFont, normalizeScreen, readableScreens, recolor, surfaceOf } from './model.js';
+import { fromHex, normalizeFont, normalizeScreen, onPaper, readableScreens, recolor, surfaceOf } from './model.js';
 import { check } from './check.js';
 import { textWidth } from './raster.js';
 
@@ -28,6 +28,7 @@ export function aiPrompt(project, ctx, wish, catalogue, rules, target = ALL) {
       : one ? `Change only the screen "${one.id}", and reply with that screen alone.${others.length ? ` The project also has ${others.join(', ')}; leave them out.` : ''}`
         : 'This is about all the screens below. Reply with those you change.';
   const { width, height, mono, round } = surfaceOf(project);
+  const paper = onPaper(project.panel);
   const fonts = project.fonts.map((f) => {
     const c = ctx.fonts.get(f.id);
     const wide = (ch) => (c?.glyph(ch.codePointAt(0)) ? textWidth(c, ch, 1) : undefined);
@@ -37,7 +38,7 @@ export function aiPrompt(project, ctx, wish, catalogue, rules, target = ALL) {
   const problems = check(project, ctx).filter((w) => w.screen && (!one || w.screen === one.id)).map(problem);
   const list = (all) => (all.length ? all.map((x) => JSON.stringify(x)).join('\n') : '(none)');
   const scripts = [...new Set(catalogue.map((f) => f.script))];
-  return `Lay out screens for a small display on a microcontroller: ${width}x${height} pixels, ${mono ? 'monochrome (use only #ffffff = lit and #000000 = off)' : 'colour'}. Reply with one JSON code block, as the rules say.${round ? ' The panel is round: only the circle that fits in the screen can be seen, so keep text and values inside it.' : ''}
+  return `Lay out screens for a small display on a microcontroller: ${width}x${height} pixels, ${mono ? (paper ? 'black and white e-paper (use only #ffffff = paper and #000000 = ink, on a white background)' : 'monochrome (use only #ffffff = lit and #000000 = off)') : paper ? 'e-paper that shows sixteen greys (dark on a white background)' : 'colour'}. Reply with one JSON code block, as the rules say.${round ? ' The panel is round: only the circle that fits in the screen can be seen, so keep text and values inside it.' : ''}
 
 # Request
 ${task}

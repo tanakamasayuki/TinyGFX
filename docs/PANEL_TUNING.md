@@ -24,7 +24,7 @@ Check these first. More often than not, the problem is here rather than in the s
 | Did you `begin()` the bus? | With `TinyGFXBusSPI` / `TinyGFXBusI2C`, the sketch must call `SPI.begin()` / `Wire.begin()` |
 | Did `lcd.begin()` return `true`? | `false` means a configuration mistake (`nullptr` buffer, height not a multiple of 8, a zero dimension) |
 | Buffer size | Writing `static uint8_t fb[TINYGFX_PANEL::kBufferBytes];` can't go wrong. If you compute it by hand and it is too small, `begin()` still succeeds and RAM gets corrupted |
-| Did you call `display()` (monochrome)? | Monochrome panels send nothing until you call `panel.display()` |
+| Did you call `display()` (anything but a color TFT)? | An SSD1306 / SH1106 and e-paper send nothing until you call `panel.display()` or `panel.render()` |
 | I2C address | `0x3C` or `0x3D`, set by a jumper on the back of the module |
 | Wiring | For SPI, the DC, CS and RST pin numbers; for I2C, the pull-ups |
 | Backlight | Is the TFT backlight (BL / LED) connected to power or a pin? TinyGFX doesn't control the backlight |
@@ -43,14 +43,14 @@ Ordered from easiest to judge by eye.
 | Mirrored left to right (color) | Mirror X | `panel.setMirror(true, false);` |
 | Upside down (color) | Mirror Y | `panel.setMirror(false, true);` |
 | Rotation 0 is right, but 1–3 are shifted (color) | Memory size | `panel.setGramSize(w, h);` |
-| Off by a few pixels, garbage vertical stripes at an edge | Origin offset | Color: `panel.setOffset(x, y);` Monochrome: `panel.setColumnOffset(n);` |
+| Off by a few pixels, garbage vertical stripes at an edge | Origin offset | Color: `panel.setOffset(x, y);` SSD1306 / SH1106: `panel.setColumnOffset(n);` |
 | Garbage vertical stripes at the right edge of a 1.3" OLED | Different controller | Switch `SSD1306_128x64` → `SH1106_128x64` |
-| Stripes on every other line, or top and bottom halves swapped (monochrome) | COM pin configuration | Try the header with `_SeqCom` (§3) |
-| Picture squashed into the top half (monochrome) | Height | Wrong panel dimensions picked. Check `128x32` vs `128x64` |
+| Stripes on every other line, or top and bottom halves swapped (OLED) | COM pin configuration | Try the header with `_SeqCom` (§3) |
+| Picture squashed into the top half (OLED) | Height | Wrong panel dimensions picked. Check `128x32` vs `128x64` |
 | 0.96" 80x160 off by a few pixels | Different variant | Switch `ST7735_80x160` → `ST7735_80x160_Offset24` |
 | A later M5Stack Core2 / Tough / CoreS3 does not give a proper picture | Different controller | Switch `ILI9342_320x240` → `ILI9342E_320x240`, or have the sketch find out (§6). Not checked on hardware yet |
 | What is drawn in the corners of a round panel does not show (GC9A01) | Nothing to fix | There is no glass in the corners. Draw within 120 pixels of the centre |
-| Dim or flickering (monochrome) | Precharge, VCOMH | §4. Hard to judge by eye, so do this last |
+| Dim or flickering (OLED) | Precharge, VCOMH | §4. Hard to judge by eye, so do this last |
 
 ### When to call what
 
@@ -107,7 +107,7 @@ the dimensions or use the controller's reset values.
 | Panel | What to decide |
 | --- | --- |
 | Color (DCS family) | Controller memory size (`setGramSize`), glass position (`setOffset`). Color order, inversion and mirroring if needed |
-| Monochrome | COM pin configuration. Column offset (`setColumnOffset`) for variants whose glass isn't centered in memory |
+| SSD1306 / SH1106 | COM pin configuration. Column offset (`setColumnOffset`) for variants whose glass isn't centered in memory |
 
 How to add working values to the catalogue is in [DEVELOPMENT.md](DEVELOPMENT.md#4-adding-a-panel).
 If you tell us the values that worked, we'll add them to the catalogue.
@@ -148,8 +148,8 @@ uint8_t id[3];
 panel.readId(id);   // e.g. 00 93 41 for the ILI9341 family
 ```
 
-All `00` or all `FF` means the data line isn't connected. Monochrome I2C OLEDs are write-only,
-so they can't be read.
+All `00` or all `FF` means the data line isn't connected. An SSD1306 / SH1106 on I2C is write-only,
+so it can't be read.
 
 Apart from the ILI9342, TinyGFX doesn't use this value to detect the panel automatically. It's only for finding out
 what you've connected when you aren't sure.

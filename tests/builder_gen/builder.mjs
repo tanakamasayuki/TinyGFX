@@ -367,6 +367,17 @@ async function unit() {
   assert((await ownPanel('display')).includes('  drawMain(lcd);\n  panel.display();\n}') && (await ownPanel('display')).includes(';  // 52 wide: a shorter one leaves nothing behind\n  // panel.display();\n'));
   assert((await ownPanel('epaper')).includes('  drawMain(lcd);\n  panel.display();\n}') && (await ownPanel('epaper')).includes('leaves nothing behind\n  // panel.displayFast();\n'));
   assert((await ownPanel('render')).includes('  panel.render(lcd, drawMain);\n}') && (await ownPanel('render')).includes('  // panel.render(lcd, drawMain, 180, 6, 52, '));
+  // On e-paper a new screen is white, and what is put on it black; anywhere else what shows on the background.
+  for (const [send, mono, background] of [['epaper', true, 0xffff], ['epaper', false, 0xffff], ['display', true, 0], ['direct', false, 0]]) {
+    const q = model.normalize({ ...color, panel: { id: 'custom', width: 200, height: 200, mono, send }, screens: [] });
+    q.screens.push(model.newScreen(q, 'Main'));
+    assert.equal(q.screens[0].background, background, send);
+    assert.equal(model.newItem('text', q, q.screens[0]).color, 0xffff ^ background, send);
+    assert.equal(model.newItem('text', q, { items: [], background: null }).color, 0xffff ^ background, `a dialog, ${send}`);
+    assert.equal(model.newItem('rect', q, { items: [], background: 0xffe0 }).color, 0, 'on yellow');
+    assert.equal(model.newItem('rect', q, { items: [], background: 0x001f }).color, 0xffff, 'on blue');
+    assert.equal(ai.aiPrompt(q, await compile(q, deps), '', [], null).includes('e-paper'), send === 'epaper');
+  }
   const ink = await ownPanel('epaper', { code: { form: 'class' } });
   assert(ink.includes('draw(lcd); panel.display(); }\n') && ink.includes('{ drawTemp(lcd); panel.displayFast(); }\n') && ink.includes('    lcd.clearClipRect();\n    panel.displayFast();\n'));
   assert((await ownPanel('render', { code: { form: 'class' } })).includes('    panel.render(lcd, [this](TinyGFX& g) { draw(g); }, x, y, w, h);\n'));
@@ -408,6 +419,8 @@ async function unit() {
   const round = structuredClone(color);
   round.panel = { ...model.panelDefaults('GC9A01_240x240') };
   assert(model.surfaceOf(round).round && !model.surfaceOf(color).round);
+  const ownRound = (w, h) => model.surfaceOf(model.normalize({ ...color, panel: { id: 'custom', width: w, height: h, round: true } })).round;
+  assert(ownRound(468, 468) && !ownRound(468, 466), 'one of the user\'s own may be round, when it can be');
   const corners = check(round, await compile(round, deps));
   assert(corners.length > 0 && corners.every((w) => w.code === 'corner' && ['text', 'value'].includes(round.screens[0].items[w.index].type)), JSON.stringify(corners));
   assert(ai.aiPrompt(round, await compile(round, deps), '', [], null).includes('The panel is round') && !ai.aiPrompt(color, await compile(color, deps), '', [], null).includes('is round'));

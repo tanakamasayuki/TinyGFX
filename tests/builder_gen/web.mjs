@@ -645,7 +645,12 @@ try {
       // A panel that is not in the list: how it is sent is chosen instead.
       await tab('パネル');
       await page.locator('[data-k=panel-change]').click();
+      await page.locator('[data-k=panel-query]').fill('SSD1681');
+      await page.getByText('一覧に無いパネル、電子ペーパー、AMOLED はこちらです。').waitFor();
       await page.locator('[data-k=panel-custom]').click();
+      assert.equal(await page.locator('[data-k=c-send]').inputValue(), '直接描く');
+      assert.equal(await page.locator('[data-k=c-round]').isChecked(), false);
+      assert.match(await page.getByRole('link', { name: '説明の例 13' }).getAttribute('href'), /BUILDER\.ja\.md#own-panel$/);
       await tab('コード');
       const custom = { id: 'custom', width: 240, height: 240, mono: false };
       const inUseNow = (id) => page.locator(`[data-k=way-${id}]`).getAttribute('aria-pressed');
@@ -658,11 +663,21 @@ try {
       await page.locator('[data-k=way-epaper]').click();
       await tab('パネル');
       await page.locator('[data-k=c-mono]').check();
+      assert.equal(await page.locator('[data-k=c-send]').inputValue(), '電子ペーパー', 'e-paper may be of either kind');
+      await shot('own-panel-setup');
+      await tab('画面');
+      await page.getByTitle('画面を追加').click();
+      await settle();
+      assert.equal(await page.locator('[data-k=screen-bg]').inputValue(), '白（紙）', 'paper is white');
+      await page.locator('[data-k=undo]').click();
+      await settle();
+      await tab('パネル');
+      await page.locator('[data-k=c-send]').selectOption({ label: '画面全体をためる' });
       await tab('コード');
       assert.equal(await page.locator('[data-k=way-direct]').count(), 0, 'nothing is drawn straight to one of these');
       assert.equal(await inUseNow('display'), 'true');
       assert.equal((await sketch()).text, filesInNode(n, { panel: { ...custom, mono: true } })[0].text);
-      for (let i = 0; i < 4; ++i) { await page.locator('[data-k=undo]').click(); await settle(); }  // the panel, two ways, and the kind
+      for (let i = 0; i < 5; ++i) { await page.locator('[data-k=undo]').click(); await settle(); }  // the panel, three ways, and the kind
       assert.equal((await sketch()).text, plain);
     }
     if (n === 'MinimalDisplay') { await tab('コード'); assert.equal(await page.locator('[data-k=ram]').count(), 0, 'an M5Stack is neither of the two'); }

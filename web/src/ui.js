@@ -78,9 +78,12 @@ function grouped(options) {
 export const checkField = (label, k, value, set, o = {}) => h('label', { class: `check ${o.class ?? ''}` },
   h('input', { type: 'checkbox', 'data-k': k, checked: !!value, onchange: (e) => set(e.target.checked) }), label);
 
-/** RGB565: picked, or typed as 0xF800. On a monochrome panel, only on or off. */
+/** RGB565: picked, or typed as 0xF800. On a monochrome panel, only on or off; with 'paper' for `mono`, paper or ink. */
 export function colorField(label, k, value, mono, set) {
-  if (mono) return selectField(label, k, value ? 0xffff : 0, [[0xffff, L('白（点灯）', 'White (lit)')], [0, L('黒（消灯）', 'Black (off)')]], set);
+  if (mono) {
+    return selectField(label, k, value ? 0xffff : 0, mono === 'paper' ? [[0xffff, L('白（紙）', 'White (paper)')], [0, L('黒（インク）', 'Black (ink)')]]
+      : [[0xffff, L('白（点灯）', 'White (lit)')], [0, L('黒（消灯）', 'Black (off)')]], set);
+  }
   return h('div', { class: 'field' }, h('span', {}, label), h('div', { class: 'color' },
     h('input', { type: 'color', 'data-k': `${k}-pick`, 'aria-label': label, value: toHex(value), onchange: (e) => set(fromHex(e.target.value)) }),
     h('input', { 'data-k': k, 'aria-label': `${label} RGB565`, class: 'mono', value: `0x${value.toString(16).toUpperCase().padStart(4, '0')}`,
@@ -115,7 +118,7 @@ export const guide = (id, title, lead, steps, ...more) => fold(id, [h('strong', 
 
 const REPO = 'https://github.com/tanakamasayuki/TinyGFX/blob/main/docs/';
 /** A page of the documentation: in Japanese, or in English for everyone else. */
-export const docLink = (name, text) => h('a', { href: `${REPO}${name}${lang === 'ja' ? '.ja' : ''}.md`, target: '_blank', rel: 'noopener' }, text);
+export const docLink = (name, text, at) => h('a', { href: `${REPO}${name}${lang === 'ja' ? '.ja' : ''}.md${at ? `#${at}` : ''}`, target: '_blank', rel: 'noopener' }, text);
 
 /** Ask something in a dialog. Resolves to the value of the button pressed; null when it is called off. */
 export function ask(title, text, choices) {
