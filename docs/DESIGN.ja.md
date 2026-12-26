@@ -227,7 +227,7 @@ SSD1306 / SH1106 は、パネル自身がバッファを持つので、同じこ
 使う Arduino API は `pinMode` `digitalWrite` `digitalRead` `delay` `delayMicroseconds` と、
 include したときだけの `SPI` / `Wire` です。これだけで、どのボードでも動きます。
 チップごとの分岐は、AVR の PROGMEM の読み出しと、一部のバスだけです。バスでは、測って大きさに見合ったものだけを
-入れています（ESP32 のまとめ送り、`FastPin.h` のピンのレジスタ、ESP32 専用の `BusQSPI.h`）。描画のコアは `Arduino.h` も参照しません。
+入れています（ソフトウェア SPI がピンのレジスタに書く `FastPin.h`、ESP32 専用の `BusQSPI.h`）。描画のコアは `Arduino.h` も参照しません。
 
 その代わり、DMA を使うライブラリより遅くなります（M5Stack で 320x240 の全画面塗りが 178ms）。
 速さが要るときは、バスを自分で書けば描画のコードを変えずに差し替えられます。

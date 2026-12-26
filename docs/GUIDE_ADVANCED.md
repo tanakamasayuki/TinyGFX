@@ -423,7 +423,7 @@ option. If you define nothing, the defaults apply.
 | `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
-| `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` fills use bulk writes (§8) | Speed only |
+| `TINYGFX_FILL_CHUNK` | 32 on an ESP32, 0 elsewhere | n: `BusSPI` sends pixels n at a time (§8) | Speed only |
 
 Only set `TINYGFX_FONT_SPARSE` or `TINYGFX_FONT_RECORDS` to 0 when you know none of your fonts
 need them. The `Format :` line in a font header says `fixed` / `variable` (width) and
@@ -453,14 +453,13 @@ Ways to speed things up, easiest first:
 1. **Raise the SPI clock.** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
 2. **Batch with `startWrite()` / `endWrite()`** (§3).
 3. **Use more rows per band** (§4).
-4. **Set `TINYGFX_FILL_CHUNK`** (not on an ESP32). Fills become bulk writes with `SPI.transfer(buf, len)`. The value
+4. **Set `TINYGFX_FILL_CHUNK`** (an ESP32 already has it at 32). Fills and images become bulk writes with `SPI.transfer(buf, len)`. The value
    is the number of pixels kept on the stack, using `value × 2` bytes of RAM. Around 8–16 suits a
    CH32V003. It has no effect if the core doesn't implement bulk writes efficiently.
-   An ESP32 sends 64 bytes at a time without it.
 5. **Write your own bus** (§9).
 
-The table above was measured with 1.0.0. Since then an ESP32 sends 64 bytes at a time, and columns or rows that
-the panel was told last are not sent again; DC and CS are written through their registers. What that gains has not been measured on hardware yet.
+The table above was measured with 1.0.0. Since then an ESP32 sends 64 bytes at a time by default. What that gains has not been
+measured on hardware yet.
 
 ## 9. Writing your own bus
 

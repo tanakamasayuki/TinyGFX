@@ -530,9 +530,8 @@ esp_lcd のように ESP-IDF のドライバを使うものが先に取ってい
 | `TINYGFX_MONO_BUFFER_PAGES` | なし | SSD1306 / SH1106 に渡す `bufferPages` と同じ数（画面全体なら 0）。ほかの大きさのための処理を省く。数が合わないと `begin()` が `false` を返す | −80〜−128 B |
 | `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` を使えるようにする | +160 B |
-| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` の塗りを n 画素ずつのまとめ書きにする（スタック n × 2 B）。ESP32 では効かない（いつも 64 バイトずつ送る） | 速さのみ |
+| `TINYGFX_FILL_CHUNK` | ESP32 は 32、ほかは 0 | n: `TinyGFXBusSPI` が画素を n 個ずつまとめて送る（スタック n × 2 B）。0: 1 バイトずつ送る（ESP32 でフラッシュ約 900 B 減） | 速さのみ |
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: `TinyGFXBusQSPI` が 1 回に送る画素の数（RAM n × 4 B） | — |
-| `TINYGFX_WINDOW_CACHE` | AVR と CH32V003 は 0、ほかは 1 | 1: カラーパネルに、直前と同じ列や行の範囲を送り直さない（RAM 8 B） | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | 電子ペーパーの BUSY を待つ時間の上限（ミリ秒） | 0 B |
 | `TINYGFX_I2C_CHUNK` | コアの `Wire` のバッファ − 1 | `TinyGFXBusI2C` が 1 回の送信に詰めるバイト数の既定値 | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | リセット値 | その初期設定（`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`） | — |

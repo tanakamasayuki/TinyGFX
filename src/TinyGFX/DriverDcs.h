@@ -34,17 +34,6 @@
 #include "Progmem.h"
 #include "Target.h"
 
-// 1: columns or rows that the panel was told last are not sent again, which saves 5
-// of the 11 bytes of a window. Text, circles and slanted lines have many like that.
-// Takes 8 bytes of RAM and a little flash, so not on the smallest.
-#ifndef TINYGFX_WINDOW_CACHE
-#if defined(__AVR__) || defined(__riscv_32e) || defined(__riscv_e)
-#define TINYGFX_WINDOW_CACHE 0
-#else
-#define TINYGFX_WINDOW_CACHE 1
-#endif
-#endif
-
 class TinyGFXDriverDcs : public TinyGFXTarget {
  public:
   /// The module's GRAM origin offset. Give the value for rotation 0; the
@@ -175,27 +164,7 @@ class TinyGFXDriverDcs : public TinyGFXTarget {
     if (n) _bus->writeData(d, n);
   }
 
-  /// Two ends of a window, as columns (2Ah) or rows (2Bh).
-  void setEnds(uint8_t c, uint16_t from, uint16_t to) {
-#if TINYGFX_WINDOW_CACHE
-    const uint32_t both = (uint32_t)from << 16 | to;
-    if (_told[c & 1] == both) return;
-    _told[c & 1] = both;
-#endif
-    const uint8_t a[4] = {(uint8_t)(from >> 8), (uint8_t)from, (uint8_t)(to >> 8), (uint8_t)to};
-    cmdData(c, a, 4);
-  }
-  /// The panel holds another window than it was told, or none.
-  void forgetWindow() {
-#if TINYGFX_WINDOW_CACHE
-    _told[0] = _told[1] = 0xFFFFFFFFUL;
-#endif
-  }
-
   TinyGFXBus* _bus;
-#if TINYGFX_WINDOW_CACHE
-  uint32_t _told[2] = {0xFFFFFFFFUL, 0xFFFFFFFFUL};
-#endif
   int16_t _natW;
   int16_t _natH;
   // The offset at rotation 0
@@ -236,7 +205,6 @@ inline void TinyGFXDriverDcs::sendTable(const uint8_t* p, uint16_t len) {
 }
 
 inline void TinyGFXDriverDcs::startInit() {
-  forgetWindow();
   _bus->init();
   if (_rst >= 0) {
 #if defined(ARDUINO)
@@ -302,7 +270,6 @@ inline void TinyGFXDriverDcs::deriveOffsets() {
 
 inline void TinyGFXDriverDcs::setRotation(uint8_t r) {
   _rot = (uint8_t)(r & 3);
-  forgetWindow();
   uint8_t madctl;
   switch (_rot) {
     case 0: madctl = 0; _width = _natW; _height = _natH; break;
@@ -319,15 +286,19 @@ inline void TinyGFXDriverDcs::setRotation(uint8_t r) {
 }
 
 inline void TinyGFXDriverDcs::setWindow(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye) {
-  setEnds(0x2A, (uint16_t)(xs + _offX), (uint16_t)(xe + _offX));  // CASET
-  setEnds(0x2B, (uint16_t)(ys + _offY), (uint16_t)(ye + _offY));  // RASET
+  xs = (uint16_t)(xs + _offX); xe = (uint16_t)(xe + _offX);
+  ys = (uint16_t)(ys + _offY); ye = (uint16_t)(ye + _offY);
+  uint8_t a[4];
+  a[0] = (uint8_t)(xs >> 8); a[1] = (uint8_t)xs; a[2] = (uint8_t)(xe >> 8); a[3] = (uint8_t)xe;
+  cmdData(0x2A, a, 4);  // CASET
+  a[0] = (uint8_t)(ys >> 8); a[1] = (uint8_t)ys; a[2] = (uint8_t)(ye >> 8); a[3] = (uint8_t)ye;
+  cmdData(0x2B, a, 4);  // RASET
   cmdData(0x2C, nullptr, 0);  // RAMWR
 }
 
 inline uint32_t TinyGFXDriverDcs::readPixels(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                                             uint16_t* out) {
   if (w == 0 || h == 0 || out == nullptr) return 0;
-  forgetWindow();  // it sets its own
   uint32_t i = 0;
   for (uint16_t row = 0; row < h; ++row) {
     const uint16_t cy = (uint16_t)(y + row + _offY);

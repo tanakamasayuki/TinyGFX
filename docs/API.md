@@ -535,9 +535,8 @@ If you define nothing, the defaults apply. `#define` these before the TinyGFX he
 | `TINYGFX_MONO_BUFFER_PAGES` | not set | The same number as the `bufferPages` given to an SSD1306 / SH1106 (0 for the whole screen). Leaves out the code for other sizes. `begin()` returns `false` when the two differ | −80 to −128 B |
 | `TINYGFX_TILE_FAST_FILL` | 0 on AVR and the CH32V003, 1 elsewhere | 1: faster fills in a band | about +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: enables `TinyGFXPrint::setTextWrap()` | +160 B |
-| `TINYGFX_FILL_CHUNK` | 0 | n: `TinyGFXBusSPI` fills are written n pixels at a time (n × 2 B of stack). No effect on an ESP32, which always sends 64 bytes at a time | Speed only |
+| `TINYGFX_FILL_CHUNK` | 32 on an ESP32, 0 elsewhere | n: `TinyGFXBusSPI` sends pixels n at a time (n × 2 B of stack). 0: a byte at a time (about 900 B less flash on an ESP32) | Speed only |
 | `TINYGFX_QSPI_CHUNK` | 1024 | n: pixels `TinyGFXBusQSPI` sends at a time (n × 4 B of RAM) | — |
-| `TINYGFX_WINDOW_CACHE` | 0 on AVR and the CH32V003, 1 elsewhere | 1: a color panel is not told again the columns or rows it was told last (8 B of RAM) | — |
 | `TINYGFX_EPD_TIMEOUT` | 10000 | How long to wait for BUSY of e-paper, in milliseconds | 0 B |
 | `TINYGFX_I2C_CHUNK` | The core's `Wire` buffer − 1 | Default number of bytes `TinyGFXBusI2C` packs into one transmission | — |
 | `TINYGFX_SSD1306_*` / `TINYGFX_SH1106_*` | Reset values | Their init settings (`COM_PINS` `PRECHARGE` `VCOMH` `CONTRAST` `CLOCKDIV`) | — |

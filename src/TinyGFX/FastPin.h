@@ -1,25 +1,11 @@
 // TinyGFX - pins written through their registers instead of digitalWrite()
 //
 // digitalWrite() looks the pin up, checks it and stops its PWM on every call.
-// The buses do that once, with pinMode() and digitalWrite() in init(); after
-// that only the level changes. This is used only where it was worth its size
-// for what it saves; everywhere else it is digitalWrite().
+// The software SPI bus does that once, with pinMode() and digitalWrite() in init();
+// after that only the level changes. It is used only where it is worth its size;
+// everywhere else, and in every other bus, it is digitalWrite().
 #pragma once
 #include <Arduino.h>
-
-#if defined(ARDUINO_ARCH_ESP32)
-#include <hal/gpio_ll.h>
-#include <soc/gpio_struct.h>
-#endif
-
-/// DC and CS of a hardware bus: a few times per command.
-inline void tinygfxSetPin(int16_t pin, uint8_t level) {
-#if defined(ARDUINO_ARCH_ESP32)
-  gpio_ll_set_level(&GPIO, (uint32_t)digitalPinToGPIONumber(pin), level);
-#else
-  digitalWrite(pin, level);
-#endif
-}
 
 /// A line of a software bus, written for every bit. The constructor looks the
 /// pin up, so make one before a loop, not in it.

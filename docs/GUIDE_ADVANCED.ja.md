@@ -415,7 +415,7 @@ API ごとの増分は [API.ja.md](API.ja.md) にあります。覚えておく�
 | `TINYGFX_MONO_BUFFER_PAGES` | なし | SSD1306 / SH1106 に渡す `bufferPages` と同じ数（画面全体なら 0）。ほかの大きさのための処理を省く。数が合わないと `begin()` が `false` を返す | −80〜−128 B |
 | `TINYGFX_TILE_FAST_FILL` | AVR と CH32V003 は 0、ほかは 1 | 1: 帯の塗りを速くする | 約 +200 B |
 | `TINYGFX_TEXT_WRAP` | 0 | 1: `TinyGFXPrint::setTextWrap()` が使える | +160 B |
-| `TINYGFX_FILL_CHUNK` | 0 | n: `BusSPI` の塗りをまとめ書きにする（§8） | 速さのみ |
+| `TINYGFX_FILL_CHUNK` | ESP32 は 32、ほかは 0 | n: `BusSPI` が画素を n 個ずつまとめて送る（§8） | 速さのみ |
 
 `TINYGFX_FONT_SPARSE` と `TINYGFX_FONT_RECORDS` を 0 にしてよいのは、使うフォントが
 それに当てはまらないと分かっているときだけです。フォントヘッダの `Format :` 行に
@@ -446,14 +446,12 @@ DMA を使うライブラリほど速くはありません。M5Stack（ESP32、S
 1. **SPI のクロックを上げる。** `TinyGFXBusSPI bus(SPI, dc, cs, 40000000UL);`
 2. **`startWrite()` / `endWrite()` でまとめる**（§3）。
 3. **帯描画の行数を増やす**（§4）。
-4. **`TINYGFX_FILL_CHUNK` を設定する**（ESP32 以外）。塗りつぶしを `SPI.transfer(buf, len)` の
+4. **`TINYGFX_FILL_CHUNK` を設定する**（ESP32 では、はじめから 32）。塗りつぶしと画像を `SPI.transfer(buf, len)` の
    まとめ書きにします。値はスタックに置く画素数で、RAM は `値 × 2` バイト使います。
    CH32V003 なら 8〜16 が目安です。コアがまとめ書きを速く実装していない場合は効果がありません。
-   ESP32 では、設定しなくても 64 バイトずつ送ります。
 5. **バスを自分で書く**（§9）。
 
-上の表は 1.0.0 で測ったものです。そのあと ESP32 では 64 バイトずつ送るようになり、直前と同じ列や行の範囲も
-送り直さなくなりました。DC と CS も、`digitalWrite()` ではなくレジスタで動かします。どれだけ速くなったかは、実機ではまだ測っていません。
+上の表は 1.0.0 で測ったものです。そのあと ESP32 では、既定で 64 バイトずつ送るようになりました。どれだけ速くなったかは、実機ではまだ測っていません。
 
 ## 9. 独自のバスを作る
 

@@ -13,27 +13,25 @@
 #include <SPI.h>
 
 #include "Bus.h"
-#include "FastPin.h"
 
-// Block-write size in pixels; 0 disables it.
+// Pixels sent in one go, with the standard Arduino SPI.transfer(buf, len); 0
+// sends a byte at a time. It takes size * 2 bytes of stack.
 //
-// When enabled, writeColor and writePixels use the standard Arduino
-// SPI.transfer(buf, len) block transfer, which lets the core push bytes in
-// bulk instead of one transfer() call each. The only RAM cost is size * 2
-// bytes of stack.
-//
+// It only helps where the core implements a block transfer, as on an ESP32,
+// whose controller holds 64 bytes. On a CH32V003 (2 KB of RAM) 8 to 16 is about
+// the ceiling.
+#ifndef TINYGFX_FILL_CHUNK
+#if defined(ARDUINO_ARCH_ESP32)
+#define TINYGFX_FILL_CHUNK 32
+#else
+#define TINYGFX_FILL_CHUNK 0
+#endif
+#endif
+
 // How many bytes a read may be and still be retried until two attempts agree.
 // Only the read path uses this, and only on the stack.
 #ifndef TINYGFX_READ_AGREE_MAX
 #define TINYGFX_READ_AGREE_MAX 8
-#endif
-
-// Not used on an ESP32, which always sends in blocks of 64 bytes.
-// This only helps on cores that actually implement a block transfer; elsewhere
-// it is a wash or marginally slower. 32 means 64 bytes; on a CH32V003 (2 KB of
-// RAM) 8 to 16 is about the ceiling.
-#ifndef TINYGFX_FILL_CHUNK
-#define TINYGFX_FILL_CHUNK 0
 #endif
 
 class TinyGFXBusSPI : public TinyGFXBus {
@@ -56,11 +54,11 @@ class TinyGFXBusSPI : public TinyGFXBus {
   void beginTransaction() override {
     if (_rdActive) endRead();  // hand the line back to the peripheral first
     _spi->beginTransaction(SPISettings(_freq, MSBFIRST, SPI_MODE0));
-    if (_cs >= 0) tinygfxSetPin(_cs, LOW);
+    if (_cs >= 0) digitalWrite(_cs, LOW);
   }
 
   void endTransaction() override {
-    if (_cs >= 0) tinygfxSetPin(_cs, HIGH);
+    if (_cs >= 0) digitalWrite(_cs, HIGH);
     _spi->endTransaction();
   }
 
@@ -152,92 +150,43 @@ class TinyGFXBusSPI : public TinyGFXBus {
   }
 
   void writeCommand(uint8_t cmd) override {
-    tinygfxSetPin(_dc, LOW);
-#if defined(ARDUINO_ARCH_ESP32)
-    _spi->write(cmd);
-#else
+    digitalWrite(_dc, LOW);
     _spi->transfer(cmd);
-#endif
-    tinygfxSetPin(_dc, HIGH);
+    digitalWrite(_dc, HIGH);
   }
 
   void writeData(const uint8_t* data, size_t len) override {
-#if defined(ARDUINO_ARCH_ESP32)
-    // A window is four bytes: one transfer instead of four.
-    for (; len >= 4; len -= 4, data += 4) {
-      _spi->write32((uint32_t)data[0] << 24 | (uint32_t)data[1] << 16 | (uint32_t)data[2] << 8 | data[3]);
-    }
-#endif
     while (len--) _spi->transfer(*data++);
   }
 
-#if defined(ARDUINO_ARCH_ESP32)
-  // The core fills the 64 bytes the controller holds and sends them in one go.
+#if TINYGFX_FILL_CHUNK > 0
+  // transfer() writes what it reads over what it sent, so the block is filled anew
+  // every time.
   void writeColor(uint16_t color, uint32_t count) override {
-    if (count < 2) {
-      if (count) _spi->write16(color);
-      return;
-    }
-    const uint32_t two = (uint32_t)(uint16_t)((color >> 8) | (color << 8)) * 0x10001UL;
-    uint32_t buf[16];
-    const uint8_t most = count < 32 ? (uint8_t)((count + 1) >> 1) : 16;
-    for (uint8_t i = 0; i < most; ++i) buf[i] = two;
+    uint8_t buf[TINYGFX_FILL_CHUNK * 2];
     while (count > 0) {
-      const uint32_t n = count < 32 ? count : 32;
-      _spi->writeBytes((const uint8_t*)buf, n * 2);
+      const uint16_t n = count < TINYGFX_FILL_CHUNK ? (uint16_t)count : TINYGFX_FILL_CHUNK;
+      for (uint16_t i = 0; i < n; ++i) put(&buf[i * 2], color);
+      _spi->transfer(buf, (size_t)n * 2);
       count -= n;
     }
   }
   void writePixels(const uint16_t* data, uint32_t count) override {
-    if (count > 0 && ((uintptr_t)data & 2)) {  // it reads four bytes at a time
-      _spi->write16(*data++);
-      --count;
+    uint8_t buf[TINYGFX_FILL_CHUNK * 2];
+    while (count > 0) {
+      const uint16_t n = count < TINYGFX_FILL_CHUNK ? (uint16_t)count : TINYGFX_FILL_CHUNK;
+      for (uint16_t i = 0; i < n; ++i) put(&buf[i * 2], *data++);
+      _spi->transfer(buf, (size_t)n * 2);
+      count -= n;
     }
-    if (count & 1) _spi->writePixels(data, (count - 1) * 2);  // and not past the end
-    else if (count > 0) _spi->writePixels(data, count * 2);
-    if (count & 1) _spi->write16(data[count - 1]);
   }
 #else
   void writeColor(uint16_t color, uint32_t count) override {
     const uint8_t hi = (uint8_t)(color >> 8);
     const uint8_t lo = (uint8_t)color;
-#if TINYGFX_FILL_CHUNK > 0
-    if (count >= TINYGFX_FILL_CHUNK) {
-      uint8_t buf[TINYGFX_FILL_CHUNK * 2];  // on the stack; no static RAM added
-      do {
-        // Refill every time: transfer(buf, n) overwrites buf with what came
-        // back. Even so this beats sending a byte at a time, because the core
-        // can push the block in bulk.
-        for (uint16_t i = 0; i < TINYGFX_FILL_CHUNK; ++i) {
-          buf[i * 2] = hi;
-          buf[i * 2 + 1] = lo;
-        }
-        _spi->transfer(buf, sizeof(buf));
-        count -= TINYGFX_FILL_CHUNK;
-      } while (count >= TINYGFX_FILL_CHUNK);
-    }
-#endif
     while (count--) { _spi->transfer(hi); _spi->transfer(lo); }
   }
-
   void writePixels(const uint16_t* data, uint32_t count) override {
-#if TINYGFX_FILL_CHUNK > 0
-    // Tiled rendering (Bands.h) and pushImage both come through here.
-    // The wire format is big endian, so swap while packing.
-    if (count >= TINYGFX_FILL_CHUNK) {
-      uint8_t buf[TINYGFX_FILL_CHUNK * 2];
-      do {
-        for (uint16_t i = 0; i < TINYGFX_FILL_CHUNK; ++i) {
-          const uint16_t c = data[i];
-          buf[i * 2] = (uint8_t)(c >> 8);
-          buf[i * 2 + 1] = (uint8_t)c;
-        }
-        _spi->transfer(buf, sizeof(buf));
-        data += TINYGFX_FILL_CHUNK;
-        count -= TINYGFX_FILL_CHUNK;
-      } while (count >= TINYGFX_FILL_CHUNK);
-    }
-#endif
     while (count--) {
       const uint16_t c = *data++;
       _spi->transfer((uint8_t)(c >> 8));
@@ -247,6 +196,12 @@ class TinyGFXBusSPI : public TinyGFXBus {
 #endif
 
  private:
+  /// Big endian, as the panel takes it.
+  static void put(uint8_t* to, uint16_t color) {
+    to[0] = (uint8_t)(color >> 8);
+    to[1] = (uint8_t)color;
+  }
+
   // Hand-clocked, and deliberately tight. Inserting so much as a
   // delayMicroseconds(1) per edge makes the panel stop answering (measured).
   void bbOut(uint8_t v, bool isCmd) {
