@@ -258,6 +258,7 @@ const VARIANTS = {
   bands: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 1, rotation: 1 } }; },
   color: async () => committed('ColorDisplay'),
   classcolor: async () => ({ ...several(committed('ColorDisplay')), code: { form: 'class', files: 'two', print: true, trim: true, example: 'all' } }),
+  whole: async () => { const p = several(committed('ColorDisplay')); return { ...p, panel: { ...p.panel, bandRows: 240 } }; },
   classbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { form: 'class', files: 'one' }, panel: { ...p.panel, bandRows: 1 } }; },
   classmono: async () => { const p = committed('MonoDisplay'); return { ...p, code: { form: 'class', files: 'each' }, panel: { ...p.panel, bandRows: 0 } }; },
   classpages: async () => ({ ...several(committed('MonoDisplay')), code: { form: 'class', files: 'each' } }),

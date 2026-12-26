@@ -88,12 +88,25 @@ void loop() {
 
 Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes the declarations and how `drawMain` is called. What is inside `drawMain` stays the same.
 
-| Drawing | The call | Good for |
-| --- | --- | --- |
-| Colour: **straight** | `drawMain(lcd);` | The usual choice. The smallest, and a value written over the old one hardly flickers |
-| Colour: **bands** | `canvas.render(lcd, drawMain);` | Things on top of each other that are drawn again and again. No flicker. RAM: width × rows × 2 B |
-| OLED: **whole screen** | `drawMain(lcd);` and `panel.display();` | When there are 1,024 B of RAM to spare (128x64) |
-| OLED: **bands** | `panel.render(lcd, drawMain);` | About 2 KB of RAM, such as a CH32V003. From 128 B |
+What is drawn gets to the display in one of three ways.
+
+- **Direct drawing**: it goes to the display at once, in the order it is drawn
+- **Whole-screen buffer**: everything is drawn in RAM as large as the screen, and sent when it is finished
+- **Band buffer**: the screen is divided into bands. One band is drawn in a small piece of RAM and sent, again and again from top to bottom
+
+With a buffer, what is still being drawn is not seen, so nothing flickers. There is one buffer in either case; for bands the same one is used again.
+
+| Drawing | The call, colour | The call, OLED | RAM | Good for |
+| --- | --- | --- | --- | --- |
+| **Direct drawing** | `drawMain(lcd);` | (not possible) | 0 B | The usual choice. The smallest, and a value written over the old one hardly flickers |
+| **Whole-screen buffer** | `canvas.render(lcd, drawMain);` | `drawMain(lcd);` and `panel.display();` | Colour: width × height × 2 B<br>OLED 128x64: 1,024 B | RAM to spare. Things on top of each other, animation |
+| **Band buffer** | `canvas.render(lcd, drawMain);` | `panel.render(lcd, drawMain);` | Colour: width × rows × 2 B<br>OLED: from 128 B | Little RAM, and things on top of each other that are drawn again and again |
+
+- For a colour panel the whole screen is large: 115,200 B for 240x240, 153,600 B for 320x240. The ordinary RAM of the original ESP32 has room for about 100 KB.
+  An ESP32-S3 takes 320x240, too
+- Where it does not fit, choose large bands, such as those that go "3 times over": 80 rows of a 320x240 are 51,200 B. There is little to repeat, so it works much like a buffer for the whole screen
+- There is no setting here for a buffer in PSRAM. To use one, hand it over yourself with `canvas.setBuffer()` ([API](API.md#tinygfxtilecanvas-tinygfxtilecanvash)).
+  PSRAM is slower than ordinary RAM, so try large bands first
 
 With a panel you set up yourself (AMOLED, e-paper and so on) there are other choices ([example 13](#example-13-use-a-panel-that-is-not-in-the-list-amoled-e-paper)).
 
@@ -611,17 +624,17 @@ Both the line that shows a screen and the lines that change a value come out to 
 
 | Drawing | Panels | To show a screen | To change a value |
 | --- | --- | --- | --- |
-| Straight to the panel | Those that show things as they are drawn, such as an ST7789 | `drawMain(lcd);` | Written over the old one |
-| The whole screen in RAM | SSD1306, CO5300 | `panel.display();` | `panel.display();` |
+| Direct drawing | Those that show things as they are drawn, such as an ST7789 | `drawMain(lcd);` | Written over the old one |
+| Whole-screen buffer | SSD1306, CO5300 | `panel.display();` | `panel.display();` |
 | E-paper | SSD1681, SSD1677, JD79653A, IT8951 | `panel.display();` (flashes) | `panel.displayFast();` (does not) |
-| In bands | SSD1306, IT8951, CO5300 | `panel.render(lcd, drawMain);` | `render()` of that place only |
+| Band buffer | SSD1306, IT8951, CO5300 | `panel.render(lcd, drawMain);` | `render()` of that place only |
 
-"The whole screen in RAM" and "E-paper" are for a panel that was given a buffer for the whole screen.
+"Whole-screen buffer" and "E-paper" are for a panel that was given a buffer for the whole screen.
 
 `panel` and `lcd` you write yourself: in `OwnDisplay.h` with the [files divided](#choosing-the-files), or else in the `.ino`, where it says
 `// Your own display goes here` (what is in `startDisplay()` then goes into `setup()`).
 
-**AMOLED (CO5300, 468x468)**: width 468, height 468, "Round" (where the glass is, as on M5Stack's StopWatch), "In bands"
+**AMOLED (CO5300, 468x468)**: width 468, height 468, "Round" (where the glass is, as on M5Stack's StopWatch), "Band buffer"
 
 ```cpp
 #include <TinyGFX/BusQSPI.h>
@@ -656,7 +669,7 @@ void startDisplay() {
 }
 ```
 
-- A screen made after choosing "E-paper" begins as black on white. In one made before, and with an IT8951 drawn "In bands", make the background white and the text black
+- A screen made after choosing "E-paper" begins as black on white. In one made before, and with an IT8951 drawn "Band buffer", make the background white and the text black
 - With `displayFast()` again and again, faint traces of old pictures build up on e-paper. Every 10 to 20 times use `panel.display()`, or `mainScreen.show()` with a class
 - What the constructors take is in [API.md](API.md#e-paper). **None of these panels has been checked on hardware yet**
 

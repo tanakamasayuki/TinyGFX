@@ -86,10 +86,19 @@ try {
 
   // Straight to the panel, or in bands: the size of the buffer goes with the width.
   await tab('コード');
-  assert.equal(await page.locator('[data-k=way-direct]').getAttribute('aria-pressed'), 'true');
+  assert(await page.locator('[data-k=way-direct]').isChecked());
   assert.equal(await page.locator('[data-k=band]').count(), 0);
-  await page.locator('[data-k=way-bands]').click();
+  // A click anywhere on a card chooses it; so do the arrow keys.
+  const card = (id) => page.locator('.ways.making > div').filter({ has: page.locator(`[data-k=way-${id}]`) });
+  await card('whole').locator('dl').click();
   await settle();
+  assert((await sketch()).text.includes('uint16_t buffer[240 * 240];  // the whole screen'));
+  assert.equal(await page.locator('[data-k=band]').count(), 0);
+  await page.getByText('無印の ESP32 には大きすぎて').waitFor();
+  await page.setViewportSize({ width: 1280, height: 1500 }); await shot('whole'); await page.setViewportSize({ width: 1360, height: 860 });
+  await page.locator('[data-k=way-whole]').press('ArrowDown');
+  await settle();
+  assert(await page.locator('[data-k=way-bands]').isChecked());
   assert((await sketch()).text.includes('uint16_t buffer[240 * 1];'));
   await page.locator('[data-k=band]').selectOption({ label: '8 行 — RAM 3,840 B、30 回に分けて' });
   await settle();
@@ -619,7 +628,7 @@ try {
         await settle();
         await sameFolder(n, { code: { files } });
         assert.deepEqual(await page.locator('[data-k^=file-]').allInnerTexts(), names);
-        assert.equal(await page.locator(`[data-k=way-${files}]`).getAttribute('aria-pressed'), 'true');
+        assert(await page.locator(`[data-k=way-${files}]`).isChecked());
       }
       await shot('files');
       await page.locator('[data-k=way-one]').click();
@@ -635,8 +644,8 @@ try {
       await settle();
       assert((await page.locator('pre').last().innerText()).includes('class MainScreen {'));
       assert.equal((await downloaded(() => page.getByRole('button', { name: 'これだけ保存' }).click())).name, 'MainScreen.h');
-      assert.equal(await page.locator('[data-k=way-class]').getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.locator('.ways.making').first().locator('pre').count(), 0, 'the calls of the functions are shown for a class');
+      assert(await page.locator('[data-k=way-class]').isChecked());
+      assert((await card('class').locator('pre').allInnerTexts()).includes('mainScreen.show();'));
       await shot('class');
       assert.match(await page.locator('[data-k=ram]').innerText(), /CH32V003.*\d+ B.*Uno.*\d+ B/);
       await inFolder();
@@ -648,22 +657,22 @@ try {
       await page.locator('[data-k=panel-query]').fill('SSD1681');
       await page.getByText('一覧に無いパネル、電子ペーパー、AMOLED はこちらです。').waitFor();
       await page.locator('[data-k=panel-custom]').click();
-      assert.equal(await page.locator('[data-k=c-send]').inputValue(), '直接描く');
+      assert.equal(await page.locator('[data-k=c-send]').inputValue(), '直接描画');
       assert.equal(await page.locator('[data-k=c-round]').isChecked(), false);
       assert.match(await page.getByRole('link', { name: '説明の例 13' }).getAttribute('href'), /BUILDER\.ja\.md#own-panel$/);
       await tab('コード');
       const custom = { id: 'custom', width: 240, height: 240, mono: false };
-      const inUseNow = (id) => page.locator(`[data-k=way-${id}]`).getAttribute('aria-pressed');
-      assert.equal(await inUseNow('direct'), 'true');
+      const inUseNow = (id) => page.locator(`[data-k=way-${id}]`).isChecked();
+      assert(await inUseNow('direct'));
       await page.locator('[data-k=way-render]').click();
       await settle();
-      assert.equal(await inUseNow('render'), 'true');
+      assert(await inUseNow('render'));
       assert.equal((await sketch()).text, filesInNode(n, { panel: { ...custom, send: 'render' } })[0].text);
       await shot('own-panel');
       await page.locator('[data-k=way-epaper]').click();
       await tab('パネル');
       await page.locator('[data-k=c-mono]').check();
-      assert.equal(await page.locator('[data-k=c-send]').inputValue(), '電子ペーパー', 'e-paper may be of either kind');
+      assert.equal(await page.locator('[data-k=c-send]').inputValue(), '電子ペーパー（全画面バッファ）', 'e-paper may be of either kind');
       await shot('own-panel-setup');
       await tab('画面');
       await page.getByTitle('画面を追加').click();
@@ -672,10 +681,10 @@ try {
       await page.locator('[data-k=undo]').click();
       await settle();
       await tab('パネル');
-      await page.locator('[data-k=c-send]').selectOption({ label: '画面全体をためる' });
+      await page.locator('[data-k=c-send]').selectOption({ label: '全画面バッファ' });
       await tab('コード');
       assert.equal(await page.locator('[data-k=way-direct]').count(), 0, 'nothing is drawn straight to one of these');
-      assert.equal(await inUseNow('display'), 'true');
+      assert(await inUseNow('display'));
       assert.equal((await sketch()).text, filesInNode(n, { panel: { ...custom, mono: true } })[0].text);
       for (let i = 0; i < 5; ++i) { await page.locator('[data-k=undo]').click(); await settle(); }  // the panel, three ways, and the kind
       assert.equal((await sketch()).text, plain);

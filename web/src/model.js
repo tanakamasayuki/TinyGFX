@@ -73,6 +73,12 @@ export function newProject() {
 /** Whether the drawing functions are called once for each band. */
 export const inBands = (p) => (p.id === 'custom' ? p.send === 'render' : p.bandRows > 0);
 
+/** Whether a buffer holds the whole screen. A colour panel's is a single band that is as high as the screen. */
+export const inWhole = (p) => {
+  const e = PANELS.find((x) => x.id === p.id);
+  return e ? (e.mono ? !p.bandRows : p.bandRows >= (p.rotation & 1 ? e.width : e.height)) : ['display', 'epaper'].includes(p.send);
+};
+
 /** E-paper: ink on white, where any other panel is light on black. */
 export const onPaper = (p) => p.id === 'custom' && p.send === 'epaper';
 
@@ -244,7 +250,8 @@ function normalizePanel(p = {}) {
     deselect: (Array.isArray(p.deselect) ? p.deselect : []).map((x) => pin(x, -1)).filter((x) => x >= 0).slice(0, 8),
   };
   // Rows drawn at a time. 0: straight to the panel, or for a monochrome one a buffer for the whole screen.
-  out.bandRows = int(p.bandRows, 0, 0, Math.min(e.width, e.height));
+  // Of a colour panel, all the rows it is drawn on make a buffer for the whole screen.
+  out.bandRows = int(p.bandRows, 0, 0, e.mono || !(out.rotation & 1) ? e.height : e.width);
   if (e.mono) out.bandRows = out.bandRows < e.height ? out.bandRows & ~7 : 0;  // its memory is 8 rows to a byte
   if (p.undecided === true) out.undecided = true;
   if (typeof p.invert === 'boolean') out.invert = p.invert;

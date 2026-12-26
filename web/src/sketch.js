@@ -6,7 +6,7 @@
 // and what is drawn is beside it, in one file or in one for each screen, that can
 // be written again. In either, a screen is a function or a class.
 import { PANELS } from './panels.js';
-import { codesOf, inBands, isName, makeName, shownOnly, surfaceOf } from './model.js';
+import { codesOf, inBands, inWhole, isName, makeName, shownOnly, surfaceOf } from './model.js';
 import { boxOf } from './check.js';
 import { Surface, anchorOf, drawItem, textTop } from './raster.js';
 import { symbolOf } from './compile.js';
@@ -228,7 +228,7 @@ function panelGlobals(p, e, width, gfx) {
   const cls = `TinyGFXPanel${e.id}`;
   const rows = p.bandRows;
   const pages = rows >> 3;  // of a monochrome panel
-  const note = rows ? `  // ${rows} of the rows at a time` : '';
+  const note = rows ? `  // ${!e.mono && inWhole(p) ? 'the whole screen' : `${rows} of the rows at a time`}` : '';
   return (e.mono ? `uint8_t buffer[${rows ? `${e.width} * ${pages}` : `${cls}::kBufferBytes`}];${note}\n` : rows ? `uint16_t buffer[${width} * ${rows}];${note}\n` : '')
     + busLine(p.bus)
     + (e.mono ? `${cls} panel(bus, buffer${rows ? `, /*bufferPages*/ ${pages}` : ''});\n`

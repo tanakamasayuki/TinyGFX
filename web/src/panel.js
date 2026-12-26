@@ -1,5 +1,5 @@
 // The "Panel" tab: which panel it is, and what it is wired to.
-import { BOARDS, BUS_TYPES, busOf, newProject, normalize, panelDefaults, surfaceOf } from './model.js';
+import { BOARDS, BUS_TYPES, busOf, inWhole, newProject, normalize, panelDefaults, surfaceOf } from './model.js';
 import { PANELS } from './panels.js';
 import { pictureOf } from './editor.js';
 import { L, button, checkField, docLink, fold, guide, h, numField, paint, panelNote, selectField, textField } from './ui.js';
@@ -20,6 +20,10 @@ export function panelName(p) {
   const e = entryOf(p.id);
   return boardOf(p)?.label ?? (e ? `${e.driver} ${e.width}×${e.height}${variantOf(e)}` : L('自分で用意', 'Set up by the sketch'));
 }
+
+/** The ways of drawing, by their name in `panel.send`. */
+export const sendName = (id) => ({ direct: L('直接描画', 'Direct drawing'), display: L('全画面バッファ', 'Whole-screen buffer'),
+  epaper: L('電子ペーパー（全画面バッファ）', 'E-paper: whole-screen buffer'), render: L('帯バッファ', 'Band buffer') })[id];
 
 /** The module as it looks, `k` pixels to the inch, so that sizes can be compared at a glance. */
 export function drawing(e, k, { rotation = 0, board = false, canvas = null, most = 999 } = {}) {
@@ -111,11 +115,11 @@ export function panelView(app) {
       e && h('p', {}, [inches(e), `${e.width}×${e.height}`, kindOf(e), board && e.driver].filter(Boolean).join('・')),
       h('p', { class: 'dim' }, e ? panelNote(e) : L('スケッチには、フォントと画面だけが出ます。', 'The sketch will hold only the fonts and the screens.')),
       h('div', { class: 'fields' },
-        e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v })),
+        e && selectField(L('向き', 'Rotation'), 'rotation', p.rotation, [0, 1, 2, 3].map((r) => [r, `${r} — ${r & 1 ? `${e.height}×${e.width}` : `${e.width}×${e.height}`}`]), (v) => set({ rotation: v, ...(!e.mono && inWhole(p) && { bandRows: 32767 }) })),
         !e && [numField(L('幅', 'Width'), 'c-w', p.width, (v) => set({ width: v }), { min: 1, max: 2048 }), numField(L('高さ', 'Height'), 'c-h', p.height, (v) => set({ height: v }), { min: 1, max: 2048 }),
           checkField(L('モノクロ', 'Monochrome'), 'c-mono', p.mono, (v) => set({ mono: v, send: ['epaper', 'render'].includes(p.send) ? p.send : undefined })),
           p.width === p.height && checkField(L('丸い', 'Round'), 'c-round', p.round, (v) => set({ round: v })),
-          selectField(L('描き方', 'Drawing'), 'c-send', p.send, [!p.mono && ['direct', L('直接描く', 'Straight to the panel')], ['display', L('画面全体をためる', 'The whole screen in RAM')], ['epaper', L('電子ペーパー', 'E-paper')], ['render', L('帯に分けて描く', 'In bands')]].filter(Boolean), (v) => set({ send: v }))]),
+          selectField(L('描き方', 'Drawing'), 'c-send', p.send, ['direct', 'display', 'epaper', 'render'].filter((id) => id !== 'direct' || !p.mono).map((id) => [id, sendName(id)]), (v) => set({ send: v }))]),
       !e && h('p', { class: 'dim', style: 'margin:12px 0 0' }, L('電子ペーパー（SSD1681、SSD1677、JD79653A、IT8951）と AMOLED（CO5300）の lcd の書き方: ', 'How to write lcd for e-paper (SSD1681, SSD1677, JD79653A, IT8951) and AMOLED (CO5300): '), docLink('BUILDER', L('説明の例 13', 'example 13 of the guide'), 'own-panel')),
       !ui.choosing && h('p', { style: 'margin:12px 0 0' }, button(L('ほかのパネルを選ぶ', 'Choose another panel'), () => { ui.choosing = true; app.render(); }, { 'data-k': 'panel-change' }))));
 
