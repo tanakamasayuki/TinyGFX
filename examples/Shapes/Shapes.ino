@@ -3,7 +3,7 @@
 // One of each primitive.
 //
 // Shapes you never call are not in the flash image, so call only what you
-// need. Calling every one of them, as this example does, adds about 3.4 KB on
+// need. Calling every one of them, as this example does, adds about 3.6 KB on
 // a CH32V003 (docs/API.md has the price of each).
 #include <TinyGFX.h>
 #include <TinyGFX/BusSoftSPI.h>

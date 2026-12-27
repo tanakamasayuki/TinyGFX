@@ -86,6 +86,10 @@ try {
 
   // Straight to the panel, or in bands: the size of the buffer goes with the width.
   await tab('コード');
+  // Each question is closed at first, with the answer beside it, and stays open once opened.
+  assert(!await page.locator('[data-k=way-direct]').isVisible());
+  assert.equal(await page.locator('[data-k=fold-making-drawing] > summary').innerText(), '描き方直接描画');
+  for (const id of ['drawing', 'files', 'in']) await page.locator(`[data-k=fold-making-${id}] > summary`).click();
   assert(await page.locator('[data-k=way-direct]').isChecked());
   assert.equal(await page.locator('[data-k=band]').count(), 0);
   // A click anywhere on a card chooses it; so do the arrow keys.
@@ -622,6 +626,7 @@ try {
     if (n === 'ColorDisplay') {  // the other form, and back
       const plain = (await sketch()).text;
       await tab('コード');
+      await page.locator('[data-k=fold-making-form] > summary').click();
       // How the files are divided goes with a function for each screen and with a class.
       for (const [files, names] of [['two', ['ColorDisplay.ino', 'Screens.h']], ['each', ['ColorDisplay.ino', 'Screens.h', 'MainScreen.h', 'Display.h', 'DisplayData.h']]]) {
         await page.locator(`[data-k=way-${files}]`).click();

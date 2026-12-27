@@ -4,16 +4,16 @@
 
 | 例 | 内容 | CH32V003 での増分（フラッシュ / RAM） |
 | --- | --- | --- |
-| [HelloWorld](#helloworld) | 矩形と文字。最初に見るならこれ | +2.8 KB / +80 B |
-| [Shapes](#shapes) | 図形を一通りとクリップ | +3.4 KB / +56 B |
-| [FlickerFree](#flickerfree) | 帯描画でちらつきを消す | +2.7 KB / +616 B |
+| [HelloWorld](#helloworld) | 矩形と文字。最初に見るならこれ | +3.0 KB / +80 B |
+| [Shapes](#shapes) | 図形を一通りとクリップ | +3.6 KB / +56 B |
+| [FlickerFree](#flickerfree) | 帯描画でちらつきを消す | +2.8 KB / +608 B |
 | [HardwareSPI](#hardwarespi) | ハードウェア SPI を使う版 | +2.7 KB / +112 B |
 | [OledI2C](#oledi2c) | I2C の OLED（SSD1306）に図形と文字 | +5.6 KB / +1.2 KB |
 | [OledText](#oledtext) | OLED に文字だけ。バッファなし・フォント内蔵（`TinyGFXText`） | +4.5 KB / +180 B |
 | [OledText16](#oledtext16) | 大きな数字と小さなラベルを 1 画面に（`TinyGFXText16` と `TinyGFXText`） | +5.8 KB / +200 B |
 | [OledTextGraph](#oledtextgraph) | OLED の上に文字、下にグラフ | +6.3 KB / +496 B |
-| [BuilderDisplay](#builderdisplay) | [TinyGFXBuilder](../docs/BUILDER.ja.md) で作った画面に、値の更新とグラフを足したもの | +5.7 KB / +92 B |
-| [BuilderScreens](#builderscreens) | OLED の画面 2 枚と警告のダイアログを、画面ごとのクラスで切り替える | +8.9 KB / +416 B |
+| [BuilderDisplay](#builderdisplay) | [TinyGFXBuilder](../docs/BUILDER.ja.md) で作った画面に、値の更新とグラフを足したもの | +5.8 KB / +92 B |
+| [BuilderScreens](#builderscreens) | OLED の画面 2 枚と警告のダイアログを、画面ごとのクラスで切り替える | +9.2 KB / +416 B |
 | [M5StackBasic](#m5stackbasic) | M5Stack Core / BASIC 専用。配線なしで試せる | — |
 
 使っていない機能はフラッシュに載らないので、増分は例によって違います。増分は空のスケッチからで、
@@ -117,7 +117,7 @@ lcd.fillCircle(60, 215, 60, TFT_BLUE);
 lcd.clearClipRect();                     // 戻し忘れると、以後の描画が全部この中だけになる
 ```
 
-呼んでいない図形はフラッシュに載りません。この例の +3.4 KB は全部呼んだときの大きさなので、
+呼んでいない図形はフラッシュに載りません。この例の +3.6 KB は全部呼んだときの大きさなので、
 使うものだけを書き写せば小さくなります。図形ごとの大きさは [API.ja.md の値札](../docs/API.ja.md#値札)にあります。
 
 ## FlickerFree
@@ -301,7 +301,7 @@ small.clearToEndOfLine();                    // 桁が減ったときの跡を�
 `clearToEndOfLine()` を `small` で呼んでいるので、消えるのは 3 行目だけです。桁数が変わる値なら、
 2 行目も消えるように `big.clearToEndOfLine()` を、単位を書く前に呼んでください。
 
-温度を 10 倍の整数（`tenths`）で持つのは、`float` の `print()` が CH32V003 で約 2 KB かかるためです。
+温度を 10 倍の整数（`tenths`）で持つのは、`TinyGFXText` で `float` を `print()` すると、CH32V003 で約 1.7 KB かかるためです。
 
 ## OledTextGraph
 
@@ -374,7 +374,7 @@ g.drawRightString(text, 232, 6, 52);    // 最後の 52 が幅
   ほかの文字を出したいときは、ページで文字を足して書き出し直します。
 
 ダイアログ、ボタンでの切り替え、画像の上の値など、ほかの書き換え方は
-[BUILDER.ja.md の例](../docs/BUILDER.ja.md#3-例で覚える書き換え方)に 12 個あります。
+[BUILDER.ja.md の例](../docs/BUILDER.ja.md#3-例で覚える書き換え方)に 13 個あります。
 
 ## BuilderScreens
 
@@ -422,7 +422,6 @@ if (shown != &alertScreen) alertScreen.show();
 **ダイアログを閉じるときは、下の画面を `show()` するだけです。** 開いているあいだに変わった温度も、閉じると反映されています。
 
 - バッファは 8 行分の 128 B です。値が変わると、その場所に掛かる帯だけを描き直して送ります。
-- 画面を直したいときは、ページで直して書き出し直し、`// ---- by hand` より上とファイルの最後のデータを差し替えます。
 
 ## M5StackBasic
 

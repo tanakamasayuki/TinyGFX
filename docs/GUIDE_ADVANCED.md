@@ -122,7 +122,7 @@ void loop() {
 | 4 | 1,920 B | Tight on an Uno (2KB RAM) |
 | 16 | 7,680 B | ESP32 etc. Fewer transfers, faster |
 
-It costs about +1,050 bytes of flash, plus RAM for the band buffer.
+It costs about 1 KB of flash, plus RAM for the band buffer.
 
 ### Which panel, which call
 
@@ -399,9 +399,9 @@ whole-screen flicker, band rendering (§4) needs less RAM.
 **APIs you don't call aren't linked in.** The first step is simply not calling functions you don't
 need. The cost of each API is listed in [API.md](API.md). Worth remembering:
 
-- `drawRoundRect` (outline) is larger than `fillRoundRect` (filled): 868 B vs 612 B.
+- `drawRoundRect` (outline) is larger than `fillRoundRect` (filled): 368 B vs 304 B.
 - Drawing even one character costs about 1KB. Further text functions add very little after that.
-- `print(float)` costs about +0.8KB on top of text (`print(long)` about +0.45KB). It is smaller to
+- `print(float)` costs about +1.3 KB on top of text (`print(long)` about +0.5 KB). It is smaller to
   keep a decimal as an integer a hundred times its size, and to draw `v / 100` and `v % 100`.
 - Indexing the image list (`images_file_refs[n]`) with a runtime variable pulls in every image
   ([IMAGES.md](IMAGES.md)).
@@ -433,7 +433,7 @@ The Arduino IDE makes build options awkward to pass, so when you use `#define`, 
 
 ## 8. Going faster
 
-TinyGFX uses only the standard Arduino API (`digitalWrite` and `SPI.transfer`), so by itself it isn't as fast
+On hardware SPI, TinyGFX uses only the standard Arduino API (`digitalWrite` and `SPI.transfer`), so by itself it isn't as fast
 as libraries that use DMA. Measured on an M5Stack (ESP32, SPI 24MHz):
 
 | | |
@@ -445,6 +445,7 @@ as libraries that use DMA. Measured on an M5Stack (ESP32, SPI 24MHz):
 | One full screen with band rendering | 194 ms |
 
 It suits gauges, clocks and settings screens, where you redraw only what changed.
+To keep the whole screen moving fast, a library that uses DMA, such as LovyanGFX, suits you better.
 
 Ways to speed things up, easiest first:
 

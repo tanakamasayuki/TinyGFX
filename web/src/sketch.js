@@ -256,18 +256,15 @@ function panelStart(p, e) {
   return s;
 }
 
-/** Which of the settings below mean something for this project: 'mono', 'bands' or 'spi', or none. */
-export const fillsOf = (p, mono) => (p.id === 'custom' ? '' : mono ? 'mono' : p.bandRows ? 'bands' : p.bus.type === 'spi' ? 'spi' : '');
+/** Whether fills can be made smaller: only the panels of eight dots to a byte have two ways of doing them. */
+export const hasFills = (p, mono) => mono && p.id !== 'custom';
 
 /** What TinyGFX is to be built with. Of what can be left out, only what this sketch is sure not to use. */
 function settings({ panel: p, code, screens }, mono, ctx) {
   let s = '';
   const say = (name, value, why) => { s += `#define TINYGFX_${name} ${value}  // ${why}\n`; };
   const known = p.id !== 'custom';
-  const fills = fillsOf(p, mono);
-  if (fills === 'mono' && code.fill === 'small') say('MONO_FAST_FILL', 0, 'fills are slower, for less code');
-  if (fills === 'bands' && code.fill === 'fast') say('TILE_FAST_FILL', 1, 'fills are faster, for a little more code');
-  if (fills === 'spi' && code.fill === 'fast') say('FILL_CHUNK', 32, 'fills are sent 32 pixels at a time; 64 bytes of stack');
+  if (hasFills(p, mono) && code.fill === 'small') say('MONO_FAST_FILL', 0, 'fills are slower, for less code');
   const fonts = [...ctx.fonts.values()];
   if (!code.trim || !fonts.length) return s;
   const items = screens.flatMap((x) => x.items.filter((it) => ctx.fonts.has(it.font)));

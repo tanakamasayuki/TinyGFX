@@ -62,7 +62,7 @@ export function startView(app) {
     button(o.label ?? L('開く', 'Open'), () => app.go(tab), { 'data-k': `go-${tab}`, class: o.main ? 'primary' : '' }));
   return h('div', { class: 'page' },
     h('section', { class: 'card hero' }, h('div', {}, h('h2', {}, L('小さな液晶や OLED の画面を、ブラウザで作る', 'Make screens for small LCDs and OLEDs in the browser')),
-      h('p', {}, L('パネルの配線、フォント、画面の配置を決めると、そのまま動くスケッチが 1 つできます。中身は TinyGFX の描画関数だけなので、あとは自由に書き換えられます。', 'Set the wiring, the fonts and the layout of the screens, and get one sketch that runs as it is. It holds plain TinyGFX calls, so you can change it as you like.')),
+      h('p', {}, L('パネルの配線、フォント、画面の配置を決めると、そのまま動くスケッチができます。中身は TinyGFX の描画関数だけなので、あとは自由に書き換えられます。', 'Set the wiring, the fonts and the layout of the screens, and get a sketch that runs as it is. It holds plain TinyGFX calls, so you can change it as you like.')),
       h('p', { class: 'dim', style: 'margin:0' }, L('インストールも登録も要りません。作ったものは、どこにも送信されません。', 'Nothing to install, no account. What you make is not sent anywhere.'), ' ', docLink('BUILDER', L('くわしい説明', 'The full guide')))), shown()),
     h('section', { class: 'card' }, h('h2', {}, L('進め方', 'The way through')),
       h('ol', { class: 'steps' },

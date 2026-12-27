@@ -374,7 +374,7 @@ lcd.println("count:");
 lcd.println(42);
 ```
 
-Decimals such as `print(1.5)` print too. On a CH32V003 they take about 0.4KB more flash than integers.
+Decimals such as `print(1.5)` print too. On a CH32V003 they take about 0.8 KB more flash than integers.
 Whether `printf` is available depends on the board's core.
 
 ## 8. Troubleshooting

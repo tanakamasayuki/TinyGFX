@@ -4,16 +4,16 @@
 
 | Example | What it shows | Added on CH32V003 (flash / RAM) |
 | --- | --- | --- |
-| [HelloWorld](#helloworld) | A rectangle and some text. Start here | +2.8 KB / +80 B |
-| [Shapes](#shapes) | Every shape, plus clipping | +3.4 KB / +56 B |
-| [FlickerFree](#flickerfree) | Drawing in bands to get rid of flicker | +2.7 KB / +616 B |
+| [HelloWorld](#helloworld) | A rectangle and some text. Start here | +3.0 KB / +80 B |
+| [Shapes](#shapes) | Every shape, plus clipping | +3.6 KB / +56 B |
+| [FlickerFree](#flickerfree) | Drawing in bands to get rid of flicker | +2.8 KB / +608 B |
 | [HardwareSPI](#hardwarespi) | The hardware SPI version | +2.7 KB / +112 B |
 | [OledI2C](#oledi2c) | Shapes and text on an I2C OLED (SSD1306) | +5.6 KB / +1.2 KB |
 | [OledText](#oledtext) | Text only on an OLED. No buffer, font built in (`TinyGFXText`) | +4.5 KB / +180 B |
 | [OledText16](#oledtext16) | Big digits and small labels on one screen (`TinyGFXText16` with `TinyGFXText`) | +5.8 KB / +200 B |
 | [OledTextGraph](#oledtextgraph) | Text above and a graph below on an OLED | +6.3 KB / +496 B |
-| [BuilderDisplay](#builderdisplay) | A screen made in [TinyGFXBuilder](../docs/BUILDER.md), with changing values and a graph added | +5.7 KB / +92 B |
-| [BuilderScreens](#builderscreens) | Two screens and a warning on an OLED, each screen a class | +8.9 KB / +416 B |
+| [BuilderDisplay](#builderdisplay) | A screen made in [TinyGFXBuilder](../docs/BUILDER.md), with changing values and a graph added | +5.8 KB / +92 B |
+| [BuilderScreens](#builderscreens) | Two screens and a warning on an OLED, each screen a class | +9.2 KB / +416 B |
 | [M5StackBasic](#m5stackbasic) | M5Stack Core / BASIC only. Try it with no wiring | — |
 
 Features you don't use are not put in flash, so the cost differs from example to example. The cost is over an empty
@@ -118,7 +118,7 @@ lcd.fillCircle(60, 215, 60, TFT_BLUE);
 lcd.clearClipRect();                     // forget this and all later drawing stays inside
 ```
 
-Shapes you don't call are not put in flash. The +3.4 KB of this example is for calling them all, so copy only the
+Shapes you don't call are not put in flash. The +3.6 KB of this example is for calling them all, so copy only the
 ones you use. What each one costs is under [Price tags in API.md](../docs/API.md#price-tags).
 
 ## FlickerFree
@@ -304,8 +304,8 @@ small.clearToEndOfLine();                    // clears what more digits left beh
 `clearToEndOfLine()` is called on `small`, so it clears row 3 only. If your value changes in length, call
 `big.clearToEndOfLine()` before writing the unit, so that row 2 is cleared as well.
 
-The temperature is kept as an integer ten times the size (`tenths`) because `print()` of a `float` takes about 2 KB
-on a CH32V003.
+The temperature is kept as an integer ten times the size (`tenths`) because `print()` of a `float` on a `TinyGFXText` takes
+about 1.7 KB on a CH32V003.
 
 ## OledTextGraph
 
@@ -378,7 +378,7 @@ cleared.
 - The font data is at the end of the file. It holds **only the characters this screen uses**. To show others, add
   them on the page and export again.
 
-Dialogs, switching with a button, a value on a picture and more: there are 12 such changes in
+Dialogs, switching with a button, a value on a picture and more: there are 13 such changes in
 [the examples of BUILDER.md](../docs/BUILDER.md#3-making-it-yours-by-example).
 
 ## BuilderScreens
@@ -430,8 +430,6 @@ if (shown != &alertScreen) alertScreen.show();
 **To close the dialog, `show()` the screen below.** A temperature that changed while it was open is there when it closes.
 
 - The buffer is 128 B, for 8 rows. When a value changes, only the bands it is in are drawn and sent again.
-- To change the screens, change them on the page, export again, and replace what is above `// ---- by hand` and the data
-  at the end of the file.
 
 ## M5StackBasic
 

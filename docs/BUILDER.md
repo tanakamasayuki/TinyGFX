@@ -4,7 +4,7 @@
 
 **<https://tanakamasayuki.github.io/TinyGFX/>**
 
-A browser tool: set the wiring of the panel, the fonts and the layout of the screens, and get **one sketch (`.ino`) that runs as it is**.
+A browser tool: set the wiring of the panel, the fonts and the layout of the screens, and get **a sketch that runs as it is**.
 It holds plain TinyGFX calls and nothing else, so from there on it is yours to change.
 Nothing to install, and eight languages to use it in.
 
@@ -86,7 +86,7 @@ void loop() {
 
 ### Choosing how to draw
 
-Choose it with "**Drawing**", in "How it is made" on the Code tab. It changes the declarations and how `drawMain` is called. What is inside `drawMain` stays the same.
+Open the line "**Drawing**" in "How it is made" on the Code tab to choose it. It changes the declarations and how `drawMain` is called. What is inside `drawMain` stays the same.
 
 What is drawn gets to the display in one of three ways.
 
@@ -102,19 +102,18 @@ With a buffer, what is still being drawn is not seen, so nothing flickers. There
 | **Whole-screen buffer** | `bands.render(lcd, drawMain);` | `drawMain(lcd);` and `panel.display();` | Colour: width × height × 2 B<br>OLED 128x64: 1,024 B | RAM to spare. Things on top of each other, animation |
 | **Band buffer** | `bands.render(lcd, drawMain);` | `panel.render(lcd, drawMain);` | Colour: width × rows × 2 B<br>OLED: from 128 B | Little RAM, and things on top of each other that are drawn again and again |
 
+- With bands, `drawMain` is called once for each band. Only draw in it: no sensors, no `delay()`
 - For a colour panel the whole screen is large: 115,200 B for 240x240, 153,600 B for 320x240. The ordinary RAM of the original ESP32 has room for about 100 KB.
   An ESP32-S3 takes 320x240, too
 - Where it does not fit, choose large bands, such as those that go "3 times over": 80 rows of a 320x240 are 51,200 B. There is little to repeat, so it works much like a buffer for the whole screen
 - There is no setting here for a buffer in PSRAM. To use one, hand it over yourself with `bands.setBuffer()` ([API](API.md#tinygfxbands-tinygfxbandsh)).
   PSRAM is slower than ordinary RAM, so try large bands first
-
-With a panel you set up yourself (AMOLED, e-paper and so on) there are other choices ([example 13](#example-13-use-a-panel-that-is-not-in-the-list-amoled-e-paper)).
-
-- With bands, `drawMain` is called once for each band. Only draw in it: no sensors, no `delay()`
 - "**RAM, roughly**" below it is what a CH32V003 and an Arduino Uno need with all the screens in use, to within about 20 B.
   Of the 2,048 B both have, 512 B are left for the stack that functions use, so keep within 1,536 B.
   To see the flash it takes, build it in the IDE
 - "OLED" here is an SSD1306 or SH1106. One byte of it is 8 dots, one above the other, so its bands come in steps of 8 rows
+
+With a panel you set up yourself (AMOLED, e-paper and so on) there are other choices ([example 13](#example-13-use-a-panel-that-is-not-in-the-list-amoled-e-paper)).
 
 ### Choosing the form
 
@@ -244,19 +243,11 @@ Without the function, the place stays empty.
 | Setting | What changes | When to use it |
 | --- | --- | --- |
 | **Examples in loop()** | The commented examples: one, all of the first screen, or none | With many things that change, take "All" and remove the `//` from the lines you need |
-| **Make print() available** | `lcd` becomes a `TinyGFXPrint`, for `lcd.print(25)` and `printf()` | For something quick, such as debug output. About 0.5 KB; on a CH32V003, printing a number adds about 0.5 KB, or 0.8 KB with decimals |
+| **Make print() available** | `lcd` becomes a `TinyGFXPrint`, for `lcd.print(25)` and `printf()` | For something quick, such as debug output. About 0.5 KB; on a CH32V003, printing a number adds about 0.2 KB, or 1 KB with decimals |
 | **Leave out what is not used** | Looks through the screens and fonts, and takes out what they do not need by a `#define` at the top | When flash is short. Saves about 100 to 160 B |
-| **Fills** | Speed or size | See below |
+| **Fills** (SSD1306 / SH1106) | "Smaller program" fills pixel by pixel: slower, but about 200 B less on a CH32V003 and 600 B less on an Uno | When flash is short |
 
 `print()` always aligns left, and leaves the end of a longer value behind. For numbers aligned right that change, write them as in [example 1](#example-1-change-a-temperature) and [example 2](#example-2-clear-what-a-shorter-value-leaves).
-
-"Fills" is there only when it has an effect.
-
-| Used with | The choice | What it does |
-| --- | --- | --- |
-| SSD1306 / SH1106 | Smaller program | Fills pixel by pixel. Slower, but about 200 B less on a CH32V003 and 570 B less on an Uno |
-| Colour, bands | Faster | Fills a band in larger steps, for about 200 B more. Only for AVR and the CH32V003; others do so anyway |
-| Colour, straight, hardware SPI | Faster | Sends 32 pixels at a time. For an ESP32 and the like. Takes 64 B of stack |
 
 **Look at the `#define` lines at the top when you add to the sketch.** With `TINYGFX_FONT_SCALE 0` in it, for example, `setTextSize(2)` does not make text larger. Delete the line of what you want to use.
 `TINYGFX_FONT_SPARSE 0` and `TINYGFX_FONT_RECORDS 0` have to go whenever you add or replace a font: with them, it may show the wrong characters.
@@ -296,6 +287,7 @@ With the [class](#choosing-the-form) form, the class takes care of examples 1, 2
 | [10](#example-10-change-a-value-on-an-oled) | A value on an OLED (SSD1306 / SH1106) |
 | [11](#example-11-find-out-what-was-touched) | Finding out what was touched |
 | [12](#example-12-share-the-spi-bus-with-an-sd-card) | Sharing the SPI bus with an SD card |
+| [13](#own-panel) | A panel that is not in the list (AMOLED, e-paper) |
 
 ### Example 1: change a temperature
 
@@ -378,7 +370,7 @@ int16_t a = tenths < 0 ? -tenths : tenths;
 snprintf(text, sizeof text, "%s%d.%d", tenths < 0 ? "-" : "", a / 10, a % 10);
 ```
 
-Decimal arithmetic is heavy on a small MCU: `print(value, 1)` alone adds about 2 KB of flash on a CH32V003.
+Decimal arithmetic is heavy on a small MCU: `print(value, 1)` alone adds about 1.3 KB of flash on a CH32V003.
 And `snprintf` on an Uno does not know `%f`; it prints `?`.
 `oneDecimal()` in [BuilderDisplay](../examples/BuilderDisplay) does without `snprintf`, and is smaller still.
 

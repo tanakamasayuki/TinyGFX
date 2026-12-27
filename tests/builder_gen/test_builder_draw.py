@@ -75,7 +75,7 @@ def parts(sketch):
 @pytest.mark.parametrize("sample,patch,change", [
     ("ColorDisplay", {}, None), ("EveryDisplay", {}, None), ("MonoDisplay", {}, None), ("EveryMono", {}, None),
     ("ColorDisplay", TRIM, None), ("EveryDisplay", TRIM, None), ("MonoDisplay", TRIM, None),
-    ("ColorDisplay", TRIM, values_only), ("ColorDisplay", {"code": {"trim": True, "fill": "fast"}, "panel": {"bandRows": 4}}, values_only),
+    ("ColorDisplay", TRIM, values_only), ("ColorDisplay", {"code": {"trim": True}, "panel": {"bandRows": 4}}, values_only),
     ("MonoDisplay", TRIM, values_only),
 ])
 def test_sketch_draws_what_the_page_shows(sample, patch, change, tmp_path):

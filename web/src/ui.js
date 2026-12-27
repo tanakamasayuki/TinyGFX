@@ -104,11 +104,11 @@ try { read = new Set(JSON.parse(localStorage.getItem(READ)) ?? []); } catch { /*
 const phone = matchMedia('(max-width: 600px)');
 const unfolded = new Set();  // on a phone, where the instructions would fill the screen
 
-/** A part that can be folded away. It is open until it has been closed once, and then stays as it was left. */
-export const fold = (id, summary, body, o = {}) => h('details', { 'data-k': `fold-${id}`, open: !read.has(id), ontoggle: (e) => {
+/** A part that can be folded away. It is open at first, or closed with `shut`, and then stays as it was left. */
+export const fold = (id, summary, body, { shut = false, ...o } = {}) => h('details', { 'data-k': `fold-${id}`, open: read.has(id) === shut, ontoggle: (e) => {
   if (e.target.open) unfolded.add(id); else unfolded.delete(id);
-  if (e.target.open !== read.has(id)) return;
-  if (e.target.open) read.delete(id); else read.add(id);
+  if ((e.target.open === shut) === read.has(id)) return;
+  if (e.target.open === shut) read.add(id); else read.delete(id);
   try { localStorage.setItem(READ, JSON.stringify([...read])); } catch { /* private mode */ }
 }, ...o }, h('summary', {}, summary), body);
 

@@ -263,8 +263,8 @@ const VARIANTS = {
   classmono: async () => { const p = committed('MonoDisplay'); return { ...p, code: { form: 'class', files: 'each' }, panel: { ...p.panel, bandRows: 0 } }; },
   classpages: async () => ({ ...several(committed('MonoDisplay')), code: { form: 'class', files: 'each' } }),
   // Every setting of "How it is made" at once: with print(), and without what is not used.
-  setcolor: async () => ({ ...committed('ColorDisplay'), code: { files: 'each', print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...model.panelDefaults('ST7789_240x240'), bus: { type: 'spi', dc: 3, cs: 4, freq: 24e6 } } }),
-  setbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { print: true, trim: true, fill: 'fast', example: 'all' }, panel: { ...p.panel, bandRows: 1 } }; },
+  setcolor: async () => ({ ...committed('ColorDisplay'), code: { files: 'each', print: true, trim: true, example: 'all' }, panel: { ...model.panelDefaults('ST7789_240x240'), bus: { type: 'spi', dc: 3, cs: 4, freq: 24e6 } } }),
+  setbands: async () => { const p = several(committed('ColorDisplay')); return { ...p, code: { print: true, trim: true, example: 'all' }, panel: { ...p.panel, bandRows: 1 } }; },
   setmono: async () => ({ ...committed('MonoDisplay'), code: { files: 'two', print: true, trim: true, fill: 'small', example: 'all' } }),
   mono: async () => committed('MonoDisplay'),
   minimal: async () => committed('MinimalDisplay'),
@@ -448,11 +448,11 @@ async function unit() {
   const every = model.normalize(sample('EveryDisplay'));
   const spi = { bus: { type: 'spi', dc: 1, cs: 2, freq: 4e7 } };
   for (const [p, code, panel, want] of [
-    [color, {}, {}, {}], [color, { fill: 'fast' }, {}, {}], [color, { fill: 'fast' }, spi, { FILL_CHUNK: 32 }], [color, { fill: 'small' }, spi, {}],
-    [color, { fill: 'fast' }, { bandRows: 1 }, { TILE_FAST_FILL: 1 }], [mono, { fill: 'fast' }, {}, {}],
+    [color, {}, {}, {}], [color, { fill: 'small' }, {}, {}], [color, { fill: 'small' }, spi, {}],
+    [color, { fill: 'small' }, { bandRows: 1 }, {}], [mono, {}, {}, {}],
     [mono, { fill: 'small' }, { bandRows: 0 }, { MONO_FAST_FILL: 0 }], [color, { trim: true }, {}, { FONT_SCALE: 0 }],
     [mono, { trim: true }, {}, { FONT_SCALE: 0, FONT_RECORDS: 0 }], [every, { trim: true }, {}, {}],
-    [{ ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } }, { fill: 'fast' }, {}, {}]]) assert.deepEqual(defines(await written(p, code, panel)), want);
+    [{ ...color, panel: { id: 'custom', width: 240, height: 240, mono: false } }, { fill: 'small' }, {}, {}]]) assert.deepEqual(defines(await written(p, code, panel)), want);
   // Digits alone, with nothing behind them: straight to the panel they are written over on a colour, in bands they are not.
   const digits = structuredClone(color);
   digits.screens[0].items = digits.screens[0].items.filter((i) => i.id === 'temp').map((i) => ({ ...i, bg: null }));

@@ -120,7 +120,7 @@ void loop() {
 | 4 | 1,920 B | Uno（RAM 2KB）では苦しい |
 | 16 | 7,680 B | ESP32 など。転送回数が減って速い |
 
-フラッシュは約 +1,050 バイト、RAM は帯バッファのぶんだけ増えます。
+フラッシュは約 +1 KB、RAM は帯バッファのぶんだけ増えます。
 
 ### どのパネルで、どう呼ぶか
 
@@ -391,9 +391,9 @@ void setup() {
 **呼ばなかった API は載りません。** まずは要らない関数を呼ばないことです。
 API ごとの増分は [API.ja.md](API.ja.md) にあります。覚えておくとよいのは次の点です。
 
-- `drawRoundRect`（枠）は `fillRoundRect`（塗り）より大きい（868 B と 612 B）。
+- `drawRoundRect`（枠）は `fillRoundRect`（塗り）より大きい（368 B と 304 B）。
 - 文字は 1 文字でも描くと約 1KB。そこから先の文字関数はほとんど増えません。
-- `print(float)` は文字の上に約 +0.8KB（`print(long)` は約 +0.45KB）。小数は 100 倍した整数で持ち、
+- `print(float)` は文字の上に約 +1.3 KB（`print(long)` は約 +0.5 KB）。小数は 100 倍した整数で持ち、
   `v / 100` と `v % 100` を分けて描くほうが小さく済みます。
 - 画像の索引配列（`images_file_refs[n]`）を実行時の変数で引くと、全画像が載ります
   （[IMAGES.ja.md](IMAGES.ja.md)）。
@@ -426,7 +426,7 @@ Arduino IDE ではビルドオプションを渡しにくいので、`#define` �
 
 ## 8. 速くする
 
-TinyGFX は標準の Arduino API（`digitalWrite` と `SPI.transfer`）しか使わないので、
+ハードウェア SPI では、標準の Arduino API（`digitalWrite` と `SPI.transfer`）だけを使います。そのため、
 DMA を使うライブラリほど速くはありません。M5Stack（ESP32、SPI 24MHz）での実測:
 
 | | |
@@ -438,6 +438,7 @@ DMA を使うライブラリほど速くはありません。M5Stack（ESP32、S
 | 帯描画で全画面 1 枚 | 194 ms |
 
 計器・時計・設定画面のように、変わったところだけ描き直す用途に向いています。
+画面全体を速く動かし続けたいなら、DMA を使う LovyanGFX などのほうが向いています。
 
 速くする方法は、手軽な順に次のとおりです。
 

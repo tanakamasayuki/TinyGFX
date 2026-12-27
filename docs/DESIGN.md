@@ -22,11 +22,11 @@ Results (CH32V003, increase over an empty sketch of 812 B):
 
 | What you use | Flash | RAM |
 | --- | ---: | ---: |
-| Bus + panel + `fillScreen` | +1,432 | +52 |
-| + all shapes | +3,256 | +56 |
-| + text | +4,504 | +80 |
-| + `pushImage` | +5,136 | +80 |
-| + tiled drawing (240 wide × 1 row) | +6,192 | +632 |
+| Bus + panel + `fillScreen` | +1,528 | +52 |
+| + all shapes | +3,384 | +56 |
+| + text | +4,600 | +80 |
+| + `pushImage` | +5,248 | +80 |
+| + tiled drawing (240 wide × 1 row) | +6,208 | +600 |
 
 ## 2. What you don't use isn't linked
 
@@ -154,7 +154,7 @@ There is no separate drawing engine for monochrome OLEDs. **The drawing API stay
 the panel reduces colors to 1 bit.
 
 - The panel holds the frame buffer (passed in by the sketch), and `display()` sends only the pages that changed.
-- Fills override `fillRect` and work byte by byte (`TINYGFX_MONO_FAST_FILL`, 408 B).
+- Fills override `fillRect` and work byte by byte (`TINYGFX_MONO_FAST_FILL`, 192 B on a CH32V003).
 - If RAM is short, you can draw with a band buffer of a few pages. The picture is the same as
   with a full buffer; the only difference is trading RAM for transfer volume.
 

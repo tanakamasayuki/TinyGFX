@@ -207,8 +207,8 @@ const folded = (text) => text.replace(/(= \{\n)((?: {2}(?:0x[0-9a-fA-F]+,? ?|\{ 
   .replace(/(TINYGFX_FONT_PROGMEM =\n)((?: {4}"[^\n]*"\n){12,})/g, (_, a, b) => `${a}    … ${b.split('\n').length - 1} ${L('行', 'lines')}\n`);
 
 function codeView() {
-  const help = guide('code', L('使い方', 'How to'), L('そのまま動くスケッチが 1 つ出ます。', 'One sketch, which runs as it is.'), [
-    L('「作り方」で、描き方やスケッチに入れるものを選びます。そのままでも動きます。', 'Under "How it is made", choose how it draws and what goes in. It runs without changing anything.'),
+  const help = guide('code', L('使い方', 'How to'), L('そのまま動くスケッチが出ます。', 'A sketch that runs as it is.'), [
+    L('変えたいときだけ、「作り方」の各行を開いて選びます。そのままでも動きます。', 'To change how it is made, open a line under "How it is made" and choose. It runs without changing anything.'),
     L('Arduino IDE で TinyGFX をインストールします。', 'Install TinyGFX in the Arduino IDE.'),
     L('{0} を保存して開き、書き込みます。まず映るかを確かめます。', 'Save {0}, open it and upload. First see that it shows.', sketchFile()),
     inFolder(store.project) ? L('{0} の loop() に、値を変える行を書きます。例がコメントで入っています。', 'In loop() of {0}, write the lines that change the values. Examples are there as comments.', sketchFile())

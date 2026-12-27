@@ -11,49 +11,50 @@ For how to use it, see [GUIDE_BEGINNER.md](GUIDE_BEGINNER.md) and [GUIDE_ADVANCE
 class has no virtual functions, so the compiler removes every function you never call.
 
 Figures are the increase on CH32V003 (`-Os`) over a sketch that already has the bus, the panel
-and `fillRect` (2,228 B).
+and `fillRect` (2,340 B).
 
 | API | Added (B) | |
 | --- | ---: | --- |
-| `setRotation` | 32 | Only changes panel settings |
-| `setClipRect` / `resetClipRect` | 80 | |
-| `drawPixel` | 96 | A 1x1 `fillRect` |
-| `drawFastHLine` / `drawFastVLine` | 96 | |
+| `setRotation` | 16 | Only changes panel settings |
+| `setClipRect` / `resetClipRect` | 64 | |
+| `drawPixel` | 80 | A 1x1 `fillRect` |
+| `drawFastHLine` / `drawFastVLine` | 80 | |
 | `fillScreen` / `clear` | 112 | Alias of `fillRect` |
-| `drawRect` | 112 | |
-| `drawLine` | 192 | |
-| `drawBitmap` (1bpp) | 256 | |
+| `drawRect` | 96 | |
+| `drawLine` | 176 | |
+| `drawBitmap` (1bpp) | 224 | |
 | `pushImage` | 280 | |
-| `fillCircle` | 288 | |
-| `drawCircle` | 288 | |
-| `fillTriangle` | 288 | |
-| `fillRoundRect` | 320 | |
+| `fillCircle` | 272 | |
+| `drawCircle` | 304 | |
+| `fillTriangle` | 272 | |
+| `fillRoundRect` | 304 | |
 | `drawRoundRect` | 368 | Larger than the filled version because it draws the four corners separately |
-| `drawTriangle` | 496 | |
+| `drawTriangle` | 480 | |
 | `pushImage` (with transparent color) | 504 | |
 | Text (`drawChar` / `drawString` / `textWidth`) | 992–1,472 | Includes 176 B for UTF-8 decoding |
-| `print(long)` of `TinyGFXPrint` | +448 | On top of text |
-| `print(float)` | +784 | On top of text. See below |
+| `print("…")` of `TinyGFXPrint` | +384 | On top of text |
+| `print(long)` | +544 | On top of text |
+| `print(float)` | +1,312 | On top of text. See below |
 
 **The numbers don't add up.** Everything is built on `fillRect` and they share code with each
-other. Using both `drawCircle` and `fillCircle` costs less than 288 + 288, and `drawString`
+other. Using both `drawCircle` and `fillCircle` costs less than 304 + 272, and `drawString`
 costs only 256 B more than `drawChar`.
 
-**`print(float)` costs +784 B on top of text** (`print(long)` costs +448 B). To show decimals,
+**`print(float)` costs about 1.3 KB on top of text** (`print(long)` about 0.5 KB). To show decimals,
 converting to an integer and drawing `v / 100` and `v % 100` is smaller.
 
 Size with everything (increase over an empty sketch, CH32V003):
 
 | What you use | Flash | RAM |
 | --- | ---: | ---: |
-| Bus + panel + `fillScreen` | +1,432 | +52 |
-| + rectangles, pixels, horizontal/vertical lines | +1,576 | +52 |
-| + all shapes | +3,256 | +56 |
-| + text | +4,504 | +80 |
-| + `pushImage` | +5,136 | +80 |
-| + tiled drawing (240 wide × 1 row) | +6,192 | +632 |
-| Text + `print` (no decimals) | +5,080 | +96 |
-| Text + `print` (with decimals) | +5,512 | +96 |
+| Bus + panel + `fillScreen` | +1,528 | +52 |
+| + rectangles, pixels, horizontal/vertical lines | +1,672 | +52 |
+| + all shapes | +3,384 | +56 |
+| + text | +4,600 | +80 |
+| + `pushImage` | +5,248 | +80 |
+| + tiled drawing (240 wide × 1 row) | +6,208 | +600 |
+| Text + `print` (no decimals) | +5,304 | +96 |
+| Text + `print` (with decimals) | +6,224 | +104 |
 
 ## Conventions
 
@@ -216,7 +217,7 @@ lcd.println(123);
 
 ### `TinyGFXBands` (`TinyGFX/Bands.h`)
 
-Draws and sends one band of a color panel at a time, to avoid flicker (+944 B, plus RAM for the band).
+Draws and sends one band of a color panel at a time, to avoid flicker (about +1 KB, plus RAM for the band).
 
 ```cpp
 uint16_t buffer[240 * 8];                       // width x rows
@@ -547,7 +548,7 @@ Things that don't fit on small MCUs, or that would make people who don't use the
 
 | Missing | Instead |
 | --- | --- |
-| `drawFloat` | Convert to an integer and draw that. `TinyGFXPrint`'s `print(float)` also works (+784 B on top of text on a CH32V003) |
+| `drawFloat` | Convert to an integer and draw that. `TinyGFXPrint`'s `print(float)` also works (about 1.3 KB on top of text on a CH32V003) |
 | `drawJpg` / `drawPng` / `drawBmp` | Convert with the converter for use with `drawImage` |
 | Rotated / scaled blitting (`pushImageRotateZoom`) | — |
 | `drawArc` / `drawEllipse` / `drawBezier` | — |

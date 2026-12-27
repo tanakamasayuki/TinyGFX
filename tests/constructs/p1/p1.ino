@@ -10,6 +10,7 @@ static const TinyGFXFontRef digitsFont = {&tgfxDigits, &tinygfxFontCellOps};
 TinyGFXBusSoftSPI bus(/*sck*/5, /*mosi*/6, /*dc*/3, /*cs*/4);
 TinyGFXDriverST7789 panel(bus, 240, 240, /*rst*/2);
 TinyGFXPrint lcd(panel);
+static volatile long count = 1234;  // not a constant, which the compiler would work out
 
 void setup() {
   lcd.begin();
@@ -31,6 +32,6 @@ void setup() {
   lcd.drawString("0123456789", 0, 100);
   lcd.setCursor(0, 120);
   lcd.println("ready");
-  lcd.println(1234);
+  lcd.println((long)count);
 }
 void loop() {}

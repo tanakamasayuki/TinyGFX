@@ -10,49 +10,50 @@ TinyGFX の公開 API と、それぞれを使うと増えるフラッシュの�
 **呼ばなかった API は 1 バイトも載りません。** ヘッダだけのライブラリで、描画のクラスに
 仮想関数が無いので、呼ばれなかった関数はコンパイラが消します。
 
-CH32V003（`-Os`）で、バス・パネル・`fillRect` まで載った状態（2,228 B）からの増分です。
+CH32V003（`-Os`）で、バス・パネル・`fillRect` まで載った状態（2,340 B）からの増分です。
 
 | API | 増分（B） | |
 | --- | ---: | --- |
-| `setRotation` | 32 | パネルの設定を変えるだけ |
-| `setClipRect` / `resetClipRect` | 80 | |
-| `drawPixel` | 96 | 1x1 の `fillRect` |
-| `drawFastHLine` / `drawFastVLine` | 96 | |
+| `setRotation` | 16 | パネルの設定を変えるだけ |
+| `setClipRect` / `resetClipRect` | 64 | |
+| `drawPixel` | 80 | 1x1 の `fillRect` |
+| `drawFastHLine` / `drawFastVLine` | 80 | |
 | `fillScreen` / `clear` | 112 | `fillRect` の別名 |
-| `drawRect` | 112 | |
-| `drawLine` | 192 | |
-| `drawBitmap`（1bpp） | 256 | |
+| `drawRect` | 96 | |
+| `drawLine` | 176 | |
+| `drawBitmap`（1bpp） | 224 | |
 | `pushImage` | 280 | |
-| `fillCircle` | 288 | |
-| `drawCircle` | 288 | |
-| `fillTriangle` | 288 | |
-| `fillRoundRect` | 320 | |
+| `fillCircle` | 272 | |
+| `drawCircle` | 304 | |
+| `fillTriangle` | 272 | |
+| `fillRoundRect` | 304 | |
 | `drawRoundRect` | 368 | 角を 4 つ別々に描くので、塗りより大きい |
-| `drawTriangle` | 496 | |
+| `drawTriangle` | 480 | |
 | `pushImage`（透過色あり） | 504 | |
 | 文字（`drawChar` / `drawString` / `textWidth`） | 992〜1,472 | UTF-8 の読み取り 176 B を含む |
-| `TinyGFXPrint` の `print(long)` | +448 | 文字の上に |
-| `print(float)` | +784 | 文字の上に。下記 |
+| `TinyGFXPrint` の `print("…")` | +384 | 文字の上に |
+| `print(long)` | +544 | 文字の上に |
+| `print(float)` | +1,312 | 文字の上に。下記 |
 
 **足し算にはなりません。** どれも `fillRect` の上に作られていて、互いにコードを共有します。
-`drawCircle` と `fillCircle` の両方を使っても 288 + 288 にはならず、`drawString` は
+`drawCircle` と `fillCircle` の両方を使っても 304 + 272 にはならず、`drawString` は
 `drawChar` の +256 B で済みます。
 
-**`print(float)` は文字の上に +784 B です**（`print(long)` は +448 B）。小数を出すなら、整数に直して
+**`print(float)` は文字の上に約 1.3 KB かかります**（`print(long)` は約 0.5 KB）。小数を出すなら、整数に直して
 `v / 100` と `v % 100` を描くほうが小さく済みます。
 
 全部入りの大きさ（空のスケッチからの増分、CH32V003）:
 
 | 使うもの | フラッシュ | RAM |
 | --- | ---: | ---: |
-| バス + パネル + `fillScreen` | +1,432 | +52 |
-| + 矩形・点・水平垂直線 | +1,576 | +52 |
-| + 全部の図形 | +3,256 | +56 |
-| + 文字 | +4,504 | +80 |
-| + `pushImage` | +5,136 | +80 |
-| + 帯描画（幅 240 × 1 行） | +6,192 | +632 |
-| 文字 + `print`（小数なし） | +5,080 | +96 |
-| 文字 + `print`（小数あり） | +5,512 | +96 |
+| バス + パネル + `fillScreen` | +1,528 | +52 |
+| + 矩形・点・水平垂直線 | +1,672 | +52 |
+| + 全部の図形 | +3,384 | +56 |
+| + 文字 | +4,600 | +80 |
+| + `pushImage` | +5,248 | +80 |
+| + 帯描画（幅 240 × 1 行） | +6,208 | +600 |
+| 文字 + `print`（小数なし） | +5,304 | +96 |
+| 文字 + `print`（小数あり） | +6,224 | +104 |
 
 ## 約束ごと
 
@@ -214,7 +215,7 @@ lcd.println(123);
 
 ### `TinyGFXBands`（`TinyGFX/Bands.h`）
 
-カラーパネルに帯ごとに描いて送る、ちらつき対策（+944 B、RAM は帯のぶん）。
+カラーパネルに帯ごとに描いて送る、ちらつき対策（約 +1 KB、RAM は帯のぶん）。
 
 ```cpp
 uint16_t buffer[240 * 8];                       // 幅 × 行数
@@ -542,7 +543,7 @@ esp_lcd のように ESP-IDF のドライバを使うものが先に取ってい
 
 | 無いもの | 代わりに |
 | --- | --- |
-| `drawFloat` | 整数に直して描く。`TinyGFXPrint` の `print(float)` も使える（CH32V003 で文字の上に +784 B） |
+| `drawFloat` | 整数に直して描く。`TinyGFXPrint` の `print(float)` も使える（CH32V003 で文字の上に約 1.3 KB） |
 | `drawJpg` / `drawPng` / `drawBmp` | 変換ツールで `drawImage` 用に変換する |
 | 回転・拡大して貼る（`pushImageRotateZoom`） | — |
 | `drawArc` / `drawEllipse` / `drawBezier` | — |

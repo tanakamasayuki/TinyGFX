@@ -23,8 +23,8 @@ p { margin: 0 0 8px; } .dim { color: var(--dim); } .warn { color: var(--warn); }
 code, pre, .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
 
 #top { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
-#top select { width: auto; max-width: 9em; } #top h1 { font-size: 16px; margin: 0; } #top .name { flex: 9 1 6em; width: 6em; max-width: 12em; font-weight: 600; } .grow { flex: 1; }
-nav.tabs { display: flex; flex-wrap: wrap; gap: 2px; } nav.tabs button { border-color: transparent; background: none; }
+#top select { width: auto; max-width: 9em; } #top h1 { font-size: 16px; margin: 0; } #top .name { flex: 0 1 auto; field-sizing: content; min-width: 6em; max-width: 14em; font-weight: 600; } .grow { flex: 1; }
+nav.tabs { display: flex; flex-wrap: wrap; gap: 2px; } nav.tabs button { border-color: transparent; background: none; padding: 3px 7px; }
 nav.tabs button[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
 #view { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
 #status button { border-color: transparent; padding: 0 8px; margin: 0 6px; background: none; } #status button:hover { border-color: currentColor; }
@@ -109,3 +109,4 @@ details.plain ul { margin: 0; padding-left: 1.4em; }
 .flow { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; min-height: 62px; } .flow i { font-style: normal; color: var(--dim); } .flow code { font-size: 12px; overflow-wrap: anywhere; } .flow span { flex: none; text-align: center; line-height: 1.2; } .flow small { color: var(--dim); font-size: 11px; } .flow b { display: block; width: 46px; height: 40px; border: 1px solid var(--dim); border-radius: 3px; }
 .flow b { background: linear-gradient(var(--accent), var(--accent)) 50% 50% / 70% 60% no-repeat; } .flow.bands .memory b { height: 11px; background: var(--accent); } .flow.bands .shown b { background: repeating-linear-gradient(var(--accent) 0 9px, transparent 9px 10px); }
 .making > .field { max-width: 22em; } .making > p.dim { margin: 4px 0 12px; max-width: 60em; }
+.part { border-top: 1px solid var(--line); } .part > summary { margin: 0; padding: 12px 0; } .part > summary strong { color: var(--ink); margin-right: 8px; } .part > summary + * { margin-top: 0; } .part[open] { padding-bottom: 8px; }

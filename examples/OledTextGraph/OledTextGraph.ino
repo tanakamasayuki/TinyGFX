@@ -12,8 +12,8 @@
 //
 // render(gfx, draw, firstPage, pageCount) draws and sends only its pages, so
 // the text rows are never touched. It needs a one-page buffer (128 B),
-// whatever the range; with any other it draws nothing. Plain render(gfx, draw) would walk every page of the
-// screen and clear the text too.
+// whatever the range; with any other it draws nothing. Plain
+// render(gfx, draw) would walk every page of the screen and clear the text too.
 #include <TinyGFX.h>
 #include <TinyGFX/BusI2C.h>
 #include <TinyGFX/panels/SSD1306_128x64.h>   // or panels/SH1106_128x64.h
@@ -56,12 +56,12 @@ static int16_t levelToY(uint8_t v) {
 
 // The whole graph, in whole-screen coordinates. render() calls it once per
 // page and keeps only what lands on that page.
-static void drawGraph(TinyGFX& lcd) {
-  lcd.drawRect(0, GRAPH_Y, WIDTH, GRAPH_H, TFT_WHITE);
+static void drawGraph(TinyGFX& g) {
+  g.drawRect(0, GRAPH_Y, WIDTH, GRAPH_H, TFT_WHITE);
   const int16_t x0 = (int16_t)(1 + SAMPLES - count);   // newest at the right edge
   for (int16_t i = 1; i < count; ++i) {
-    lcd.drawLine((int16_t)(x0 + i - 1), levelToY(samples[i - 1]),
-                 (int16_t)(x0 + i), levelToY(samples[i]), TFT_WHITE);
+    g.drawLine((int16_t)(x0 + i - 1), levelToY(samples[i - 1]),
+               (int16_t)(x0 + i), levelToY(samples[i]), TFT_WHITE);
   }
 }
 

@@ -217,7 +217,7 @@ const creditOf = (a) => Object.fromEntries(['typeface', 'author', 'license', 'li
 function normalizeCode(c) {
   return { form: oneOf(c?.form, ['plain', 'class'], 'plain'),
     files: oneOf(c?.files, ['one', 'two', 'each'], c?.form === 'class' ? 'each' : 'one'),  // before there was a choice, a class had a file
-    print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small', 'fast'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
+    print: c?.print === true, trim: c?.trim === true, fill: oneOf(c?.fill, ['', 'small'], ''), example: oneOf(c?.example, ['first', 'all', 'none'], 'first') };
 }
 
 function normalizePanel(p = {}) {

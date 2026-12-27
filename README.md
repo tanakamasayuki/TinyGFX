@@ -35,12 +35,15 @@ void loop() {}
 | | |
 | --- | --- |
 | **Features you don't use cost 0 bytes** | A sketch that only calls `fillScreen` contains no circle or text code. Tests check this by inspecting the symbols in the binary |
-| **Small** | On a CH32V003, using everything — shapes, text and images — adds **+5.1 KB / +80 B RAM** over an empty sketch |
+| **Small** | On a CH32V003, using everything — shapes, text and images — adds **+5.2 KB / +80 B RAM** over an empty sketch |
 | **No framebuffer needed** | Drawing goes straight to the screen. A small strip buffer is there only for when you want to get rid of flicker |
 | **No dynamic allocation** | No `malloc`, `new` or `String`. Your sketch supplies the buffers |
 | **Never initialises the bus for you** | It calls neither `SPI.begin()` nor `Wire.begin()`. The pins and speed you set are left alone, and the bus can be shared with an SD card or other devices |
 | **Needs only the standard Arduino API** | Code for one chip is found in a few buses, where it makes them faster. Every other board gets the standard API, so it works on most boards that run Arduino |
 | **Panels are presets** | Include the one header for the panel you bought, and its size and offsets are already set |
+
+**If speed matters most, a library such as [LovyanGFX](https://github.com/lovyan03/LovyanGFX) suits you better.**
+TinyGFX puts small and simple first. It is at its best on clocks, gauges and settings, where only what has changed is drawn again.
 
 ## What it can do
 
@@ -56,7 +59,7 @@ with [LGFXFontToolJs](https://github.com/tanakamasayuki/LGFXFontToolJs) and put 
 your sketch ([docs/FONTS.md](docs/FONTS.md)).
 
 **[TinyGFXBuilder](https://tanakamasayuki.github.io/TinyGFX/)** sets up the panel, the fonts and the screen layout in your browser and
-writes one sketch that runs as it is. It is useful for the panel and fonts alone, too ([how to use it](docs/BUILDER.md)).
+writes a sketch that runs as it is. It is useful for the panel and fonts alone, too ([how to use it](docs/BUILDER.md)).
 
 ## Supported hardware
 

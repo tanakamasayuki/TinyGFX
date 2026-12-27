@@ -67,7 +67,7 @@ static void drawHumidity(TinyGFX& g, const char* text) {
 }
 
 /// 215 -> "21.5". Readings are kept in tenths: on a CH32V003, print() of a
-/// single float costs about 2 KB of flash.
+/// single float costs about 1.3 KB of flash.
 static const char* oneDecimal(int16_t v, const char* unit, char* out) {
   char* p = out;
   if (v < 0) { *p++ = '-'; v = (int16_t)-v; }

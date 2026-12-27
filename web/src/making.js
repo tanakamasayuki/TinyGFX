@@ -5,8 +5,8 @@ import { PANELS } from './panels.js';
 import { inBands, inWhole, surfaceOf } from './model.js';
 import { boardOf, sendName } from './panel.js';
 import { ROOM, ramOf } from './ram.js';
-import { calledIn, fillsOf, inFolder } from './sketch.js';
-import { L, button, checkField, h, selectField } from './ui.js';
+import { calledIn, hasFills, inFolder } from './sketch.js';
+import { L, checkField, fold, h, selectField } from './ui.js';
 
 /** Bytes. A buffer of 76,800 linked for an ESP32 and 115,200 did not (2026-12-26); an ESP32-S3 took 153,600. */
 const PLAIN_ESP32 = 100000;
@@ -20,7 +20,6 @@ export function makingCard(app, files) {
   const rows = (n) => app.edit((q) => { q.panel.bandRows = n; });
   const ram = (n) => (n * (mono ? e.width / 8 : width * 2)).toLocaleString();
   const say = (...c) => h('p', { class: 'dim' }, c);
-  const fills = fillsOf(p, mono);
 
   /**
    * One of several ways, chosen by a click anywhere on it. `facts` are [what, how it is here],
@@ -35,6 +34,9 @@ export function makingCard(app, files) {
       calls.map(([k, v]) => [h('div', { class: 'does' }, k), h('pre', {}, v)]));
   };
   const ways = (label, ...all) => h('div', { class: 'ways making', role: 'radiogroup', 'aria-label': label }, all);
+
+  /** One of the questions, with the answer beside it, so that it can be closed once it is settled. */
+  const part = (id, title, now, ...body) => fold(`making-${id}`, [h('strong', {}, title), now && h('span', { class: 'dim' }, now)], body, { class: 'part', shut: true });
 
   const bands = inBands(p) && !inWhole(p);
   const classes = code.form === 'class';
@@ -92,7 +94,7 @@ export function makingCard(app, files) {
 
   return h('section', { class: 'card' }, h('h2', {}, L('作り方', 'How it is made')),
     say(L('変えると、下のスケッチがすぐに変わります。迷ったら、このままで大丈夫です。', 'The sketch below changes at once. When in doubt, leave it as it is.')),
-    h('h3', {}, L('描き方', 'Drawing')),
+    part('drawing', L('描き方', 'Drawing'), sendName(!e ? p.send : inWhole(p) ? 'display' : bands ? 'render' : 'direct'),
     say(L('描いたものを、どうやって画面に出すかです。そのまま出す「直接描画」と、いったん RAM のバッファに描いてから送る方法があります。バッファは 1 枚で、全画面の分を持つ「全画面バッファ」か、帯 1 本分を上から順に使い回す「帯バッファ」を選べます。', 'How what is drawn gets to the display. "Direct drawing" sends it as it is. The other two draw in a buffer in RAM first, and then send that. There is one buffer: for the whole screen, or for one band and used again for the next.')),
     say(e && mono ? L('このパネルは縦 8 ドットをまとめて書き込むので、バッファが必要です。直接描画は選べません。', 'This panel takes 8 dots, one above the other, at a time. That needs a buffer, so direct drawing is not offered.')
       : e ? L('どれを選んでも、{0} の中身は同じです。変わるのは呼び方だけなので、あとから変えられます。', 'What is inside {0} is the same for all of them. Only how it is called differs, so you can change your mind later.', `${draw}()`)
@@ -108,8 +110,8 @@ export function makingCard(app, files) {
         tooMuch && h('strong', {}, bands ? L('このままでは、この 2 つには多すぎます。行数を減らしてください。ESP32 などでは問題ありません。', 'That is too much for these two: use fewer rows. An ESP32 or the like has no trouble with it.') : L('このままでは、この 2 つには多すぎます。帯に分割すると減ります。', 'That is too much for these two: bands take less.')))]
       : ways(L('描き方', 'Drawing'), !mono && own('direct', 'direct', L('ST7789 など、描いたものがすぐに出るもの', 'ST7789 and others that show things as they are drawn')),
         own('display', 'whole', L('SSD1306、CO5300 など', 'SSD1306, CO5300 and others')), own('epaper', 'epaper'),
-        own('render', 'bands', 'SSD1306, IT8951, CO5300')),
-    project.screens.length > 0 && [h('h3', {}, L('書き方', 'Form')),
+        own('render', 'bands', 'SSD1306, IT8951, CO5300'))),
+    project.screens.length > 0 && part('form', L('書き方', 'Form'), classes ? L('画面ごとのクラス', 'A class for each screen') : L('画面ごとの関数', 'A function for each screen'),
       say(L('画面 1 枚を、どんな形のコードにするかです。出る絵は同じで、値が変わったときに誰が描き直すかが違います。', 'What a screen becomes in the code. The picture is the same; the difference is who draws a value again when it changes.')),
       ways(L('書き方', 'Form'),
         way('form', 'plain', !classes, L('画面ごとの関数', 'A function for each screen'), () => set({ form: 'plain' }), {
@@ -123,8 +125,8 @@ export function makingCard(app, files) {
           facts: [[L('描き方を変えると', 'Another way of drawing'), L('呼ぶ側は何も変わりません。描き方に合わせた処理は、クラスの中に入っています。', 'Nothing changes where it is called. What the way of drawing needs is inside the class.')],
             [L('大きさ', 'Size'), L('見本では、関数で同じことを書くより最大 170 B 大きくなります。値を覚える RAM も使います。', 'In the examples, up to 170 B more than the same written with functions, and some RAM for the values.')],
             [GOOD, L('変わる値が多い画面や、画面を何枚も切り替えるとき。戻ってきた画面には、今の値が出ます。', 'Many values that change, or several screens. One you come back to shows the values as they are now.')]],
-          calls: [[MADE, `class ${cls} {\n  void show();\n  void ${value}(const char* text);\n  … };`], [SHOW, `${object}.show();`], [CHANGE, `${object}.${value}(text);`]] }))],
-    h('h3', {}, L('ファイルの分け方', 'Files')),
+          calls: [[MADE, `class ${cls} {\n  void show();\n  void ${value}(const char* text);\n  … };`], [SHOW, `${object}.show();`], [CHANGE, `${object}.${value}(text);`]] }))),
+    part('files', L('ファイルの分け方', 'Files'), { one: L('.ino だけ', 'The .ino alone'), two: L('1 つだけ分ける', 'One file beside it'), each: L('画面ごとに分ける', 'A file for each screen') }[code.files],
     say(L('書き方とは別に選べます。クラスなら、どう分けても大きさはほとんど同じです。関数は、分けると見本で最大 0.3 KB 大きくなり、変わる文字の分の RAM も使います。', 'This goes with either form. A class takes about the same flash either way. A function for each screen takes up to 0.3 KB more in the examples once divided, and RAM for the texts that change.')),
     ways(L('ファイルの分け方', 'Files'),
       way('files', 'one', !inFolder(project), L('.ino だけ', 'The .ino alone'), () => set({ files: 'one' }), {
@@ -138,17 +140,15 @@ export function makingCard(app, files) {
       way('files', 'each', code.files === 'each', L('画面ごとに分ける', 'A file for each screen'), () => set({ files: 'each' }), {
         lead: L('画面が何枚もあるときや、Git で差分を見るときに向いています。', 'Good for several screens, and for looking at the differences in Git.'),
         facts: [[LATER, L('.ino はそのまま残り、直した画面のファイルだけが変わります。', 'The .ino stays as it is, and only the file of the screen you changed is different.')]],
-        calls: [[MADE, `${project.name}.ino\nScreens.h\n${cls}.h …\nDisplay.h\nDisplayData.h`]] })),
-    h('h3', {}, L('スケッチに入れるもの', 'What goes into the sketch')),
+        calls: [[MADE, `${project.name}.ino\nScreens.h\n${cls}.h …\nDisplay.h\nDisplayData.h`]] }))),
+    part('in', L('スケッチに入れるもの', 'What goes into the sketch'), '',
     h('div', { class: 'making' },
       project.screens.length > 0 && [selectField(L('loop() の書き換え例', 'Examples in loop()'), 'code-example', code.example, [['first', L('1 つだけ', 'One')], ['all', L('最初の画面の、変わるもの全部', 'All that changes on the first screen')], ['none', L('なし', 'None')]], (v) => set({ example: v })),
         say(L('変わる値と「予約」の場所を書き直す行を、コメントで入れます。// を外して使います。', 'Lines that draw a value or a "Reserved" place again, as comments. Remove the // to use them.'))],
       checkField(L('print() を使えるようにする', 'Make print() available'), 'code-print', code.print, (v) => set({ print: v })),
-      say(L('lcd.print(25) や printf() で書けます。位置は setCursor() で決め、左揃えだけです。約 0.5 KB 大きくなり、数を書くと、さらに整数で約 0.5 KB、小数で約 0.8 KB 増えます。', 'Write with lcd.print(25) or printf(). setCursor() says where, and text is always aligned left. It takes about 0.5 KB; printing a number takes about 0.5 KB more, or 0.8 KB with decimals.')),
+      say(L('lcd.print(25) や printf() で書けます。位置は setCursor() で決め、左揃えだけです。約 0.5 KB 大きくなり、数を書くと、さらに整数で約 0.2 KB、小数で約 1 KB 増えます。', 'Write with lcd.print(25) or printf(). setCursor() says where, and text is always aligned left. It takes about 0.5 KB; printing a number takes about 0.2 KB more, or 1 KB with decimals.')),
       checkField(L('使っていない処理を省いて、小さくする', 'Leave out what is not used, for a smaller program'), 'code-trim', code.trim, (v) => set({ trim: v })),
       say(L('文字の拡大や背景色など、この画面で使っていないものを #define で外します。100〜160 B ほど小さくなります。あとから使うときは、その行を消します。', 'Takes out what these screens do not use, such as magnified text or a colour behind it, by a #define for each. Saves about 100 to 160 B. To use one later, delete its line.')),
-      fills && [selectField(L('塗りつぶし', 'Fills'), 'code-fill', fills === 'mono' ? (code.fill === 'small' ? 'small' : '') : code.fill === 'fast' ? 'fast' : '', [['', L('標準', 'Standard')], fills === 'mono' ? ['small', L('小さいプログラム', 'Smaller program')] : ['fast', L('速く', 'Faster')]], (v) => set({ fill: v })),
-        say({ mono: L('「小さいプログラム」は、1 画素ずつ塗ります。遅くなりますが、CH32V003 で約 200 B、Arduino Uno で約 570 B 小さくなります。', '"Smaller program" fills pixel by pixel: slower, but about 200 B smaller on a CH32V003 and 570 B on an Arduino Uno.'),
-          bands: L('「速く」は、帯の中をまとめて塗ります。約 200 B 大きくなります。小さいマイコン（AVR、CH32V003）だけに効き、ほかでは初めから速いほうです。', '"Faster" fills a band in larger steps, for about 200 B more. It matters on small ones (AVR, CH32V003); others do so anyway.'),
-          spi: L('「速く」は、32 画素ずつまとめて送ります。まとめて送ると速いマイコンに向きます。ESP32 では、初めから速いほうです。スタックを 64 B 使います。', '"Faster" sends 32 pixels at a time. Good where sending in blocks is faster. An ESP32 does so anyway. Takes 64 B of stack.') }[fills])]));
+      hasFills(p, mono) && [selectField(L('塗りつぶし', 'Fills'), 'code-fill', code.fill, [['', L('標準', 'Standard')], ['small', L('小さいプログラム', 'Smaller program')]], (v) => set({ fill: v })),
+        say(L('「小さいプログラム」は、1 画素ずつ塗ります。遅くなりますが、CH32V003 で約 200 B、Arduino Uno で約 600 B 小さくなります。', '"Smaller program" fills pixel by pixel: slower, but about 200 B smaller on a CH32V003 and 600 B on an Arduino Uno.'))])));
 }
