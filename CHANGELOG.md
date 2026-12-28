@@ -1,6 +1,8 @@
 # Changelog / 変更履歴
 
 ## Unreleased
+
+## 1.1.0
 - (EN) **Changed: `setRotation(1)` and `setRotation(3)` on an SSD1306 / SH1106 are swapped.** They turned the picture the other way round from a color panel; now both turn it clockwise, as Adafruit_SSD1306 and LovyanGFX do. A sketch that uses 1 or 3 on one of these has to write the other number, or the picture is upside down. 0 and 2, color panels and `TinyGFXText` are not affected.
 - (JA) **変更: SSD1306 / SH1106 の `setRotation(1)` と `setRotation(3)` が入れ替わった。** カラーパネルと逆向きに回っていたので、どちらも時計回りにそろえた（Adafruit_SSD1306・LovyanGFX と同じ）。これらのパネルで 1 か 3 を使っているスケッチは、もう一方の数字に書き換えること。そのままだと上下が逆になる。0 と 2、カラーパネル、`TinyGFXText` は変わらない。
 - (EN) `TinyGFXBands` (`TinyGFX/Bands.h`), flicker-free drawing on a color panel: `TinyGFXBands bands(panel, buffer);`, then `bands.render(lcd, draw)` for the whole screen or `bands.render(lcd, draw, x, y, w, h)` for a part of it. It draws with the sketch's own `lcd`, so direct drawing and bands share one font, color and rotation. `setBuffer()` takes memory from `setup()`, such as the PSRAM of an ESP32. It replaces `TinyGFXTileCanvas`, which stays for the sketches that use it. Filling a band is faster, except on AVR and the CH32V003, where the flash is worth more. SSD1306 / SH1106 panels: `render(gfx, draw, x, y, w, h)`, a part given in pixels, with any buffer. `TinyGFX::setTarget()` is new. Existing sketches build as they are; those with `TinyGFXTileCanvas` grow by about 30 B on a CH32V003 and 100 B on an Uno. TinyGFXBuilder offers a buffer for the whole screen for color panels as well, and bands of a third of it.
